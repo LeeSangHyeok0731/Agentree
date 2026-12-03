@@ -16,6 +16,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "agentree-tui"
+version = "0.1.0"
+dependencies = [
+ "agentree-core",
+ "chrono",
+ "serde_json",
+]
+
+[[package]]
 name = "android_system_properties"
 version = "0.1.7"
 source = "registry+https://github.com/rust-lang/crates.io-index"
