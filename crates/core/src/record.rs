@@ -72,10 +72,11 @@ fn parse_assistant(v: &Value, f: &mut LineFacts) {
                 .get("name")
                 .and_then(Value::as_str)
                 .is_some_and(|n| AGENT_TOOL_NAMES.contains(&n));
-            if is_tool_use && is_agent {
-                if let Some(id) = b.get("id").and_then(Value::as_str) {
-                    f.agent_calls.push(id.to_owned());
-                }
+            if is_tool_use
+                && is_agent
+                && let Some(id) = b.get("id").and_then(Value::as_str)
+            {
+                f.agent_calls.push(id.to_owned());
             }
         }
     }

@@ -43,13 +43,13 @@ pub fn find_log_dir(root: &Path, project_dir: &Path) -> Option<PathBuf> {
             continue;
         };
         for file in files.flatten().map(|e| e.path()) {
-            if file.extension().is_some_and(|e| e == "jsonl") {
-                if let Some(cwd) = session_cwd(&file) {
-                    if normalize_path(&cwd) == target {
-                        return Some(dir);
-                    }
-                    break;
+            if file.extension().is_some_and(|e| e == "jsonl")
+                && let Some(cwd) = session_cwd(&file)
+            {
+                if normalize_path(&cwd) == target {
+                    return Some(dir);
                 }
+                break;
             }
         }
     }

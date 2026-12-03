@@ -137,7 +137,7 @@ mod tests {
 
     #[test]
     fn sessions_sort_newest_first_with_unknown_last() {
-        let mut v = vec![node("a", at(1)), node("b", None), node("c", at(5))];
+        let mut v = [node("a", at(1)), node("b", None), node("c", at(5))];
         v.sort_by(session_order);
         let ids: Vec<_> = v.iter().map(|n| n.id.as_str()).collect();
         assert_eq!(ids, ["c", "a", "b"]);
@@ -145,7 +145,7 @@ mod tests {
 
     #[test]
     fn children_sort_oldest_first_with_unknown_last() {
-        let mut v = vec![node("a", at(5)), node("b", None), node("c", at(1))];
+        let mut v = [node("a", at(5)), node("b", None), node("c", at(1))];
         v.sort_by(child_order);
         let ids: Vec<_> = v.iter().map(|n| n.id.as_str()).collect();
         assert_eq!(ids, ["c", "a", "b"]);

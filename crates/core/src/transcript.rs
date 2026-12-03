@@ -36,21 +36,21 @@ impl Transcript {
                 self.last_active_at = Some(ts);
             }
         }
-        if let Some(m) = f.model {
-            if self.model_history.last() != Some(&m) {
-                self.model_history.push(m);
-            }
+        if let Some(m) = f.model
+            && self.model_history.last() != Some(&m)
+        {
+            self.model_history.push(m);
         }
         if f.ai_title.is_some() {
             self.ai_title = f.ai_title;
         }
-        if self.first_prompt.is_none() {
-            if let Some(text) = f.user_text {
-                let t = text.trim();
-                // <system-reminder>, <command-name> 같은 내부 메시지는 질문이 아니다
-                if !t.is_empty() && !t.starts_with('<') {
-                    self.first_prompt = Some(t.to_owned());
-                }
+        if self.first_prompt.is_none()
+            && let Some(text) = f.user_text
+        {
+            let t = text.trim();
+            // <system-reminder>, <command-name> 같은 내부 메시지는 질문이 아니다
+            if !t.is_empty() && !t.starts_with('<') {
+                self.first_prompt = Some(t.to_owned());
             }
         }
         self.agent_calls.extend(f.agent_calls);
