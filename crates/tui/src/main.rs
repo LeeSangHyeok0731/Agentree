@@ -1,5 +1,6 @@
 mod dump;
 
+use std::io::Write;
 use std::path::PathBuf;
 use std::process::ExitCode;
 
@@ -28,12 +29,23 @@ fn main() -> ExitCode {
         }
     };
 
-    print!("{}", dump::render_dump(&snapshot, Utc::now()));
+    // 출력 파이프가 닫히면(`| head` 등) 패닉 대신 조용히 정상 종료한다
+    let mut stdout = std::io::stdout().lock();
+    if write!(stdout, "{}", dump::render_dump(&snapshot, Utc::now())).is_err() {
+        return ExitCode::SUCCESS;
+    }
     if events {
         // 실시간 이벤트를 JSON 한 줄씩 출력한다 (Ctrl+C로 종료)
         for ev in rx {
             match serde_json::to_string(&ev) {
-                Ok(line) => println!("{line}"),
+                Ok(line) => {
+                    if writeln!(stdout, "{line}")
+                        .and_then(|_| stdout.flush())
+                        .is_err()
+                    {
+                        break;
+                    }
+                }
                 Err(e) => eprintln!("이벤트 직렬화 실패: {e}"),
             }
         }
