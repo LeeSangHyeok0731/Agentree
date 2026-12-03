@@ -1,6 +1,8 @@
 #[allow(dead_code)] // Task 3에서 연결
 mod app;
 mod dump;
+#[allow(dead_code)] // Task 3에서 연결
+mod ui;
 
 use std::io::Write;
 use std::path::PathBuf;

@@ -23,6 +23,16 @@ pub fn status_symbol(node: &Node) -> char {
     }
 }
 
+/// 상세 패널용 상태 이름.
+pub fn status_label(node: &Node) -> &'static str {
+    match node.status {
+        Status::Running => "실행 중",
+        Status::Done => "완료",
+        Status::Ended => "종료",
+        Status::Unknown => "알 수 없음",
+    }
+}
+
 /// 실행 중이면 현재 시각까지, 아니면 마지막 활동 시각까지의 경과 시간.
 pub fn elapsed(node: &Node, now: DateTime<Utc>) -> Option<Duration> {
     let start = node.started_at?;
@@ -49,6 +59,19 @@ mod tests {
     use super::*;
     use crate::model::NodeKind;
     use chrono::TimeZone;
+
+    #[test]
+    fn status_labels() {
+        let mut n = Node::new("x", NodeKind::Subagent);
+        n.status = Status::Running;
+        assert_eq!(status_label(&n), "실행 중");
+        n.status = Status::Done;
+        assert_eq!(status_label(&n), "완료");
+        n.status = Status::Ended;
+        assert_eq!(status_label(&n), "종료");
+        n.status = Status::Unknown;
+        assert_eq!(status_label(&n), "알 수 없음");
+    }
 
     #[test]
     fn short_model_names() {

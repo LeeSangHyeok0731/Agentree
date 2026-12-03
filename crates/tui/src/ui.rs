@@ -1,0 +1,335 @@
+use std::time::Instant;
+
+use agentree_core::display::{elapsed, format_duration, short_model, status_label, status_symbol};
+use agentree_core::{Node, NodeKind, Status};
+use chrono::{DateTime, Utc};
+use ratatui::Frame;
+use ratatui::layout::{Constraint, Layout, Rect};
+use ratatui::style::{Color, Modifier, Style};
+use ratatui::text::{Line, Span};
+use ratatui::widgets::{Block, Paragraph, Wrap};
+
+use crate::app::{App, Row};
+use crate::dump::EMPTY_MESSAGE;
+
+const KEYS_HELP: &str = " ↑↓ 이동  ←→ 접기/펼치기  q 종료";
+
+pub fn render(frame: &mut Frame, app: &App, now: DateTime<Utc>, instant: Instant) {
+    let [header, body, footer] = Layout::vertical([
+        Constraint::Length(1),
+        Constraint::Min(1),
+        Constraint::Length(1),
+    ])
+    .areas(frame.area());
+    let [tree_area, detail_area] =
+        Layout::horizontal([Constraint::Percentage(60), Constraint::Percentage(40)]).areas(body);
+
+    frame.render_widget(
+        Paragraph::new(format!(" Agentree · {}", app.project))
+            .style(Style::new().add_modifier(Modifier::BOLD)),
+        header,
+    );
+    render_tree(frame, app, instant, tree_area);
+    render_detail(frame, app, now, detail_area);
+
+    let mut foot = String::from(KEYS_HELP);
+    if app.snapshot.warnings > 0 {
+        foot.push_str(&format!("   경고 {}", app.snapshot.warnings));
+    }
+    frame.render_widget(
+        Paragraph::new(foot).style(Style::new().fg(Color::DarkGray)),
+        footer,
+    );
+}
+
+fn render_tree(frame: &mut Frame, app: &App, instant: Instant, area: Rect) {
+    let block = Block::bordered().title(" 세션 ");
+    let inner = block.inner(area);
+    frame.render_widget(block, area);
+
+    let rows = app.rows();
+    if rows.is_empty() {
+        frame.render_widget(
+            Paragraph::new(EMPTY_MESSAGE).wrap(Wrap { trim: true }),
+            inner,
+        );
+        return;
+    }
+    let selected = app.selected_index(&rows);
+    let height = inner.height.max(1) as usize;
+    // 선택 행이 항상 보이도록 아래쪽 기준으로 스크롤
+    let offset = (selected + 1).saturating_sub(height);
+    let lines: Vec<Line> = rows
+        .iter()
+        .enumerate()
+        .skip(offset)
+        .take(height)
+        .map(|(i, row)| tree_line(row, i == selected, app.is_flashing(&row.node.id, instant)))
+        .collect();
+    frame.render_widget(Paragraph::new(lines), inner);
+}
+
+fn tree_line(row: &Row, selected: bool, flashing: bool) -> Line<'static> {
+    let n = row.node;
+    let model = n
+        .model
+        .as_deref()
+        .map(short_model)
+        .unwrap_or("?")
+        .to_owned();
+    let mut spans = vec![
+        Span::raw(row.prefix.clone()),
+        Span::styled(status_symbol(n).to_string(), status_style(n)),
+        Span::raw(" "),
+        Span::styled(format!("[{model}]"), Style::new().fg(model_color(&model))),
+    ];
+    if n.kind == NodeKind::Session
+        && let Some(t) = &n.title
+    {
+        spans.push(Span::raw(format!(" {t}")));
+    }
+    if row.collapsed {
+        spans.push(Span::styled(
+            format!(" ▸{}", row.hidden),
+            Style::new().fg(Color::DarkGray),
+        ));
+    }
+    let line = Line::from(spans);
+    if selected {
+        line.style(Style::new().add_modifier(Modifier::REVERSED))
+    } else if flashing {
+        line.style(Style::new().bg(Color::Yellow).fg(Color::Black))
+    } else {
+        line
+    }
+}
+
+fn status_style(n: &Node) -> Style {
+    if n.orphan {
+        return Style::new().fg(Color::Yellow);
+    }
+    match n.status {
+        Status::Running => Style::new().fg(Color::Green).add_modifier(Modifier::BOLD),
+        Status::Done => Style::new().fg(Color::Blue),
+        Status::Ended => Style::new().fg(Color::DarkGray),
+        Status::Unknown => Style::new().fg(Color::Yellow),
+    }
+}
+
+/// 모델 계열(줄임명)별 색.
+pub fn model_color(short: &str) -> Color {
+    match short {
+        "opus" => Color::Magenta,
+        "sonnet" => Color::Cyan,
+        "haiku" => Color::Green,
+        "fable" => Color::Yellow,
+        _ => Color::Gray,
+    }
+}
+
+fn render_detail(frame: &mut Frame, app: &App, now: DateTime<Utc>, area: Rect) {
+    let block = Block::bordered().title(" 상세 ");
+    match app.selected_node() {
+        Some(n) => frame.render_widget(
+            Paragraph::new(detail_lines(n, now))
+                .block(block)
+                .wrap(Wrap { trim: false }),
+            area,
+        ),
+        None => frame.render_widget(block, area),
+    }
+}
+
+/// 상세 패널 내용.
+pub fn detail_lines(n: &Node, now: DateTime<Utc>) -> Vec<Line<'static>> {
+    let field = |label: &str, value: String| {
+        Line::from(vec![
+            Span::styled(format!("{label}  "), Style::new().fg(Color::DarkGray)),
+            Span::raw(value),
+        ])
+    };
+    let dash = |v: &Option<String>| v.clone().unwrap_or_else(|| "-".into());
+    let mut status = status_label(n).to_owned();
+    if n.orphan {
+        status.push_str(" · 부모 불명");
+    }
+    let time = elapsed(n, now)
+        .map(format_duration)
+        .unwrap_or_else(|| "-".into());
+    let model = n.model.clone().unwrap_or_else(|| "알 수 없음".into());
+
+    let mut lines = Vec::new();
+    match n.kind {
+        NodeKind::Session => {
+            lines.push(field("제목", dash(&n.title)));
+            lines.push(field("모델", model));
+            if n.model_history.len() > 1 {
+                let hist: Vec<&str> = n.model_history.iter().map(|m| short_model(m)).collect();
+                lines.push(field("이력", hist.join(" → ")));
+            }
+        }
+        NodeKind::Subagent => {
+            lines.push(field("모델", model));
+            lines.push(field("역할", dash(&n.agent_type)));
+            lines.push(field("설명", dash(&n.description)));
+        }
+    }
+    lines.push(field("상태", status));
+    lines.push(field("시간", time));
+    lines
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::app::Key;
+    use agentree_core::Snapshot;
+    use chrono::{Duration, TimeZone};
+    use ratatui::Terminal;
+    use ratatui::backend::TestBackend;
+
+    fn t0() -> DateTime<Utc> {
+        Utc.with_ymd_and_hms(2026, 12, 3, 10, 0, 0).unwrap()
+    }
+
+    fn sub(id: &str, model: &str, status: Status) -> Node {
+        let mut n = Node::new(id, NodeKind::Subagent);
+        n.model = Some(model.into());
+        n.agent_type = Some("web-fetch".into());
+        n.description = Some("문서 조회".into());
+        n.status = status;
+        n.started_at = Some(t0());
+        n.last_active_at = Some(t0() + Duration::seconds(103));
+        n
+    }
+
+    fn sample(warnings: usize) -> App {
+        let mut s = Node::new("s1", NodeKind::Session);
+        s.model = Some("claude-sonnet-5-5".into());
+        s.model_history = vec!["claude-opus-5-5".into(), "claude-sonnet-5-5".into()];
+        s.title = Some("설계 회의".into());
+        s.status = Status::Running;
+        s.started_at = Some(t0());
+        let mut a1 = sub("a1", "claude-haiku-5-5", Status::Done);
+        a1.children
+            .push(sub("a2", "claude-haiku-5-5", Status::Running));
+        s.children.push(a1);
+        App::new(
+            "C:\\proj",
+            Snapshot {
+                sessions: vec![s],
+                warnings,
+            },
+        )
+    }
+
+    /// 화면을 줄 단위 문자열로. 한글은 폭 2칸이라 뒤 칸이 공백으로 채워지므로,
+    /// 한글 비교는 squash(공백 제거)로 한다.
+    fn draw(app: &App, w: u16, h: u16) -> Vec<String> {
+        let mut term = Terminal::new(TestBackend::new(w, h)).unwrap();
+        term.draw(|f| render(f, app, t0() + Duration::seconds(120), Instant::now()))
+            .unwrap();
+        let buf = term.backend().buffer().clone();
+        (0..h)
+            .map(|y| {
+                (0..w)
+                    .map(|x| buf.cell((x, y)).map(|c| c.symbol()).unwrap_or(""))
+                    .collect()
+            })
+            .collect()
+    }
+
+    fn squash(lines: &[String]) -> String {
+        lines.concat().replace(' ', "")
+    }
+
+    #[test]
+    fn shows_header_tree_and_session_details() {
+        let app = sample(0);
+        let screen = draw(&app, 80, 12);
+        let all = squash(&screen);
+        assert!(all.contains("Agentree"), "{screen:#?}");
+        assert!(all.contains("C:\\proj"));
+        assert!(all.contains("●[sonnet]설계회의"));
+        assert!(all.contains("├─✓[haiku]") || all.contains("└─✓[haiku]"));
+        assert!(all.contains("└─●[haiku]"));
+        // 세션이 선택되어 있으므로 세션 상세
+        assert!(all.contains("제목설계회의"));
+        assert!(all.contains("이력opus→sonnet"));
+        assert!(all.contains("상태실행중"));
+        assert!(all.contains("↑↓이동"));
+        assert!(!all.contains("경고"));
+    }
+
+    #[test]
+    fn selecting_subagent_shows_role_and_duration() {
+        let mut app = sample(0);
+        app.handle_key(Key::Down);
+        let all = squash(&draw(&app, 80, 12));
+        assert!(all.contains("모델claude-haiku-5-5"));
+        assert!(all.contains("역할web-fetch"));
+        assert!(all.contains("설명문서조회"));
+        assert!(all.contains("상태완료"));
+        assert!(all.contains("시간1m43s"));
+    }
+
+    #[test]
+    fn collapsed_node_shows_hidden_count() {
+        let mut app = sample(0);
+        app.handle_key(Key::Down);
+        app.handle_key(Key::Left);
+        let all = squash(&draw(&app, 80, 12));
+        assert!(all.contains("✓[haiku]▸1"));
+        assert!(!all.contains("●[haiku]"));
+    }
+
+    #[test]
+    fn empty_and_warning_states() {
+        let app = App::new(
+            "C:\\proj",
+            Snapshot {
+                sessions: vec![],
+                warnings: 3,
+            },
+        );
+        let all = squash(&draw(&app, 80, 12));
+        let head: String = EMPTY_MESSAGE.replace(' ', "").chars().take(6).collect();
+        assert!(all.contains(&head));
+        assert!(all.contains("경고3"));
+    }
+
+    #[test]
+    fn selected_row_scrolls_into_view() {
+        let mut s = Node::new("s1", NodeKind::Session);
+        s.status = Status::Ended;
+        for i in 0..30 {
+            s.children
+                .push(sub(&format!("a{i:02}"), "claude-opus-5-5", Status::Done));
+        }
+        let mut app = App::new(
+            "p",
+            Snapshot {
+                sessions: vec![s],
+                warnings: 0,
+            },
+        );
+        for _ in 0..30 {
+            app.handle_key(Key::Down);
+        }
+        // 마지막 자식(a29)이 선택됨 → 상세 패널과 함께 마지막 행이 화면에 보여야 한다
+        let screen = draw(&app, 80, 10);
+        assert!(
+            screen.iter().any(|l| l.contains("└─ ✓ [opus]")),
+            "{screen:#?}"
+        );
+    }
+
+    #[test]
+    fn model_colors_by_family() {
+        assert_eq!(model_color("opus"), Color::Magenta);
+        assert_eq!(model_color("sonnet"), Color::Cyan);
+        assert_eq!(model_color("haiku"), Color::Green);
+        assert_eq!(model_color("fable"), Color::Yellow);
+        assert_eq!(model_color("?"), Color::Gray);
+    }
+}
