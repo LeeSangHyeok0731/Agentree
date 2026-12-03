@@ -28,23 +28,27 @@ pub fn classify(log_dir: &Path, path: &Path) -> Option<FileKind> {
         .components()
         .map(|c| c.as_os_str().to_str())
         .collect::<Option<_>>()?;
+    // 빈 id(".jsonl", "agent-.jsonl" 등)는 관련 파일이 아니다
+    let nonempty = |s: &str| (!s.is_empty()).then(|| s.to_owned());
     match parts.as_slice() {
-        [file] => file.strip_suffix(".jsonl").map(|sid| FileKind::Session {
-            session_id: sid.to_owned(),
-        }),
+        [file] => file
+            .strip_suffix(".jsonl")
+            .and_then(nonempty)
+            .map(|sid| FileKind::Session { session_id: sid }),
         [sid, "subagents", file] => {
+            let session_id = nonempty(sid)?;
             let name = file.strip_prefix("agent-")?;
-            let session_id = (*sid).to_owned();
             if let Some(aid) = name.strip_suffix(".meta.json") {
                 Some(FileKind::SubagentMeta {
                     session_id,
-                    agent_id: aid.to_owned(),
+                    agent_id: nonempty(aid)?,
                 })
             } else {
                 name.strip_suffix(".jsonl")
+                    .and_then(nonempty)
                     .map(|aid| FileKind::SubagentLog {
                         session_id,
-                        agent_id: aid.to_owned(),
+                        agent_id: aid,
                     })
             }
         }
@@ -56,6 +60,8 @@ pub fn classify(log_dir: &Path, path: &Path) -> Option<FileKind> {
 #[derive(Debug)]
 pub struct LogState {
     tail: Tail,
+    /// 직전 읽기가 실패했는지. 실패 구간의 경고를 한 번만 세기 위해 쓴다.
+    failing: bool,
     pub transcript: Transcript,
 }
 
@@ -63,15 +69,26 @@ impl LogState {
     fn new(path: &Path) -> Self {
         LogState {
             tail: Tail::new(path),
+            failing: false,
             transcript: Transcript::default(),
         }
     }
 
     /// 새 줄을 읽어 반영하고, 읽지 못한 줄 수를 돌려준다.
-    /// 파일을 열 수 없으면(잠김, 삭제) 0을 돌려주고 다음 변경 때 다시 시도한다.
+    /// 읽기에 실패하면(권한 오류 등) 실패가 이어지는 동안 한 번만 1을 돌려주고,
+    /// 파일이 없어진 경우(NotFound)는 경고가 아니므로 0을 돌려준다. 다음 변경 때 다시 시도한다.
     fn refresh(&mut self) -> usize {
-        let Ok(read) = self.tail.read_new_lines() else {
-            return 0;
+        let read = match self.tail.read_new_lines() {
+            Ok(read) => {
+                self.failing = false;
+                read
+            }
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => return 0,
+            Err(_) => {
+                let warn = !self.failing;
+                self.failing = true;
+                return usize::from(warn);
+            }
         };
         if read.reset {
             self.transcript = Transcript::default();
@@ -278,6 +295,33 @@ mod tests {
         let t = &store.sessions["s1"].transcript;
         assert_eq!(t.model(), Some("claude-sonnet-5-5"));
         assert_eq!(store.warnings, 1);
+    }
+
+    #[test]
+    fn classify_rejects_empty_ids() {
+        let d = Path::new("/logs");
+        assert_eq!(classify(d, &d.join(".jsonl")), None);
+        assert_eq!(
+            classify(d, &d.join("s1").join("subagents").join("agent-.jsonl")),
+            None
+        );
+        assert_eq!(
+            classify(d, &d.join("s1").join("subagents").join("agent-.meta.json")),
+            None
+        );
+    }
+
+    #[test]
+    fn unreadable_file_warns_once() {
+        // 디렉터리는 파일로 읽을 수 없다(Windows: 접근 거부, Linux: EISDIR). NotFound가 아니므로 경고 대상.
+        let dir = tempfile::tempdir().unwrap();
+        let mut st = LogState::new(dir.path());
+        assert_eq!(st.refresh(), 1);
+        assert_eq!(st.refresh(), 0);
+
+        // 없어진 파일은 경고가 아니다
+        let mut missing = LogState::new(&dir.path().join("missing.jsonl"));
+        assert_eq!(missing.refresh(), 0);
     }
 
     #[test]
