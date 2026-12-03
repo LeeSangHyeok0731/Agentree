@@ -39,3 +39,8 @@ body { font: 13px ui-monospace, "Cascadia Mono", Consolas, "Malgun Gothic", mono
 #detail .label { color: var(--dim); margin-right: 8px; }
 
 #status { display: flex; justify-content: space-between; padding: 4px 10px; color: var(--dim); border-top: 1px solid var(--border); font-size: 12px; }
+#header button.folder { border-color: transparent; color: var(--fg); font-weight: bold; max-width: 70%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: left; padding-left: 0; }
+#header button.folder:hover { border-color: var(--border); padding-left: 8px; }
+#status .error { color: #e06c75; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 50%; }
+.empty button { font: inherit; color: var(--fg); background: transparent; border: 1px solid var(--line); border-radius: 4px; padding: 4px 14px; cursor: pointer; }
+.empty button:hover { border-color: var(--fg); }

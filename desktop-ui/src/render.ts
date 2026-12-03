@@ -89,10 +89,20 @@ export function detailHtml(v: View, now: number): string {
   return rows.join("");
 }
 
+/** 폴더를 아직 고르지 않았을 때 트리 자리에 보이는 안내. */
+export function pickHtml(): string {
+  return (
+    `<div class="empty">보여줄 폴더를 고르세요. Claude Code를 실행한 폴더를 고르면 그 세션들이 나타납니다.` +
+    `<br><br><button id="btn-pick">폴더 선택</button></div>`
+  );
+}
+
 export function headerHtml(project: string, v: View, onTop: boolean): string {
   const short = project.split(/[\\/]/).filter(Boolean).slice(-2).join("/");
+  const label = project === "" ? "폴더 선택" : short;
+  const tip = project === "" ? "감시할 폴더 고르기 (o)" : `${project} (o: 다른 폴더)`;
   return (
-    `<span title="${esc(project)}">Agentree · ${esc(short)}</span>` +
+    `<button id="btn-folder" class="folder" title="${esc(tip)}">📁 ${esc(label)}</button>` +
     `<span class="buttons">` +
     `<button id="btn-active">${v.activeOnly ? "활성만" : "전체"}</button>` +
     `<button id="btn-top" class="${onTop ? "on" : ""}">📌</button>` +
@@ -100,8 +110,11 @@ export function headerHtml(project: string, v: View, onTop: boolean): string {
   );
 }
 
-export function statusHtml(v: View): string {
+export function statusHtml(v: View, error = ""): string {
   const w = v.snapshot.warnings;
-  return `<span>↑↓ 이동  ←→ 접기/펼치기  a 전체/활성  t 항상 위</span><span>${w > 0 ? `경고 ${w}` : ""}</span>`;
+  const right = error
+    ? `<span class="error" title="${esc(error)}">${esc(error)}</span>`
+    : `<span>${w > 0 ? `경고 ${w}` : ""}</span>`;
+  return `<span>↑↓ 이동  ←→ 접기  a 전체/활성  o 폴더  t 위</span>${right}`;
 }
 

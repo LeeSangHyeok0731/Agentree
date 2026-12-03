@@ -1,5 +1,5 @@
 import "./style.css";
-import { detailHtml, headerHtml, statusHtml, treeHtml } from "./render";
+import { detailHtml, headerHtml, pickHtml, statusHtml, treeHtml } from "./render";
 import { SAMPLE_PROJECT, fakeTick, sampleSnapshot } from "./sample";
 import type { Update } from "./types";
 import { applyUpdate, handleKey, newView, toggleCollapse, type Key, type View } from "./view";
@@ -13,6 +13,7 @@ const statusEl = el("status");
 
 let view: View = newView({ sessions: [], warnings: 0 }, !new URLSearchParams(location.search).has("all"));
 let project = "";
+let error = "";
 let onTop = false;
 let lastTree = "";
 let lastSelected: string | null = null;
@@ -23,7 +24,8 @@ function setHtml(target: HTMLElement, html: string): void {
 
 function draw(): void {
   const now = Date.now();
-  const tree = treeHtml(view, now);
+  // Tauri에서 아직 폴더를 고르지 않았으면 트리 대신 폴더 선택 안내
+  const tree = tauri && project === "" ? pickHtml() : treeHtml(view, now);
   if (tree !== lastTree) {
     treeEl.innerHTML = tree;
     lastTree = tree;
@@ -35,12 +37,37 @@ function draw(): void {
   }
   setHtml(headerEl, headerHtml(project, view, onTop));
   setHtml(detailEl, detailHtml(view, now));
-  setHtml(statusEl, statusHtml(view));
+  setHtml(statusEl, statusHtml(view, error));
 }
 
 function update(u: Update): void {
-  project = u.project;
-  applyUpdate(view, u, Date.now());
+  if (u.project !== project) {
+    // 다른 폴더로 바뀌면 접힘·선택·강조를 새로 시작한다 (보기 모드는 유지)
+    project = u.project;
+    view = newView(u.snapshot, view.activeOnly);
+  } else {
+    applyUpdate(view, u, Date.now());
+  }
+  draw();
+}
+
+/** 폴더 선택 창을 띄우고, 고른 폴더로 감시 대상을 바꾼다. */
+async function pickFolder(): Promise<void> {
+  if (!tauri) return;
+  const { open } = await import("@tauri-apps/plugin-dialog");
+  const dir = await open({
+    directory: true,
+    title: "Claude Code를 실행한 폴더 선택",
+    defaultPath: project || undefined,
+  });
+  if (typeof dir !== "string") return; // 취소
+  const { invoke } = await import("@tauri-apps/api/core");
+  try {
+    await invoke("open_project", { path: dir });
+    error = "";
+  } catch (e) {
+    error = `폴더를 열지 못했습니다: ${String(e)}`;
+  }
   draw();
 }
 
@@ -74,6 +101,8 @@ window.addEventListener("keydown", (e) => {
   if (key) {
     handleKey(view, key);
     draw();
+  } else if (e.key === "o") {
+    void pickFolder();
   } else if (e.key === "t") {
     void toggleTop();
   } else if (e.key === "q" || e.key === "Escape") {
@@ -90,6 +119,10 @@ function nodeId(e: Event): string | null {
 }
 
 treeEl.addEventListener("click", (e) => {
+  if ((e.target as Element).closest("#btn-pick")) {
+    void pickFolder();
+    return;
+  }
   const id = nodeId(e);
   if (id === null) return;
   view.selected = id;
@@ -106,6 +139,8 @@ headerEl.addEventListener("click", (e) => {
   if (id === "btn-active") {
     handleKey(view, "toggleActive");
     draw();
+  } else if (id === "btn-folder") {
+    void pickFolder();
   } else if (id === "btn-top") {
     void toggleTop();
   }
@@ -124,10 +159,8 @@ async function start(): Promise<void> {
       update(e.payload);
     });
     const first = await invoke<Update>("get_state");
-    if (!gotEvent) {
-      view = newView(first.snapshot, view.activeOnly);
-      update(first);
-    }
+    if (!gotEvent) update(first);
+    draw();
   } else {
     const snap = sampleSnapshot();
     view = newView(snap, view.activeOnly);
