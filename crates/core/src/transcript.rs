@@ -41,8 +41,10 @@ impl Transcript {
         {
             self.model_history.push(m);
         }
-        if f.ai_title.is_some() {
-            self.ai_title = f.ai_title;
+        if let Some(title) = f.ai_title
+            && !title.trim().is_empty()
+        {
+            self.ai_title = Some(title);
         }
         if self.first_prompt.is_none()
             && let Some(text) = f.user_text
@@ -155,6 +157,29 @@ mod tests {
             ..Default::default()
         });
         assert_eq!(t.title().as_deref(), Some("세션 제목"));
+    }
+
+    #[test]
+    fn blank_ai_title_does_not_override_fallback() {
+        let mut t = Transcript::default();
+        t.apply(LineFacts {
+            user_text: Some("첫 질문".into()),
+            ..Default::default()
+        });
+        t.apply(LineFacts {
+            ai_title: Some("   ".into()),
+            ..Default::default()
+        });
+        assert_eq!(t.title().as_deref(), Some("첫 질문"));
+        t.apply(LineFacts {
+            ai_title: Some("제목".into()),
+            ..Default::default()
+        });
+        t.apply(LineFacts {
+            ai_title: Some(String::new()),
+            ..Default::default()
+        });
+        assert_eq!(t.title().as_deref(), Some("제목"));
     }
 
     #[test]

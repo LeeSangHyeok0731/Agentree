@@ -27,10 +27,10 @@ pub struct TokenUsage {
 
 impl TokenUsage {
     pub fn add(&mut self, other: &TokenUsage) {
-        self.input += other.input;
-        self.output += other.output;
-        self.cache_read += other.cache_read;
-        self.cache_creation += other.cache_creation;
+        self.input = self.input.saturating_add(other.input);
+        self.output = self.output.saturating_add(other.output);
+        self.cache_read = self.cache_read.saturating_add(other.cache_read);
+        self.cache_creation = self.cache_creation.saturating_add(other.cache_creation);
     }
 }
 
@@ -127,6 +127,26 @@ mod tests {
 
     fn at(min: u32) -> Option<DateTime<Utc>> {
         Some(Utc.with_ymd_and_hms(2026, 12, 3, 10, min, 0).unwrap())
+    }
+
+    #[test]
+    fn token_add_saturates_instead_of_overflowing() {
+        let mut t = TokenUsage {
+            input: u64::MAX - 1,
+            output: u64::MAX,
+            cache_read: 5,
+            cache_creation: u64::MAX,
+        };
+        t.add(&TokenUsage {
+            input: 10,
+            output: 1,
+            cache_read: 6,
+            cache_creation: 1,
+        });
+        assert_eq!(t.input, u64::MAX);
+        assert_eq!(t.output, u64::MAX);
+        assert_eq!(t.cache_read, 11);
+        assert_eq!(t.cache_creation, u64::MAX);
     }
 
     fn node(id: &str, start: Option<DateTime<Utc>>) -> Node {
