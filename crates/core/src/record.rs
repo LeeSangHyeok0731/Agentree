@@ -122,20 +122,33 @@ mod tests {
         assert_eq!(f.agent_calls, vec!["toolu_A".to_string()]);
         assert_eq!(
             f.usage,
-            Some(TokenUsage { input: 3, output: 4, cache_read: 5, cache_creation: 6 })
+            Some(TokenUsage {
+                input: 3,
+                output: 4,
+                cache_read: 5,
+                cache_creation: 6
+            })
         );
-        assert_eq!(f.timestamp.unwrap().to_rfc3339(), "2026-12-03T03:08:43.608+00:00");
+        assert_eq!(
+            f.timestamp.unwrap().to_rfc3339(),
+            "2026-12-03T03:08:43.608+00:00"
+        );
     }
 
     #[test]
     fn synthetic_model_is_ignored() {
-        let f = parse_line(r#"{"type":"assistant","message":{"model":"<synthetic>","content":[]}}"#).unwrap();
+        let f =
+            parse_line(r#"{"type":"assistant","message":{"model":"<synthetic>","content":[]}}"#)
+                .unwrap();
         assert_eq!(f.model, None);
     }
 
     #[test]
     fn user_string_content_is_user_text() {
-        let f = parse_line(r#"{"type":"user","message":{"role":"user","content":"로그인 기능 만들어줘"}}"#).unwrap();
+        let f = parse_line(
+            r#"{"type":"user","message":{"role":"user","content":"로그인 기능 만들어줘"}}"#,
+        )
+        .unwrap();
         assert_eq!(f.user_text.as_deref(), Some("로그인 기능 만들어줘"));
     }
 
@@ -151,7 +164,8 @@ mod tests {
 
     #[test]
     fn ai_title_line() {
-        let f = parse_line(r#"{"type":"ai-title","aiTitle":"설계 브레인스토밍","sessionId":"s"}"#).unwrap();
+        let f = parse_line(r#"{"type":"ai-title","aiTitle":"설계 브레인스토밍","sessionId":"s"}"#)
+            .unwrap();
         assert_eq!(f.ai_title.as_deref(), Some("설계 브레인스토밍"));
     }
 

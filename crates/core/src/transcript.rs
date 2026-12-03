@@ -1,0 +1,177 @@
+use std::collections::HashSet;
+
+use chrono::{DateTime, Utc};
+
+use crate::model::TokenUsage;
+use crate::record::LineFacts;
+
+/// 제목 대체값(첫 질문)의 최대 글자 수.
+pub const TITLE_MAX_CHARS: usize = 40;
+
+/// 기록 파일 하나(세션 또는 서브에이전트)에서 누적한 상태.
+#[derive(Debug, Default, Clone)]
+pub struct Transcript {
+    pub cwd: Option<String>,
+    pub model_history: Vec<String>,
+    pub ai_title: Option<String>,
+    pub first_prompt: Option<String>,
+    pub started_at: Option<DateTime<Utc>>,
+    pub last_active_at: Option<DateTime<Utc>>,
+    pub agent_calls: Vec<String>,
+    pub tool_results: HashSet<String>,
+    pub tokens: TokenUsage,
+    counted_messages: HashSet<String>,
+}
+
+impl Transcript {
+    pub fn apply(&mut self, f: LineFacts) {
+        if self.cwd.is_none() {
+            self.cwd = f.cwd;
+        }
+        if let Some(ts) = f.timestamp {
+            if self.started_at.is_none_or(|s| ts < s) {
+                self.started_at = Some(ts);
+            }
+            if self.last_active_at.is_none_or(|l| ts > l) {
+                self.last_active_at = Some(ts);
+            }
+        }
+        if let Some(m) = f.model {
+            if self.model_history.last() != Some(&m) {
+                self.model_history.push(m);
+            }
+        }
+        if f.ai_title.is_some() {
+            self.ai_title = f.ai_title;
+        }
+        if self.first_prompt.is_none() {
+            if let Some(text) = f.user_text {
+                let t = text.trim();
+                // <system-reminder>, <command-name> 같은 내부 메시지는 질문이 아니다
+                if !t.is_empty() && !t.starts_with('<') {
+                    self.first_prompt = Some(t.to_owned());
+                }
+            }
+        }
+        self.agent_calls.extend(f.agent_calls);
+        self.tool_results.extend(f.tool_results);
+        if let Some(u) = f.usage {
+            // 한 응답이 여러 줄(블록별)로 기록되므로 메시지 id당 한 번만 센다
+            let fresh = match f.message_id {
+                Some(id) => self.counted_messages.insert(id),
+                None => true,
+            };
+            if fresh {
+                self.tokens.add(&u);
+            }
+        }
+    }
+
+    pub fn model(&self) -> Option<&str> {
+        self.model_history.last().map(String::as_str)
+    }
+
+    pub fn title(&self) -> Option<String> {
+        self.ai_title.clone().or_else(|| {
+            self.first_prompt
+                .as_deref()
+                .map(|p| truncate_first_line(p, TITLE_MAX_CHARS))
+        })
+    }
+}
+
+fn truncate_first_line(s: &str, max: usize) -> String {
+    let line = s.lines().next().unwrap_or("");
+    if line.chars().count() <= max {
+        line.to_owned()
+    } else {
+        line.chars().take(max).collect::<String>() + "…"
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use chrono::TimeZone;
+
+    fn at(min: u32) -> Option<DateTime<Utc>> {
+        Some(Utc.with_ymd_and_hms(2026, 12, 3, 10, min, 0).unwrap())
+    }
+
+    fn assistant(min: u32, model: &str, msg: &str) -> LineFacts {
+        LineFacts {
+            timestamp: at(min),
+            model: Some(model.into()),
+            message_id: Some(msg.into()),
+            usage: Some(TokenUsage {
+                input: 10,
+                output: 1,
+                cache_read: 0,
+                cache_creation: 0,
+            }),
+            ..LineFacts::default()
+        }
+    }
+
+    #[test]
+    fn tracks_time_range_and_model_history() {
+        let mut t = Transcript::default();
+        t.apply(assistant(3, "claude-opus-5-5", "m1"));
+        t.apply(assistant(1, "claude-opus-5-5", "m2"));
+        t.apply(assistant(7, "claude-sonnet-5-5", "m3"));
+        t.apply(assistant(8, "claude-sonnet-5-5", "m4"));
+        assert_eq!(t.started_at, at(1));
+        assert_eq!(t.last_active_at, at(8));
+        assert_eq!(
+            t.model_history,
+            vec!["claude-opus-5-5", "claude-sonnet-5-5"]
+        );
+        assert_eq!(t.model(), Some("claude-sonnet-5-5"));
+    }
+
+    #[test]
+    fn usage_counted_once_per_message_id() {
+        let mut t = Transcript::default();
+        t.apply(assistant(1, "claude-opus-5-5", "m1"));
+        t.apply(assistant(1, "claude-opus-5-5", "m1")); // 같은 메시지의 다른 블록
+        t.apply(assistant(2, "claude-opus-5-5", "m2"));
+        assert_eq!(t.tokens.input, 20);
+    }
+
+    #[test]
+    fn title_prefers_ai_title_then_first_real_prompt() {
+        let mut t = Transcript::default();
+        t.apply(LineFacts {
+            user_text: Some("<system-reminder>x</system-reminder>".into()),
+            ..Default::default()
+        });
+        t.apply(LineFacts {
+            user_text: Some("가".repeat(50) + "\n둘째 줄"),
+            ..Default::default()
+        });
+        assert_eq!(t.title(), Some("가".repeat(TITLE_MAX_CHARS) + "…"));
+        t.apply(LineFacts {
+            ai_title: Some("세션 제목".into()),
+            ..Default::default()
+        });
+        assert_eq!(t.title().as_deref(), Some("세션 제목"));
+    }
+
+    #[test]
+    fn collects_calls_results_and_first_cwd() {
+        let mut t = Transcript::default();
+        t.apply(LineFacts {
+            cwd: Some("C:\\a".into()),
+            agent_calls: vec!["t1".into()],
+            ..Default::default()
+        });
+        t.apply(LineFacts {
+            cwd: Some("C:\\b".into()),
+            tool_results: vec!["t1".into()],
+            ..Default::default()
+        });
+        assert_eq!(t.cwd.as_deref(), Some("C:\\a"));
+        assert_eq!(t.agent_calls, vec!["t1"]);
+        assert!(t.tool_results.contains("t1"));
+    }
+}

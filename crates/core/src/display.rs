@@ -76,9 +76,15 @@ mod tests {
         n.started_at = Some(t0);
         n.last_active_at = Some(t0 + Duration::seconds(103));
         n.status = Status::Done;
-        assert_eq!(elapsed(&n, t0 + Duration::hours(1)), Some(Duration::seconds(103)));
+        assert_eq!(
+            elapsed(&n, t0 + Duration::hours(1)),
+            Some(Duration::seconds(103))
+        );
         n.status = Status::Running;
-        assert_eq!(elapsed(&n, t0 + Duration::seconds(200)), Some(Duration::seconds(200)));
+        assert_eq!(
+            elapsed(&n, t0 + Duration::seconds(200)),
+            Some(Duration::seconds(200))
+        );
     }
 
     #[test]
