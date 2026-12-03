@@ -1,7 +1,6 @@
-#[allow(dead_code)] // Task 3에서 연결
 mod app;
 mod dump;
-#[allow(dead_code)] // Task 3에서 연결
+mod run;
 mod ui;
 
 use std::io::Write;
@@ -33,6 +32,19 @@ fn main() -> ExitCode {
         }
     };
 
+    if !dump && !events {
+        let mut app = app::App::new(path.display().to_string(), snapshot);
+        let result = run::run(&mut app, &rx);
+        drop(watcher);
+        return match result {
+            Ok(()) => ExitCode::SUCCESS,
+            Err(e) => {
+                eprintln!("화면을 그리는 중 오류가 났습니다: {e}");
+                ExitCode::from(1)
+            }
+        };
+    }
+
     // 출력 파이프가 닫히면(`| head` 등) 패닉 대신 조용히 정상 종료한다
     let mut stdout = std::io::stdout().lock();
     if write!(stdout, "{}", dump::render_dump(&snapshot, Utc::now())).is_err() {
@@ -53,8 +65,6 @@ fn main() -> ExitCode {
                 Err(e) => eprintln!("이벤트 직렬화 실패: {e}"),
             }
         }
-    } else if !dump {
-        eprintln!("(TUI 화면은 다음 단계에서 구현됩니다. 지금은 --dump 결과를 보여줍니다.)");
     }
     drop(watcher);
     ExitCode::SUCCESS
