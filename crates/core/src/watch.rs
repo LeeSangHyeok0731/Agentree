@@ -49,6 +49,12 @@ pub fn start_with_root(
     }
     let project_dir =
         std::path::absolute(project_dir).unwrap_or_else(|_| project_dir.to_path_buf());
+    // 감시를 먼저 등록한 뒤 초기 스캔을 한다. 그 사이에 쓰인 파일도 이벤트로 다시 들어오고,
+    // touch는 바이트 오프셋 덕분에 같은 내용을 두 번 읽어도 안전하다.
+    let (fs_tx, fs_rx) = mpsc::channel::<notify::Result<notify::Event>>();
+    let mut fs = notify::recommended_watcher(fs_tx)?;
+    fs.watch(root, RecursiveMode::Recursive)?;
+
     let store = locate::find_log_dir(root, &project_dir).map(|dir| {
         let mut s = Store::new(dir);
         s.scan();
@@ -58,10 +64,6 @@ pub fn start_with_root(
         .as_ref()
         .map(|s| build(s, Utc::now()))
         .unwrap_or_default();
-
-    let (fs_tx, fs_rx) = mpsc::channel::<notify::Result<notify::Event>>();
-    let mut fs = notify::recommended_watcher(fs_tx)?;
-    fs.watch(root, RecursiveMode::Recursive)?;
 
     let (tx, rx) = mpsc::channel();
     let target = locate::normalize_path(&project_dir.to_string_lossy());
