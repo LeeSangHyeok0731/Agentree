@@ -1,0 +1,87 @@
+import type { Node, Snapshot, Status, Update } from "./types";
+
+const t0 = Date.now() - 12 * 60_000;
+const iso = (offsetMin: number) => new Date(t0 + offsetMin * 60_000).toISOString();
+
+function mk(id: string, over: Partial<Node>): Node {
+  return {
+    id,
+    kind: "Subagent",
+    model: "claude-sonnet-5-5",
+    model_history: [],
+    title: null,
+    agent_type: null,
+    description: null,
+    status: "Done",
+    started_at: iso(1),
+    last_active_at: iso(5),
+    orphan: false,
+    children: [],
+    ...over,
+  };
+}
+
+/** 브라우저 미리보기용으로 지어낸 데이터. */
+export function sampleSnapshot(): Snapshot {
+  return {
+    warnings: 1,
+    sessions: [
+      mk("sample-a", {
+        kind: "Session",
+        title: "샘플 세션 A 로그인 흐름 점검",
+        model: "claude-opus-5-5",
+        model_history: ["claude-sonnet-5-5", "claude-opus-5-5"],
+        status: "Running",
+        started_at: iso(0),
+        children: [
+          mk("a-explore", { agent_type: "Explore", description: "관련 파일 탐색", status: "Running", model: "claude-haiku-4-5" }),
+          mk("a-plan", {
+            agent_type: "Plan",
+            description: "작업 순서 설계",
+            model: "claude-opus-5-5",
+            children: [
+              mk("a-plan-1", { agent_type: "general-purpose", description: "초안 작성", status: "Running" }),
+              mk("a-plan-2", { agent_type: "Explore", description: "예시 조사" }),
+            ],
+          }),
+        ],
+      }),
+      mk("sample-b", {
+        kind: "Session",
+        title: "샘플 세션 B",
+        status: "Ended",
+        children: [mk("b-1", { agent_type: "general-purpose", description: "정리 작업", status: "Ended", orphan: true })],
+      }),
+      mk("sample-c", { kind: "Session", title: "샘플 세션 C", model: "claude-haiku-4-5", status: "Running", started_at: iso(8) }),
+    ],
+  };
+}
+
+function walk(nodes: Node[], f: (n: Node) => void): void {
+  for (const n of nodes) {
+    f(n);
+    walk(n.children, f);
+  }
+}
+
+/** 실행 중 노드 하나를 Done으로 바꾸고, 실행 중 세션에 새 자식을 붙인다. */
+export function fakeTick(prev: Snapshot, seq: number): Update {
+  const snap: Snapshot = structuredClone(prev);
+  const running: Node[] = [];
+  walk(snap.sessions, (n) => {
+    if (n.kind === "Subagent" && n.status === "Running") running.push(n);
+  });
+  const done = running[0];
+  if (done) {
+    done.status = "Done" as Status;
+    done.last_active_at = new Date().toISOString();
+  }
+  const parent = snap.sessions.find((s) => s.status === "Running");
+  const id = `sample-new-${seq}`;
+  parent?.children.push(
+    mk(id, { agent_type: "Explore", description: `추가 탐색 ${seq}`, status: "Running", started_at: new Date().toISOString() }),
+  );
+  return { project: "C:/sample/preview-project", snapshot: snap, added: parent ? [id] : [] };
+}
+
+export const SAMPLE_PROJECT = "C:/sample/preview-project";

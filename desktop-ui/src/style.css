@@ -1,0 +1,41 @@
+:root {
+  --bg: #1b1d21;
+  --fg: #d7dae0;
+  --dim: #8b9099;
+  --line: #4b4f56;
+  --border: #2d3036;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; background: var(--bg); color: var(--fg); }
+body { font: 13px ui-monospace, "Cascadia Mono", Consolas, monospace; overflow: hidden; }
+#app { display: flex; flex-direction: column; height: 100vh; }
+
+#header { display: flex; align-items: center; justify-content: space-between; padding: 6px 10px; border-bottom: 1px solid var(--border); }
+#header .buttons { display: flex; gap: 6px; }
+#header button { font: inherit; color: var(--dim); background: transparent; border: 1px solid var(--border); border-radius: 4px; padding: 2px 8px; cursor: pointer; }
+#header button:hover { color: var(--fg); border-color: var(--line); }
+#header button.on { color: #e5c07b; border-color: #e5c07b; }
+
+#tree { flex: 1; overflow: auto; position: relative; }
+#tree svg { display: block; }
+#tree .empty { padding: 24px 16px; color: var(--dim); }
+
+.link { fill: none; stroke: #4b4f56; stroke-width: 1.5; }
+.node { cursor: pointer; }
+.node rect.box { fill: var(--bg); stroke-width: 1.5; }
+.node.running rect.box { stroke-width: 3; }
+.node.running .sym { animation: blink 1.6s ease-in-out infinite; }
+.node.finished { opacity: 0.6; }
+.node text { font: 12px ui-monospace, "Cascadia Mono", Consolas, monospace; }
+.node .title { fill: var(--dim); font-size: 11px; }
+.node .more { fill: var(--dim); font-size: 11px; }
+.node rect.sel { fill: none; stroke: #fff; stroke-width: 1.5; }
+.node rect.flash { fill: #e5c07b; animation: fade 1.5s linear forwards; }
+
+@keyframes blink { 50% { opacity: 0.25; } }
+@keyframes fade { from { opacity: 0.6; } to { opacity: 0; } }
+
+#detail { height: 130px; overflow: auto; padding: 8px 10px; border-top: 1px solid var(--border); line-height: 1.6; }
+#detail .label { color: var(--dim); margin-right: 8px; }
+
+#status { display: flex; justify-content: space-between; padding: 4px 10px; color: var(--dim); border-top: 1px solid var(--border); font-size: 12px; }

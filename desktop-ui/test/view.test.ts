@@ -8,6 +8,7 @@ import {
   newView,
   order,
   selectedNode,
+  toggleCollapse,
   visibleForest,
   type Key,
   type View,
@@ -179,5 +180,23 @@ describe("활성 필터와 키", () => {
     );
     press(v2, "left");
     expect(order(visibleForest(v2)).some((r) => r.collapsed)).toBe(false);
+  });
+});
+
+describe("toggleCollapse", () => {
+  it("selects the node and toggles its fold", () => {
+    const v = newView(
+      { sessions: [node("s1", "Session", "Running", [node("a1", "Subagent", "Done")])], warnings: 0 },
+      false,
+    );
+    v.selected = "a1";
+    toggleCollapse(v, "s1");
+    expect(v.selected).toBe("s1");
+    expect(order(visibleForest(v)).map((r) => r.node.id)).toEqual(["s1"]);
+    toggleCollapse(v, "s1");
+    expect(order(visibleForest(v)).map((r) => r.node.id)).toEqual(["s1", "a1"]);
+    toggleCollapse(v, "a1");
+    expect(v.selected).toBe("a1");
+    expect(v.collapsed.size).toBe(0);
   });
 });

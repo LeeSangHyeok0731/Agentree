@@ -196,3 +196,13 @@ function find(nodes: Node[], id: string): Node | null {
 function allIds(nodes: Node[]): string[] {
   return nodes.flatMap((n) => [n.id, ...allIds(n.children)]);
 }
+
+/** id 노드를 선택하고 접기/펼치기를 바꾼다. 자식이 없으면 선택만 한다. */
+export function toggleCollapse(v: View, id: string): void {
+  v.selected = id;
+  const n = find(v.snapshot.sessions, id);
+  if (!n || n.children.length === 0) return;
+  if (v.collapsed.has(id)) v.collapsed.delete(id);
+  else v.collapsed.add(id);
+  fixSelection(v);
+}
