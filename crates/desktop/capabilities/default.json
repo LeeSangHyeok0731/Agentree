@@ -3,5 +3,5 @@
   "identifier": "default",
   "description": "main window permissions",
   "windows": ["main"],
-  "permissions": ["core:default", "core:window:allow-set-always-on-top"]
+  "permissions": ["core:default", "core:window:allow-set-always-on-top", "dialog:allow-open"]
 }
