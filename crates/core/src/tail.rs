@@ -42,14 +42,18 @@ impl Tail {
         self.partial.extend_from_slice(&buf);
 
         // 줄바꿈으로 끝난 줄만 꺼내고, 나머지(쓰는 중인 줄)는 다음 읽기로 남긴다
-        while let Some(pos) = self.partial.iter().position(|&b| b == b'\n') {
-            let raw: Vec<u8> = self.partial.drain(..=pos).collect();
-            let line = String::from_utf8_lossy(&raw);
+        // 커서로 훑고 마지막에 한 번만 drain해서 선형 시간을 유지한다
+        let mut start = 0;
+        while let Some(rel) = self.partial[start..].iter().position(|&b| b == b'\n') {
+            let end = start + rel;
+            let line = String::from_utf8_lossy(&self.partial[start..end]);
             let line = line.trim_end_matches(['\r', '\n']);
             if !line.is_empty() {
                 result.lines.push(line.to_owned());
             }
+            start = end + 1;
         }
+        self.partial.drain(..start);
         Ok(result)
     }
 }
@@ -98,6 +102,30 @@ mod tests {
         let r = tail.read_new_lines().unwrap();
         assert!(r.reset);
         assert_eq!(r.lines, vec!["x"]);
+    }
+
+    #[test]
+    fn large_file_is_split_in_linear_time() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("big.jsonl");
+        let mut text = String::new();
+        for i in 0..200_000 {
+            text.push_str(&format!(
+                "{{\"n\":{i},\"pad\":\"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\"}}\n"
+            ));
+        }
+        std::fs::write(&path, &text).unwrap();
+        assert!(text.len() > 10_000_000);
+
+        let mut tail = Tail::new(&path);
+        let start = std::time::Instant::now();
+        let r = tail.read_new_lines().unwrap();
+        let elapsed = start.elapsed();
+        assert_eq!(r.lines.len(), 200_000);
+        assert!(
+            elapsed < std::time::Duration::from_secs(2),
+            "느림: {elapsed:?}"
+        );
     }
 
     #[test]
