@@ -9,7 +9,7 @@ use ratatui::style::{Color, Modifier, Style};
 use ratatui::text::{Line, Span};
 use ratatui::widgets::{Block, Paragraph, Wrap};
 
-use crate::app::{App, Row};
+use crate::app::{App, Row, scroll_offset};
 use crate::dump::EMPTY_MESSAGE;
 
 const KEYS_HELP: &str = " ↑↓ 이동  ←→ 접기/펼치기  q 종료";
@@ -57,8 +57,9 @@ fn render_tree(frame: &mut Frame, app: &App, instant: Instant, area: Rect) {
     }
     let selected = app.selected_index(&rows);
     let height = inner.height.max(1) as usize;
-    // 선택 행이 항상 보이도록 아래쪽 기준으로 스크롤
-    let offset = (selected + 1).saturating_sub(height);
+    // 이전 위치를 유지하고, 선택이 창을 벗어날 때만 스크롤
+    let offset = scroll_offset(app.scroll.get(), selected, rows.len(), height);
+    app.scroll.set(offset);
     let lines: Vec<Line> = rows
         .iter()
         .enumerate()
@@ -322,6 +323,50 @@ mod tests {
             screen.iter().any(|l| l.contains("└─ ✓ [opus]")),
             "{screen:#?}"
         );
+    }
+
+    /// 선택(REVERSED)된 셀이 있는 줄 번호들.
+    fn reversed_rows(app: &App, w: u16, h: u16) -> Vec<u16> {
+        let mut term = Terminal::new(TestBackend::new(w, h)).unwrap();
+        term.draw(|f| render(f, app, t0() + Duration::seconds(120), Instant::now()))
+            .unwrap();
+        let buf = term.backend().buffer().clone();
+        (0..h)
+            .filter(|&y| {
+                (0..w).any(|x| {
+                    buf.cell((x, y))
+                        .is_some_and(|c| c.modifier.contains(Modifier::REVERSED))
+                })
+            })
+            .collect()
+    }
+
+    #[test]
+    fn moving_up_after_scrolling_moves_highlight_not_list() {
+        let mut s = Node::new("s1", NodeKind::Session);
+        s.status = Status::Ended;
+        for i in 0..30 {
+            s.children
+                .push(sub(&format!("a{i:02}"), "claude-opus-5-5", Status::Done));
+        }
+        let mut app = App::new(
+            "p",
+            Snapshot {
+                sessions: vec![s],
+                warnings: 0,
+            },
+        );
+        for _ in 0..30 {
+            app.handle_key(Key::Down);
+        }
+        let (w, h) = (80, 10);
+        let last_line = h - 3; // 헤더 1 + 테두리 1 위, 푸터 1 + 테두리 1 아래 → 트리 마지막 줄
+        let before = reversed_rows(&app, w, h);
+        assert_eq!(before, [last_line], "바닥에 선택");
+        app.handle_key(Key::Up);
+        let after = reversed_rows(&app, w, h);
+        assert_eq!(after.len(), 1);
+        assert_ne!(after, [last_line], "{after:?}");
     }
 
     #[test]

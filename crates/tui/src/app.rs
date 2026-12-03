@@ -1,3 +1,4 @@
+use std::cell::Cell;
 use std::collections::{HashMap, HashSet};
 use std::time::{Duration, Instant};
 
@@ -36,6 +37,8 @@ pub struct App {
     selected: Option<String>,
     collapsed: HashSet<String>,
     flash: HashMap<String, Instant>,
+    /// 트리 창의 이전 스크롤 위치 (render가 &App만 받으므로 Cell)
+    pub scroll: Cell<usize>,
 }
 
 impl App {
@@ -48,6 +51,7 @@ impl App {
             selected,
             collapsed: HashSet::new(),
             flash: HashMap::new(),
+            scroll: Cell::new(0),
         }
     }
 
@@ -160,6 +164,21 @@ impl App {
     }
 }
 
+/// 이전 스크롤 위치를 유지하면서 선택 행이 창 안에 들어오게 하는 새 위치.
+pub fn scroll_offset(prev: usize, sel: usize, len: usize, h: usize) -> usize {
+    if h == 0 {
+        return 0;
+    }
+    let off = if sel < prev {
+        sel
+    } else if sel >= prev + h {
+        sel + 1 - h
+    } else {
+        prev
+    };
+    off.min(len.saturating_sub(h))
+}
+
 fn count(nodes: &[Node]) -> usize {
     nodes.iter().map(|n| 1 + count(&n.children)).sum()
 }
@@ -268,6 +287,23 @@ mod tests {
         assert_eq!(selected(&app), "a2");
         app.handle_key(Key::Right); // 자식 없음: 그대로
         assert_eq!(selected(&app), "a2");
+    }
+
+    #[test]
+    fn scroll_offset_keeps_window_until_selection_leaves_it() {
+        // 창 안에서 이동: 그대로
+        assert_eq!(scroll_offset(5, 7, 100, 5), 5);
+        assert_eq!(scroll_offset(5, 5, 100, 5), 5);
+        assert_eq!(scroll_offset(5, 9, 100, 5), 5);
+        // 아래로 벗어남: 선택이 마지막 줄
+        assert_eq!(scroll_offset(5, 10, 100, 5), 6);
+        // 위로 벗어남: 선택이 첫 줄
+        assert_eq!(scroll_offset(5, 3, 100, 5), 3);
+        // 목록이 줄어들면 클램프
+        assert_eq!(scroll_offset(20, 8, 10, 5), 5);
+        assert_eq!(scroll_offset(8, 9, 10, 5), 5);
+        // 높이 0
+        assert_eq!(scroll_offset(3, 3, 10, 0), 0);
     }
 
     #[test]
