@@ -13,6 +13,8 @@ fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let events = args.iter().any(|a| a == "--events");
     let dump = args.iter().any(|a| a == "--dump");
+    // 기본은 실행 중인 것만, --all이면 전체 보기로 시작
+    let all = args.iter().any(|a| a == "--all");
     let path = match args.iter().find(|a| !a.starts_with("--")) {
         Some(p) => PathBuf::from(p),
         None => match std::env::current_dir() {
@@ -33,7 +35,7 @@ fn main() -> ExitCode {
     };
 
     if !dump && !events {
-        let mut app = app::App::new(path.display().to_string(), snapshot, true);
+        let mut app = app::App::new(path.display().to_string(), snapshot, !all);
         let result = run::run(&mut app, &rx);
         drop(watcher);
         return match result {

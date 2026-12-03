@@ -12,7 +12,10 @@ use ratatui::widgets::{Block, Paragraph, Wrap};
 use crate::app::{App, Row, scroll_offset};
 use crate::dump::EMPTY_MESSAGE;
 
-const KEYS_HELP: &str = " ↑↓ 이동  ←→ 접기/펼치기  q 종료";
+/// 활성만 보기에서 보일 세션이 없을 때의 안내.
+pub const ACTIVE_EMPTY_MESSAGE: &str =
+    "실행 중인 세션이 없습니다. a 키를 누르면 전체 세션을 봅니다.";
+const KEYS_HELP: &str = " ↑↓ 이동  ←→ 접기/펼치기  a 전체/활성  q 종료";
 
 pub fn render(frame: &mut Frame, app: &App, now: DateTime<Utc>, instant: Instant) {
     let [header, body, footer] = Layout::vertical([
@@ -44,16 +47,24 @@ pub fn render(frame: &mut Frame, app: &App, now: DateTime<Utc>, instant: Instant
 }
 
 fn render_tree(frame: &mut Frame, app: &App, instant: Instant, area: Rect) {
-    let block = Block::bordered().title(" 세션 ");
+    let title = if app.active_only {
+        " 세션 · 활성만 "
+    } else {
+        " 세션 · 전체 "
+    };
+    let block = Block::bordered().title(title);
     let inner = block.inner(area);
     frame.render_widget(block, area);
 
     let rows = app.rows();
     if rows.is_empty() {
-        frame.render_widget(
-            Paragraph::new(EMPTY_MESSAGE).wrap(Wrap { trim: true }),
-            inner,
-        );
+        // 전체 보기에서 행이 비는 것은 세션이 아예 없을 때뿐이다
+        let message = if app.snapshot.sessions.is_empty() {
+            EMPTY_MESSAGE
+        } else {
+            ACTIVE_EMPTY_MESSAGE
+        };
+        frame.render_widget(Paragraph::new(message).wrap(Wrap { trim: true }), inner);
         return;
     }
     let selected = app.selected_index(&rows);
@@ -421,6 +432,38 @@ mod tests {
             .expect("선택 줄의 [opus] 글자");
         assert!(cell.modifier.contains(Modifier::REVERSED), "{cell:?}");
         assert!(cell.modifier.contains(Modifier::BOLD), "{cell:?}");
+    }
+
+    #[test]
+    fn title_shows_mode_and_help_mentions_toggle() {
+        let mut app = App::new("p", sample(0).snapshot, true);
+        let all = squash(&draw(&app, 100, 12));
+        assert!(all.contains("세션·활성만"), "{all}");
+        assert!(all.contains("a전체/활성"));
+        app.handle_key(Key::ToggleActive);
+        let all = squash(&draw(&app, 100, 12));
+        assert!(all.contains("세션·전체"));
+    }
+
+    #[test]
+    fn active_mode_with_nothing_running_explains_how_to_see_all() {
+        let mut s = Node::new("s1", NodeKind::Session);
+        s.status = Status::Ended;
+        let app = App::new(
+            "p",
+            Snapshot {
+                sessions: vec![s],
+                warnings: 0,
+            },
+            true,
+        );
+        let all = squash(&draw(&app, 100, 12));
+        let head: String = ACTIVE_EMPTY_MESSAGE
+            .replace(' ', "")
+            .chars()
+            .take(8)
+            .collect();
+        assert!(all.contains(&head), "{all}");
     }
 
     #[test]
