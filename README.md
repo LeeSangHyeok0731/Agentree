@@ -28,11 +28,14 @@ npm run tauri -- build --no-bundle       # 릴리스 빌드 → target/release/a
 npm run dev                              # Tauri 없이 브라우저에서 샘플 데이터로 미리보기 (?all: 전체 보기로 시작)
 ```
 
+볼 폴더는 창 왼쪽 위의 📁 버튼이나 `o` 키로 고른다(Claude Code를 실행했던 폴더). 마지막에 연 폴더는 기억해서 다음 실행 때 다시 연다. 시작 폴더를 정하는 순서는 다음과 같다.
+
 ```bash
-target/release/agentree-desktop.exe <폴더>   # 지정한 폴더의 세션
-AGENTREE_DIR=<폴더> agentree-desktop.exe       # 환경변수로 지정 (없으면 현재 폴더)
+target/release/agentree-desktop.exe <폴더>   # 1. 인자
+AGENTREE_DIR=<폴더> agentree-desktop.exe       # 2. 환경변수
+agentree-desktop.exe                           # 3. 마지막에 연 폴더, 없으면 폴더 선택 안내
 ```
 
-조작: `↑↓` 이동, `←→` 접기/펼치기, `a` 전체/활성 전환, `t` 항상 위, `q` 닫기. 노드를 클릭하면 선택, 더블클릭하면 접기/펼치기. 기본은 실행 중인 노드만 보여준다.
+조작: `↑↓` 이동, `←→` 접기/펼치기, `a` 전체/활성 전환, `o` 폴더 선택, `t` 항상 위, `q` 닫기. 노드를 클릭하면 선택, 더블클릭하면 접기/펼치기. 기본은 실행 중인 노드만 보여준다.
 
-릴리스 빌드는 콘솔 창이 없어서, 폴더를 찾지 못하는 등 시작 오류가 나면 창 없이 바로 종료된다. 이때는 TUI(`agentree --dump <폴더>`)로 같은 폴더를 열어 오류 메시지를 확인한다.
+폴더를 열지 못하면 아래 상태 표시줄에 이유가 빨간 글씨로 나온다. 마지막 폴더는 `%APPDATA%\dev.agentree.desktop\last_project.txt`에 저장된다.
