@@ -32,14 +32,15 @@ pub fn render(frame: &mut Frame, app: &App, now: DateTime<Utc>, instant: Instant
     render_tree(frame, app, instant, tree_area);
     render_detail(frame, app, now, detail_area);
 
-    let mut foot = String::from(KEYS_HELP);
-    if app.snapshot.warnings > 0 {
-        foot.push_str(&format!("   경고 {}", app.snapshot.warnings));
+    let warn = (app.snapshot.warnings > 0).then(|| format!("경고 {} ", app.snapshot.warnings));
+    let warn_width = warn.as_deref().map_or(0, |w| Span::raw(w).width() as u16);
+    let [help_area, warn_area] =
+        Layout::horizontal([Constraint::Min(0), Constraint::Length(warn_width)]).areas(footer);
+    let dim = Style::new().fg(Color::DarkGray);
+    frame.render_widget(Paragraph::new(KEYS_HELP).style(dim), help_area);
+    if let Some(w) = warn {
+        frame.render_widget(Paragraph::new(w).style(dim), warn_area);
     }
-    frame.render_widget(
-        Paragraph::new(foot).style(Style::new().fg(Color::DarkGray)),
-        footer,
-    );
 }
 
 fn render_tree(frame: &mut Frame, app: &App, instant: Instant, area: Rect) {
@@ -84,16 +85,17 @@ fn tree_line(row: &Row, selected: bool, flashing: bool) -> Line<'static> {
         Span::raw(" "),
         Span::styled(format!("[{model}]"), Style::new().fg(model_color(&model))),
     ];
-    if n.kind == NodeKind::Session
-        && let Some(t) = &n.title
-    {
-        spans.push(Span::raw(format!(" {t}")));
-    }
+    // 접힘 표시는 제목보다 앞에 두어 긴 제목에 밀려 잘리지 않게 한다
     if row.collapsed {
         spans.push(Span::styled(
             format!(" ▸{}", row.hidden),
             Style::new().fg(Color::DarkGray),
         ));
+    }
+    if n.kind == NodeKind::Session
+        && let Some(t) = &n.title
+    {
+        spans.push(Span::raw(format!(" {t}")));
     }
     let line = Line::from(spans);
     if selected {
@@ -282,6 +284,21 @@ mod tests {
         let all = squash(&draw(&app, 80, 12));
         assert!(all.contains("✓[haiku]▸1"));
         assert!(!all.contains("●[haiku]"));
+    }
+
+    #[test]
+    fn collapsed_marker_comes_before_session_title() {
+        let mut app = sample(0);
+        app.handle_key(Key::Left); // 세션 s1 접기 (하위 2개)
+        let all = squash(&draw(&app, 80, 12));
+        assert!(all.contains("[sonnet]▸2설계회의"), "{all}");
+    }
+
+    #[test]
+    fn warning_count_is_not_clipped_on_narrow_screen() {
+        let app = sample(7);
+        let all = squash(&draw(&app, 40, 12));
+        assert!(all.contains("경고7"), "{all}");
     }
 
     #[test]
