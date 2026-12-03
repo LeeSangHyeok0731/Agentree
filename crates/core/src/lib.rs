@@ -1,4 +1,6 @@
 pub mod display;
+pub mod locate;
+pub mod meta;
 pub mod model;
 pub mod record;
 pub mod tail;
