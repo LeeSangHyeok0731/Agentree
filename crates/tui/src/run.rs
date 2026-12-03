@@ -33,7 +33,7 @@ pub fn map_key(k: KeyEvent) -> Option<Key> {
 
 /// 터미널을 전체 화면 모드로 바꾸고 종료할 때까지 그린다. 끝나면 항상 원래대로 돌려놓는다.
 pub fn run(app: &mut App, rx: &Receiver<Event>) -> io::Result<()> {
-    let mut terminal = ratatui::init();
+    let mut terminal = ratatui::try_init()?;
     let result = event_loop(&mut terminal, app, rx);
     ratatui::restore();
     result
@@ -98,7 +98,7 @@ mod tests {
     }
 
     #[test]
-    fn ignores_release_and_repeat_events() {
+    fn ignores_release_events() {
         // Windows는 키를 뗄 때 Release 이벤트도 보낸다: 두 번 이동하면 안 된다
         assert_eq!(
             map_key(key(
