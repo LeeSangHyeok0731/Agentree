@@ -1,0 +1,198 @@
+import type { Node, Snapshot, Update } from "./types";
+
+/** 새로 추가된 노드를 강조하는 시간. */
+export const FLASH_MS = 1500;
+
+export type Key = "up" | "down" | "left" | "right" | "toggleActive";
+
+export interface View {
+  snapshot: Snapshot;
+  activeOnly: boolean;
+  selected: string | null;
+  collapsed: Set<string>;
+  flash: Map<string, number>; // id → 추가된 시각(ms)
+}
+
+export interface VNode {
+  node: Node;
+  children: VNode[];
+  collapsed: boolean;
+  hidden: number;
+}
+
+export function newView(snapshot: Snapshot, activeOnly: boolean): View {
+  const v: View = {
+    snapshot,
+    activeOnly,
+    selected: snapshot.sessions[0]?.id ?? null,
+    collapsed: new Set(),
+    flash: new Map(),
+  };
+  fixSelection(v);
+  return v;
+}
+
+/** 실행 중이거나 실행 중인 자손이 있는 노드. */
+export function isActive(n: Node): boolean {
+  return n.status === "Running" || n.children.some(isActive);
+}
+
+function shows(v: View, n: Node): boolean {
+  return !v.activeOnly || isActive(n);
+}
+
+function countShown(v: View, nodes: Node[]): number {
+  return nodes
+    .filter((n) => shows(v, n))
+    .reduce((sum, n) => sum + 1 + countShown(v, n.children), 0);
+}
+
+function build(v: View, nodes: Node[]): VNode[] {
+  return nodes
+    .filter((n) => shows(v, n))
+    .map((n) => {
+      const collapsed = n.children.length > 0 && v.collapsed.has(n.id);
+      return {
+        node: n,
+        collapsed,
+        hidden: collapsed ? countShown(v, n.children) : 0,
+        children: collapsed ? [] : build(v, n.children),
+      };
+    });
+}
+
+/** 필터와 접힘을 적용한 숲. */
+export function visibleForest(v: View): VNode[] {
+  return build(v, v.snapshot.sessions);
+}
+
+/** 전위 순회: 화면 이동 순서. */
+export function order(forest: VNode[]): VNode[] {
+  const out: VNode[] = [];
+  const walk = (ns: VNode[]) => {
+    for (const n of ns) {
+      out.push(n);
+      walk(n.children);
+    }
+  };
+  walk(forest);
+  return out;
+}
+
+/** 보이는 숲 기준의 부모 id. */
+export function parentOf(v: View, id: string): string | null {
+  const walk = (ns: VNode[], parent: string | null): string | null | undefined => {
+    for (const n of ns) {
+      if (n.node.id === id) return parent;
+      const r = walk(n.children, n.node.id);
+      if (r !== undefined) return r;
+    }
+    return undefined;
+  };
+  return walk(visibleForest(v), null) ?? null;
+}
+
+export function handleKey(v: View, key: Key): void {
+  if (key === "toggleActive") {
+    v.activeOnly = !v.activeOnly;
+    fixSelection(v);
+    return;
+  }
+  const rows = order(visibleForest(v));
+  if (rows.length === 0) return;
+  const found = rows.findIndex((r) => r.node.id === v.selected);
+  const idx = found < 0 ? 0 : found;
+  const row = rows[idx]!;
+  let next: string | null | undefined;
+  switch (key) {
+    case "up":
+      next = rows[idx - 1]?.node.id;
+      break;
+    case "down":
+      next = rows[idx + 1]?.node.id;
+      break;
+    case "left":
+      if (row.node.children.length > 0 && !row.collapsed) {
+        v.collapsed.add(row.node.id);
+        return;
+      }
+      next = parentOf(v, row.node.id);
+      break;
+    case "right":
+      if (row.collapsed) {
+        v.collapsed.delete(row.node.id);
+        return;
+      }
+      next = row.node.children[0]?.id;
+      break;
+  }
+  if (next) v.selected = next;
+}
+
+/** 새 스냅샷을 반영한다. 새 노드는 강조하고, 선택은 유지한다. */
+export function applyUpdate(v: View, u: Update, now: number): void {
+  const old = new Set(allIds(v.snapshot.sessions));
+  for (const id of u.added) {
+    if (!old.has(id)) v.flash.set(id, now);
+  }
+  v.snapshot = u.snapshot;
+  for (const [id, t] of v.flash) {
+    if (now - t >= FLASH_MS) v.flash.delete(id);
+  }
+  if (v.selected === null) v.selected = v.snapshot.sessions[0]?.id ?? null;
+  fixSelection(v);
+}
+
+export function isFlashing(v: View, id: string, now: number): boolean {
+  const t = v.flash.get(id);
+  return t !== undefined && Math.max(0, now - t) < FLASH_MS;
+}
+
+export function selectedNode(v: View): Node | null {
+  return v.selected === null ? null : find(v.snapshot.sessions, v.selected);
+}
+
+/** 선택 노드가 보이지 않으면 가장 가까운 보이는 조상으로, 없으면 첫 행으로 옮긴다. */
+function fixSelection(v: View): void {
+  revealSelected(v);
+  const visible = order(visibleForest(v)).map((r) => r.node.id);
+  if (v.selected !== null && visible.includes(v.selected)) return;
+  const path = v.selected === null ? null : ancestors(v.snapshot.sessions, v.selected);
+  const fallback =
+    path?.reverse().find((a) => visible.includes(a)) ?? visible[0] ?? null;
+  v.selected = fallback;
+}
+
+/** 선택된 노드가 접힌 조상 아래에 있으면 조상을 펼친다. */
+function revealSelected(v: View): void {
+  if (v.selected === null) return;
+  const path = ancestors(v.snapshot.sessions, v.selected);
+  if (!path) return;
+  for (const a of path) v.collapsed.delete(a);
+}
+
+/** id 노드의 조상 id 목록(루트부터). 노드가 없으면 null. */
+function ancestors(nodes: Node[], id: string): string[] | null {
+  for (const n of nodes) {
+    if (n.id === id) return [];
+    const path = ancestors(n.children, id);
+    if (path) {
+      path.unshift(n.id);
+      return path;
+    }
+  }
+  return null;
+}
+
+function find(nodes: Node[], id: string): Node | null {
+  for (const n of nodes) {
+    if (n.id === id) return n;
+    const r = find(n.children, id);
+    if (r) return r;
+  }
+  return null;
+}
+
+function allIds(nodes: Node[]): string[] {
+  return nodes.flatMap((n) => [n.id, ...allIds(n.children)]);
+}

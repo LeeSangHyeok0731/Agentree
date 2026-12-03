@@ -1,1 +1,5 @@
 /target
+
+node_modules/
+desktop-ui/dist/
+crates/desktop/gen/
