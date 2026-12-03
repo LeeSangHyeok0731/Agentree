@@ -6,6 +6,7 @@ pub mod record;
 pub mod store;
 pub mod tail;
 pub mod transcript;
+pub mod tree;
 
 #[cfg(test)]
 mod testutil;
