@@ -143,11 +143,16 @@ impl App {
         }
         let idx = self.selected_index(&rows);
         let row = &rows[idx];
+        // 필터를 통과해 화면에 보이는 첫 자식 (펼쳐져 있으면 바로 다음 행)
+        let first_child = rows
+            .get(idx + 1)
+            .filter(|r| r.parent == Some(row.node.id.as_str()))
+            .map(|r| r.node.id.clone());
         let next = match key {
             Key::Up => idx.checked_sub(1).map(|i| rows[i].node.id.clone()),
             Key::Down => rows.get(idx + 1).map(|r| r.node.id.clone()),
             Key::Left => {
-                if !row.node.children.is_empty() && !row.collapsed {
+                if first_child.is_some() {
                     let id = row.node.id.clone();
                     drop(rows);
                     self.collapsed.insert(id);
@@ -162,7 +167,7 @@ impl App {
                     self.collapsed.remove(&id);
                     return;
                 }
-                row.node.children.first().map(|c| c.id.clone())
+                first_child
             }
             Key::Quit | Key::ToggleActive => None,
         };
@@ -441,6 +446,42 @@ mod tests {
         };
         app.apply(&ev, Instant::now());
         assert_eq!(selected(&app), "s1");
+    }
+
+    /// s(Running) ─┬ d(Done)
+    ///             └ r(Running)
+    #[test]
+    fn keys_skip_children_hidden_by_active_filter() {
+        use agentree_core::Status::*;
+        let d = with_status(node("d", NodeKind::Subagent, vec![]), Done);
+        let r = with_status(node("r", NodeKind::Subagent, vec![]), Running);
+        let s = with_status(node("s", NodeKind::Session, vec![d, r]), Running);
+        let mut app = App::new(
+            "p",
+            Snapshot {
+                sessions: vec![s],
+                warnings: 0,
+            },
+            true,
+        );
+        app.handle_key(Key::Right);
+        assert_eq!(selected(&app), "r");
+
+        // 보이는 자식이 없으면 접지 않고 부모로 이동한다
+        let d = with_status(node("d", NodeKind::Subagent, vec![]), Done);
+        let s2 = with_status(node("s2", NodeKind::Session, vec![]), Running);
+        let s = with_status(node("s", NodeKind::Session, vec![d]), Running);
+        let mut app = App::new(
+            "p",
+            Snapshot {
+                sessions: vec![s, s2],
+                warnings: 0,
+            },
+            true,
+        );
+        app.handle_key(Key::Left);
+        assert_eq!(ids(&app), ["s", "s2"]);
+        assert!(app.rows().iter().all(|r| !r.collapsed));
     }
 
     fn with_status(mut n: Node, s: agentree_core::Status) -> Node {
