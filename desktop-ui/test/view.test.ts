@@ -90,7 +90,7 @@ describe("view", () => {
     const v = newView(mixedSnapshot(), true);
     press(v, "down", "down");
     expect(sel(v)).toBe("a2");
-    applyUpdate(v, { snapshot: mixedSnapshot("Done"), added: [] }, 0);
+    applyUpdate(v, { snapshot: mixedSnapshot("Done"), project: "p", added: [] }, 0);
     expect(ids(v)).toEqual(["s2"]);
     expect(sel(v)).toBe("s2");
   });
@@ -124,7 +124,7 @@ describe("view", () => {
     const v = newView(mixedSnapshot(), false);
     const snap = mixedSnapshot();
     snap.sessions[1]!.children.push(node("n1", "Subagent", "Running"));
-    applyUpdate(v, { snapshot: snap, added: ["n1", "a3"] }, 1000);
+    applyUpdate(v, { snapshot: snap, project: "p", added: ["n1", "a3"] }, 1000);
     expect(isFlashing(v, "n1", 1000)).toBe(true);
     expect(isFlashing(v, "n1", 1000 + FLASH_MS)).toBe(false);
     expect(isFlashing(v, "a3", 1000)).toBe(false);
@@ -146,7 +146,7 @@ describe("view", () => {
     const a1 = snap.sessions[0]!.children[0]!;
     const a3 = snap.sessions[0]!.children.pop()!;
     a1.children.push(a3);
-    applyUpdate(v, { snapshot: snap, added: [] }, 0);
+    applyUpdate(v, { snapshot: snap, project: "p", added: [] }, 0);
     expect(sel(v)).toBe("a3");
     expect(ids(v)).toContain("a3");
   });

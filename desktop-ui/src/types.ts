@@ -23,6 +23,7 @@ export interface Snapshot {
 }
 
 export interface Update {
+  project: string;
   snapshot: Snapshot;
   added: string[];
 }
