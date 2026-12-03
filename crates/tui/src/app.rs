@@ -2,7 +2,7 @@ use std::cell::Cell;
 use std::collections::{HashMap, HashSet};
 use std::time::{Duration, Instant};
 
-use agentree_core::{Event, Node, Snapshot};
+use agentree_core::{Event, Node, Snapshot, Status};
 
 /// 새로 추가된 노드를 강조하는 시간.
 pub const FLASH: Duration = Duration::from_millis(1500);
@@ -15,6 +15,7 @@ pub enum Key {
     Left,
     Right,
     Quit,
+    ToggleActive,
 }
 
 /// 화면에 보이는 트리 한 줄.
@@ -34,6 +35,8 @@ pub struct App {
     pub project: String,
     pub snapshot: Snapshot,
     pub quit: bool,
+    /// 실행 중인 노드와 그 조상만 보인다
+    pub active_only: bool,
     selected: Option<String>,
     collapsed: HashSet<String>,
     flash: HashMap<String, Instant>,
@@ -42,17 +45,20 @@ pub struct App {
 }
 
 impl App {
-    pub fn new(project: impl Into<String>, snapshot: Snapshot) -> Self {
+    pub fn new(project: impl Into<String>, snapshot: Snapshot, active_only: bool) -> Self {
         let selected = snapshot.sessions.first().map(|n| n.id.clone());
-        App {
+        let mut app = App {
             project: project.into(),
             snapshot,
             quit: false,
+            active_only,
             selected,
             collapsed: HashSet::new(),
             flash: HashMap::new(),
             scroll: Cell::new(0),
-        }
+        };
+        app.fix_selection();
+        app
     }
 
     pub fn rows(&self) -> Vec<Row<'_>> {
@@ -68,8 +74,9 @@ impl App {
         indent: &str,
         out: &mut Vec<Row<'a>>,
     ) {
-        for (i, n) in nodes.iter().enumerate() {
-            let last = i + 1 == nodes.len();
+        let visible: Vec<&'a Node> = nodes.iter().filter(|n| self.shows(n)).collect();
+        for (i, n) in visible.iter().copied().enumerate() {
+            let last = i + 1 == visible.len();
             let (branch, next_indent) = match parent {
                 None => ("", String::new()),
                 Some(_) => (
@@ -83,12 +90,28 @@ impl App {
                 parent,
                 prefix: format!("{indent}{branch}"),
                 collapsed,
-                hidden: if collapsed { count(&n.children) } else { 0 },
+                hidden: if collapsed {
+                    self.count_shown(&n.children)
+                } else {
+                    0
+                },
             });
             if !collapsed {
                 self.push_rows(&n.children, Some(&n.id), &next_indent, out);
             }
         }
+    }
+
+    fn shows(&self, n: &Node) -> bool {
+        !self.active_only || is_active(n)
+    }
+
+    fn count_shown(&self, nodes: &[Node]) -> usize {
+        nodes
+            .iter()
+            .filter(|n| self.shows(n))
+            .map(|n| 1 + self.count_shown(&n.children))
+            .sum()
     }
 
     /// 선택된 행의 위치. 선택이 없거나 보이지 않으면 0.
@@ -107,6 +130,11 @@ impl App {
     pub fn handle_key(&mut self, key: Key) {
         if key == Key::Quit {
             self.quit = true;
+            return;
+        }
+        if key == Key::ToggleActive {
+            self.active_only = !self.active_only;
+            self.fix_selection();
             return;
         }
         let rows = self.rows();
@@ -136,7 +164,7 @@ impl App {
                 }
                 row.node.children.first().map(|c| c.id.clone())
             }
-            Key::Quit => None,
+            Key::Quit | Key::ToggleActive => None,
         };
         if let Some(id) = next {
             self.selected = Some(id);
@@ -155,7 +183,25 @@ impl App {
         if self.selected.is_none() {
             self.selected = self.snapshot.sessions.first().map(|n| n.id.clone());
         }
+        self.fix_selection();
+    }
+
+    /// 선택 노드가 보이지 않으면 가장 가까운 보이는 조상으로, 없으면 첫 행으로 옮긴다.
+    fn fix_selection(&mut self) {
         self.reveal_selected();
+        let visible: Vec<String> = self.rows().iter().map(|r| r.node.id.clone()).collect();
+        if let Some(id) = self.selected.as_deref()
+            && visible.iter().any(|v| v == id)
+        {
+            return;
+        }
+        let fallback = self
+            .selected
+            .as_deref()
+            .and_then(|id| ancestors(&self.snapshot.sessions, id))
+            .and_then(|path| path.into_iter().rev().find(|a| visible.contains(a)))
+            .or_else(|| visible.first().cloned());
+        self.selected = fallback;
     }
 
     /// 선택된 노드가 접힌 조상 아래로 들어가 보이지 않게 되면 조상을 펼친다.
@@ -176,6 +222,11 @@ impl App {
             .get(id)
             .is_some_and(|t| now.saturating_duration_since(*t) < FLASH)
     }
+}
+
+/// 실행 중이거나 실행 중인 자손이 있는 노드.
+pub fn is_active(n: &Node) -> bool {
+    n.status == Status::Running || n.children.iter().any(is_active)
 }
 
 /// 이전 스크롤 위치를 유지하면서 선택 행이 창 안에 들어오게 하는 새 위치.
@@ -205,10 +256,6 @@ fn ancestors(nodes: &[Node], id: &str) -> Option<Vec<String>> {
         }
     }
     None
-}
-
-fn count(nodes: &[Node]) -> usize {
-    nodes.iter().map(|n| 1 + count(&n.children)).sum()
 }
 
 fn find<'a>(nodes: &'a [Node], id: &str) -> Option<&'a Node> {
@@ -250,6 +297,7 @@ mod tests {
                 sessions: vec![s1, s2],
                 warnings: 0,
             },
+            false,
         )
     }
 
@@ -384,7 +432,7 @@ mod tests {
 
     #[test]
     fn empty_app_selects_first_session_when_it_arrives() {
-        let mut app = App::new("C:\\proj", Snapshot::default());
+        let mut app = App::new("C:\\proj", Snapshot::default(), false);
         assert!(app.selected_node().is_none());
         app.handle_key(Key::Down); // 빈 상태에서도 패닉 없음
         let ev = Event::NodeAdded {
@@ -393,5 +441,113 @@ mod tests {
         };
         app.apply(&ev, Instant::now());
         assert_eq!(selected(&app), "s1");
+    }
+
+    fn with_status(mut n: Node, s: agentree_core::Status) -> Node {
+        n.status = s;
+        n
+    }
+
+    /// s1(Ended) ─┬ a1(Done) ── a2(Running)
+    ///            └ a3(Done)
+    /// s2(Running)
+    /// s3(Ended) ── b1(Done)
+    fn mixed(active_only: bool) -> App {
+        use agentree_core::Status::*;
+        let a2 = with_status(node("a2", NodeKind::Subagent, vec![]), Running);
+        let a1 = with_status(node("a1", NodeKind::Subagent, vec![a2]), Done);
+        let a3 = with_status(node("a3", NodeKind::Subagent, vec![]), Done);
+        let s1 = with_status(node("s1", NodeKind::Session, vec![a1, a3]), Ended);
+        let s2 = with_status(node("s2", NodeKind::Session, vec![]), Running);
+        let b1 = with_status(node("b1", NodeKind::Subagent, vec![]), Done);
+        let s3 = with_status(node("s3", NodeKind::Session, vec![b1]), Ended);
+        App::new(
+            "p",
+            Snapshot {
+                sessions: vec![s1, s2, s3],
+                warnings: 0,
+            },
+            active_only,
+        )
+    }
+
+    #[test]
+    fn active_only_keeps_running_nodes_and_their_ancestors() {
+        let app = mixed(true);
+        let rows = app.rows();
+        let got: Vec<(&str, &str)> = rows
+            .iter()
+            .map(|r| (r.node.id.as_str(), r.prefix.as_str()))
+            .collect();
+        // a3, s3, b1은 숨고, a1은 실행 중인 a2를 잇기 위해 남는다. a1은 이제 마지막 형제다.
+        assert_eq!(
+            got,
+            [("s1", ""), ("a1", "└─ "), ("a2", "   └─ "), ("s2", "")]
+        );
+        assert_eq!(selected(&app), "s1");
+    }
+
+    #[test]
+    fn toggle_switches_between_active_and_all() {
+        let mut app = mixed(true);
+        app.handle_key(Key::ToggleActive);
+        assert!(!app.active_only);
+        assert_eq!(ids(&app), ["s1", "a1", "a2", "a3", "s2", "s3", "b1"]);
+        app.handle_key(Key::ToggleActive);
+        assert!(app.active_only);
+        assert_eq!(ids(&app), ["s1", "a1", "a2", "s2"]);
+    }
+
+    #[test]
+    fn hidden_selection_moves_to_nearest_visible_ancestor_or_first_row() {
+        let mut app = mixed(false);
+        // a3 선택 후 활성만: a3은 숨고 부모 s1이 보이므로 s1로
+        for _ in 0..3 {
+            app.handle_key(Key::Down);
+        }
+        assert_eq!(selected(&app), "a3");
+        app.handle_key(Key::ToggleActive);
+        assert_eq!(selected(&app), "s1");
+
+        // b1 선택 후 활성만: 조상 s3도 숨으므로 첫 행으로
+        app.handle_key(Key::ToggleActive);
+        for _ in 0..10 {
+            app.handle_key(Key::Down);
+        }
+        assert_eq!(selected(&app), "b1");
+        app.handle_key(Key::ToggleActive);
+        assert_eq!(selected(&app), "s1");
+    }
+
+    #[test]
+    fn finished_selected_node_falls_back_after_update() {
+        let mut app = mixed(true);
+        app.handle_key(Key::Down);
+        app.handle_key(Key::Down);
+        assert_eq!(selected(&app), "a2");
+        let mut done = Node::new("a2", NodeKind::Subagent);
+        done.status = agentree_core::Status::Done;
+        app.apply(&Event::NodeUpdated { node: done }, Instant::now());
+        // s1 가지 전체가 비활성이 되므로 s2만 남는다
+        assert_eq!(ids(&app), ["s2"]);
+        assert_eq!(selected(&app), "s2");
+    }
+
+    #[test]
+    fn new_app_in_active_mode_selects_first_visible_row() {
+        let app = mixed(true);
+        assert_eq!(selected(&app), "s1");
+        let mut only_ended = Node::new("x", NodeKind::Session);
+        only_ended.status = agentree_core::Status::Ended;
+        let empty = App::new(
+            "p",
+            Snapshot {
+                sessions: vec![only_ended],
+                warnings: 0,
+            },
+            true,
+        );
+        assert!(empty.rows().is_empty());
+        assert!(empty.selected_node().is_none());
     }
 }

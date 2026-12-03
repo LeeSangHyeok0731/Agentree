@@ -33,7 +33,7 @@ fn main() -> ExitCode {
     };
 
     if !dump && !events {
-        let mut app = app::App::new(path.display().to_string(), snapshot);
+        let mut app = app::App::new(path.display().to_string(), snapshot, true);
         let result = run::run(&mut app, &rx);
         drop(watcher);
         return match result {

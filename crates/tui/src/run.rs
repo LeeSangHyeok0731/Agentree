@@ -26,6 +26,7 @@ pub fn map_key(k: KeyEvent) -> Option<Key> {
         KeyCode::Left | KeyCode::Char('h') => Some(Key::Left),
         KeyCode::Right | KeyCode::Char('l') => Some(Key::Right),
         KeyCode::Char('c') if k.modifiers.contains(KeyModifiers::CONTROL) => Some(Key::Quit),
+        KeyCode::Char('a') => Some(Key::ToggleActive),
         KeyCode::Char('q') | KeyCode::Esc => Some(Key::Quit),
         _ => None,
     }
@@ -86,6 +87,7 @@ mod tests {
         assert_eq!(map_key(press(KeyCode::Char('l'))), Some(Key::Right));
         assert_eq!(map_key(press(KeyCode::Char('q'))), Some(Key::Quit));
         assert_eq!(map_key(press(KeyCode::Esc)), Some(Key::Quit));
+        assert_eq!(map_key(press(KeyCode::Char('a'))), Some(Key::ToggleActive));
         assert_eq!(
             map_key(key(
                 KeyCode::Char('c'),

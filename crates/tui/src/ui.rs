@@ -230,6 +230,7 @@ mod tests {
                 sessions: vec![s],
                 warnings,
             },
+            false,
         )
     }
 
@@ -316,6 +317,7 @@ mod tests {
                 sessions: vec![],
                 warnings: 3,
             },
+            false,
         );
         let all = squash(&draw(&app, 80, 12));
         let head: String = EMPTY_MESSAGE.replace(' ', "").chars().take(6).collect();
@@ -337,6 +339,7 @@ mod tests {
                 sessions: vec![s],
                 warnings: 0,
             },
+            false,
         );
         for _ in 0..30 {
             app.handle_key(Key::Down);
@@ -379,6 +382,7 @@ mod tests {
                 sessions: vec![s],
                 warnings: 0,
             },
+            false,
         );
         for _ in 0..30 {
             app.handle_key(Key::Down);
