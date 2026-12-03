@@ -49,6 +49,7 @@ pub fn start_with_root(
     }
     let project_dir =
         std::path::absolute(project_dir).unwrap_or_else(|_| project_dir.to_path_buf());
+
     // 감시를 먼저 등록한 뒤 초기 스캔을 한다. 그 사이에 쓰인 파일도 이벤트로 다시 들어오고,
     // touch는 바이트 오프셋 덕분에 같은 내용을 두 번 읽어도 안전하다.
     let (fs_tx, fs_rx) = mpsc::channel::<notify::Result<notify::Event>>();
@@ -66,10 +67,21 @@ pub fn start_with_root(
         .unwrap_or_default();
 
     let (tx, rx) = mpsc::channel();
-    let target = locate::normalize_path(&project_dir.to_string_lossy());
+    let ctx = Context {
+        root: root.to_path_buf(),
+        project_dir: project_dir.clone(),
+        target: locate::normalize_path(&project_dir.to_string_lossy()),
+    };
     let initial = snapshot.clone();
-    thread::spawn(move || worker(fs_rx, tx, store, initial, target));
+    thread::spawn(move || worker(fs_rx, tx, store, initial, ctx));
     Ok((Watcher { _fs: fs }, snapshot, rx))
+}
+
+/// 감시 스레드가 필요로 하는 고정 정보.
+struct Context {
+    root: PathBuf,
+    project_dir: PathBuf,
+    target: String,
 }
 
 fn worker(
@@ -77,47 +89,51 @@ fn worker(
     tx: Sender<Event>,
     mut store: Option<Store>,
     mut last: Snapshot,
-    target: String,
+    ctx: Context,
 ) {
     let mut pending: Vec<PathBuf> = Vec::new();
+    let mut rescan = false;
     let mut batch_start = Instant::now();
     let mut last_tick = Instant::now();
     loop {
         match fs_rx.recv_timeout(DEBOUNCE) {
-            Ok(Ok(ev)) => {
-                if pending.is_empty() {
+            Ok(res) => {
+                if pending.is_empty() && !rescan {
                     batch_start = Instant::now();
                 }
-                pending.extend(ev.paths);
+                match res {
+                    Ok(ev) => {
+                        if ev.need_rescan() {
+                            rescan = true;
+                        }
+                        pending.extend(ev.paths);
+                    }
+                    // 이벤트를 놓쳤을 수 있으니 전체를 다시 읽는다
+                    Err(_) => rescan = true,
+                }
                 if batch_start.elapsed() < MAX_BATCH_DELAY {
                     continue;
                 }
             }
-            Ok(Err(_)) => continue,
             Err(RecvTimeoutError::Timeout) => {}
             Err(RecvTimeoutError::Disconnected) => return,
         }
-        if pending.is_empty() && last_tick.elapsed() < TICK {
+        let tick_due = last_tick.elapsed() >= TICK;
+        if pending.is_empty() && !rescan && !tick_due {
             continue;
         }
-        last_tick = Instant::now();
-
-        pending.sort();
-        pending.dedup();
-        for path in pending.drain(..) {
-            if store.is_none()
-                && is_matching_session(&path, &target)
-                && let Some(dir) = path.parent()
-            {
-                let mut s = Store::new(dir.to_path_buf());
-                s.scan();
-                store = Some(s);
-            }
-            if let Some(s) = store.as_mut() {
-                s.touch(&path);
-            }
+        if tick_due {
+            last_tick = Instant::now();
         }
 
+        let paths = std::mem::take(&mut pending);
+        let changed = process_batch(&mut store, paths, rescan, &ctx);
+        rescan = false;
+
+        // 관련 파일이 바뀌었거나 시간 기반 상태 갱신 시점일 때만 다시 계산한다
+        if !changed && !tick_due {
+            continue;
+        }
         let Some(s) = store.as_ref() else { continue };
         let next = build(s, Utc::now());
         for e in diff(&last, &next) {
@@ -127,6 +143,45 @@ fn worker(
         }
         last = next;
     }
+}
+
+/// 모인 경로를 저장소에 반영한다. 하나라도 상태가 바뀌었으면 true.
+/// `rescan`이면 경로와 상관없이 전체를 다시 읽는다.
+fn process_batch(
+    store: &mut Option<Store>,
+    mut paths: Vec<PathBuf>,
+    rescan: bool,
+    ctx: &Context,
+) -> bool {
+    let mut changed = false;
+    if rescan {
+        if store.is_none()
+            && let Some(dir) = locate::find_log_dir(&ctx.root, &ctx.project_dir)
+        {
+            *store = Some(Store::new(dir));
+        }
+        if let Some(s) = store.as_mut() {
+            s.scan();
+            changed = true;
+        }
+    }
+    paths.sort();
+    paths.dedup();
+    for path in paths {
+        if store.is_none()
+            && is_matching_session(&path, &ctx.target)
+            && let Some(dir) = path.parent()
+        {
+            let mut s = Store::new(dir.to_path_buf());
+            s.scan();
+            *store = Some(s);
+            changed = true;
+        }
+        if let Some(s) = store.as_mut() {
+            changed |= s.touch(&path);
+        }
+    }
+    changed
 }
 
 /// 기록 디렉터리를 아직 못 찾았을 때: 새 세션 파일이 대상 폴더의 것인지 확인한다.
@@ -158,6 +213,68 @@ mod tests {
                 Err(e) => panic!("기다리던 이벤트가 오지 않음: {e:?}"),
             }
         }
+    }
+
+    fn ctx_for(fx: &Fixture) -> Context {
+        Context {
+            root: fx.root.clone(),
+            project_dir: fx.project.clone(),
+            target: locate::normalize_path(&fx.project.to_string_lossy()),
+        }
+    }
+
+    #[test]
+    fn rescan_picks_up_files_written_without_events() {
+        let fx = Fixture::new();
+        let cwd = fx.cwd();
+        fx.append_session(
+            "s",
+            &[assistant(&cwd, 0, "claude-opus-5-5", "m1", Some("t1"))],
+        );
+        let mut store = Some(fx.store());
+        let ctx = ctx_for(&fx);
+
+        // 이벤트 없이 디스크에만 쓴다
+        fx.append_subagent(
+            "s",
+            "a1",
+            &[assistant(&cwd, 1, "claude-haiku-5-5", "m2", None)],
+        );
+        fx.write_meta("s", "a1", &meta("t1", None, false, false));
+
+        assert!(!process_batch(&mut store, Vec::new(), false, &ctx));
+        let before = build(store.as_ref().unwrap(), Utc::now());
+        assert!(before.sessions[0].children.is_empty());
+
+        assert!(process_batch(&mut store, Vec::new(), true, &ctx));
+        let after = build(store.as_ref().unwrap(), Utc::now());
+        assert_eq!(after.sessions[0].children.len(), 1);
+    }
+
+    #[test]
+    fn rescan_finds_log_dir_when_store_is_missing() {
+        let fx = Fixture::new();
+        let cwd = fx.cwd();
+        fx.append_session("s", &[assistant(&cwd, 0, "claude-opus-5-5", "m1", None)]);
+        let mut store = None;
+        let ctx = ctx_for(&fx);
+        assert!(process_batch(&mut store, Vec::new(), true, &ctx));
+        assert_eq!(build(store.as_ref().unwrap(), Utc::now()).sessions.len(), 1);
+    }
+
+    #[test]
+    fn unrelated_paths_are_not_a_change() {
+        let fx = Fixture::new();
+        let cwd = fx.cwd();
+        fx.append_session("s", &[assistant(&cwd, 0, "claude-opus-5-5", "m1", None)]);
+        let mut store = Some(fx.store());
+        let other = fx.root.join("other-proj").join("x.jsonl");
+        assert!(!process_batch(
+            &mut store,
+            vec![other],
+            false,
+            &ctx_for(&fx)
+        ));
     }
 
     #[test]
