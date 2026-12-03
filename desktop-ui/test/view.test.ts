@@ -151,3 +151,33 @@ describe("view", () => {
     expect(ids(v)).toContain("a3");
   });
 });
+
+describe("활성 필터와 키", () => {
+  it("숨은 자식은 건너뛰고, 보이는 자식이 없으면 접지 않는다", () => {
+    const snap: Snapshot = {
+      sessions: [
+        node("s", "Session", "Running", [
+          node("d", "Subagent", "Done"),
+          node("r", "Subagent", "Running"),
+        ]),
+      ],
+      warnings: 0,
+    };
+    const v = newView(snap, true);
+    press(v, "right");
+    expect(sel(v)).toBe("r");
+
+    const v2 = newView(
+      {
+        sessions: [
+          node("s", "Session", "Running", [node("d", "Subagent", "Done")]),
+          node("s2", "Session", "Running"),
+        ],
+        warnings: 0,
+      },
+      true,
+    );
+    press(v2, "left");
+    expect(order(visibleForest(v2)).some((r) => r.collapsed)).toBe(false);
+  });
+});

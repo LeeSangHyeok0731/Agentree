@@ -112,7 +112,7 @@ export function handleKey(v: View, key: Key): void {
       next = rows[idx + 1]?.node.id;
       break;
     case "left":
-      if (row.node.children.length > 0 && !row.collapsed) {
+      if (row.children.length > 0) {
         v.collapsed.add(row.node.id);
         return;
       }
@@ -123,7 +123,7 @@ export function handleKey(v: View, key: Key): void {
         v.collapsed.delete(row.node.id);
         return;
       }
-      next = row.node.children[0]?.id;
+      next = row.children[0]?.node.id;
       break;
   }
   if (next) v.selected = next;
