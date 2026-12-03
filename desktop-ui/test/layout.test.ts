@@ -55,4 +55,24 @@ describe("layoutForest", () => {
     expect(l.width).toBeGreaterThan(0);
     expect(l.height).toBeGreaterThan(0);
   });
+
+  it("keeps neighbours from overlapping, whatever their width", () => {
+    const wide = vn("w");
+    wide.node.title = "아주 길고 긴 세션 제목입니다";
+    const l = layoutForest([vn("a", [vn("a1"), vn("a2"), vn("a3")]), wide, vn("b")]);
+    const rows = new Map<number, typeof l.nodes>();
+    for (const p of l.nodes) rows.set(p.y, [...(rows.get(p.y) ?? []), p]);
+    for (const row of rows.values()) {
+      const sorted = [...row].sort((a, b) => a.x - b.x);
+      for (let i = 1; i < sorted.length; i++) {
+        const a = sorted[i - 1]!;
+        const b = sorted[i]!;
+        expect(b.x - b.w / 2 - (a.x + a.w / 2)).toBeGreaterThanOrEqual(8);
+      }
+    }
+    for (const p of l.nodes) {
+      expect(p.x - p.w / 2).toBeGreaterThanOrEqual(40);
+      expect(p.x + p.w / 2).toBeLessThanOrEqual(l.width - 40 + 0.001);
+    }
+  });
 });

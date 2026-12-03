@@ -1,21 +1,10 @@
 import { elapsedMs, formatDuration, modelColor, shortModel, statusLabel, statusSymbol } from "./format";
-import { layoutForest, type Placed } from "./layout";
+import { boxWidth, clip, layoutForest, NODE_H, TITLE_MAX, type Placed } from "./layout";
 import type { Node } from "./types";
 import { isFlashing, selectedNode, visibleForest, type View } from "./view";
 
-const NODE_H = 24;
-
 export function esc(s: string): string {
   return s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
-}
-
-function nodeWidth(label: string): number {
-  return Math.max(56, [...label].length * 8 + 16);
-}
-
-function clip(s: string, max: number): string {
-  const cs = [...s];
-  return cs.length > max ? cs.slice(0, max).join("") + "…" : s;
 }
 
 function shortOf(n: Node): string {
@@ -26,8 +15,7 @@ function nodeSvg(p: Placed, v: View, now: number): string {
   const n = p.v.node;
   const short = shortOf(n);
   const color = modelColor(short);
-  const label = `${statusSymbol(n)} ${short}`;
-  const w = nodeWidth(label);
+  const w = boxWidth(p.v);
   const x0 = p.x - w / 2;
   const cls = ["node", n.status === "Running" ? "running" : "", n.status === "Done" || n.status === "Ended" ? "finished" : ""]
     .filter(Boolean)
@@ -45,7 +33,7 @@ function nodeSvg(p: Placed, v: View, now: number): string {
     parts.push(`<rect class="sel" x="${x0 - 3}" y="${p.y - 3}" width="${w + 6}" height="${NODE_H + 6}" rx="8"/>`);
   }
   if (n.kind === "Session" && n.title) {
-    parts.push(`<text class="title" x="${p.x}" y="${p.y + NODE_H + 13}" text-anchor="middle">${esc(clip(n.title, 10))}</text>`);
+    parts.push(`<text class="title" x="${p.x}" y="${p.y + NODE_H + 13}" text-anchor="middle">${esc(clip(n.title, TITLE_MAX))}</text>`);
   }
   if (p.v.collapsed) {
     parts.push(`<text class="more" x="${x0 + w - 2}" y="${p.y + NODE_H + 12}" text-anchor="end">+${p.v.hidden}</text>`);
@@ -68,8 +56,10 @@ export function treeHtml(v: View, now: number): string {
     .filter((p) => p.parentId !== null)
     .map((p) => {
       const par = pos.get(p.parentId!)!;
-      const y1 = par.y + NODE_H;
-      const mid = (y1 + p.y) / 2;
+      // 세션 제목이 상자 아래에 있으면 선은 제목 밑에서 시작한다
+      const titled = par.v.node.kind === "Session" && !!par.v.node.title;
+      const y1 = par.y + NODE_H + (titled ? 18 : 0);
+      const mid = Math.max(y1 + 4, (par.y + NODE_H + p.y) / 2);
       return `<path class="link" d="M${par.x},${y1} V${mid} H${p.x} V${p.y}"/>`;
     })
     .join("");
