@@ -98,7 +98,14 @@ fn tree_line(row: &Row, selected: bool, flashing: bool) -> Line<'static> {
         spans.push(Span::raw(format!(" {t}")));
     }
     let line = Line::from(spans);
-    if selected {
+    if selected && flashing {
+        // 선택(반전)과 새 노드(노랑+굵게)를 함께 보이게
+        line.style(
+            Style::new()
+                .fg(Color::Yellow)
+                .add_modifier(Modifier::REVERSED | Modifier::BOLD),
+        )
+    } else if selected {
         line.style(Style::new().add_modifier(Modifier::REVERSED))
     } else if flashing {
         line.style(Style::new().bg(Color::Yellow).fg(Color::Black))
@@ -384,6 +391,32 @@ mod tests {
         let after = reversed_rows(&app, w, h);
         assert_eq!(after.len(), 1);
         assert_ne!(after, [last_line], "{after:?}");
+    }
+
+    #[test]
+    fn selected_and_flashing_node_shows_both_highlights() {
+        let mut app = sample(0);
+        app.apply(
+            &agentree_core::Event::NodeAdded {
+                parent: Some("s1".into()),
+                node: sub("new", "claude-opus-5-5", Status::Running),
+            },
+            Instant::now(),
+        );
+        for _ in 0..3 {
+            app.handle_key(Key::Down); // s1 -> a1 -> a2 -> new
+        }
+        assert_eq!(app.selected_node().unwrap().id, "new");
+        let mut term = Terminal::new(TestBackend::new(80, 12)).unwrap();
+        term.draw(|f| render(f, &app, t0(), Instant::now()))
+            .unwrap();
+        let buf = term.backend().buffer().clone();
+        let cell = (0..80)
+            .filter_map(|x| buf.cell((x, 5)))
+            .find(|c| c.symbol() == "o")
+            .expect("선택 줄의 [opus] 글자");
+        assert!(cell.modifier.contains(Modifier::REVERSED), "{cell:?}");
+        assert!(cell.modifier.contains(Modifier::BOLD), "{cell:?}");
     }
 
     #[test]

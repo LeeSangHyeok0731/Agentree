@@ -155,6 +155,20 @@ impl App {
         if self.selected.is_none() {
             self.selected = self.snapshot.sessions.first().map(|n| n.id.clone());
         }
+        self.reveal_selected();
+    }
+
+    /// 선택된 노드가 접힌 조상 아래로 들어가 보이지 않게 되면 조상을 펼친다.
+    fn reveal_selected(&mut self) {
+        let Some(id) = self.selected.as_deref() else {
+            return;
+        };
+        let Some(path) = ancestors(&self.snapshot.sessions, id) else {
+            return;
+        };
+        for a in path {
+            self.collapsed.remove(&a);
+        }
     }
 
     pub fn is_flashing(&self, id: &str, now: Instant) -> bool {
@@ -177,6 +191,20 @@ pub fn scroll_offset(prev: usize, sel: usize, len: usize, h: usize) -> usize {
         prev
     };
     off.min(len.saturating_sub(h))
+}
+
+/// `id` 노드의 조상 id 목록(루트부터). 노드가 없으면 None.
+fn ancestors(nodes: &[Node], id: &str) -> Option<Vec<String>> {
+    for n in nodes {
+        if n.id == id {
+            return Some(Vec::new());
+        }
+        if let Some(mut path) = ancestors(&n.children, id) {
+            path.insert(0, n.id.clone());
+            return Some(path);
+        }
+    }
+    None
 }
 
 fn count(nodes: &[Node]) -> usize {
@@ -335,6 +363,23 @@ mod tests {
         };
         app.apply(&moved, t);
         assert!(!app.is_flashing("a3", t));
+    }
+
+    #[test]
+    fn selection_is_revealed_when_moved_under_collapsed_node() {
+        let mut app = sample();
+        app.handle_key(Key::Down); // a1
+        app.handle_key(Key::Left); // a1 접기
+        app.handle_key(Key::Down); // a3
+        assert_eq!(selected(&app), "a3");
+        // a3가 접힌 a1 아래로 이동
+        let moved = Event::NodeAdded {
+            parent: Some("a1".into()),
+            node: Node::new("a3", NodeKind::Subagent),
+        };
+        app.apply(&moved, Instant::now());
+        assert_eq!(selected(&app), "a3");
+        assert!(ids(&app).contains(&"a3".to_string()), "{:?}", ids(&app));
     }
 
     #[test]
