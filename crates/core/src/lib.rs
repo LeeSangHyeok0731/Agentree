@@ -3,7 +3,11 @@ pub mod locate;
 pub mod meta;
 pub mod model;
 pub mod record;
+pub mod store;
 pub mod tail;
 pub mod transcript;
+
+#[cfg(test)]
+mod testutil;
 
 pub use model::{Event, Node, NodeKind, Snapshot, Status, TokenUsage};
