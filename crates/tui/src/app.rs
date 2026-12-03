@@ -1,0 +1,316 @@
+use std::collections::{HashMap, HashSet};
+use std::time::{Duration, Instant};
+
+use agentree_core::{Event, Node, Snapshot};
+
+/// 새로 추가된 노드를 강조하는 시간.
+pub const FLASH: Duration = Duration::from_millis(1500);
+
+/// 터미널 라이브러리와 무관한 키 입력.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Key {
+    Up,
+    Down,
+    Left,
+    Right,
+    Quit,
+}
+
+/// 화면에 보이는 트리 한 줄.
+#[derive(Debug)]
+pub struct Row<'a> {
+    pub node: &'a Node,
+    pub parent: Option<&'a str>,
+    /// "├─ ", "│  └─ " 같은 가지 그림
+    pub prefix: String,
+    /// 자식이 있는데 접혀 있음
+    pub collapsed: bool,
+    /// 접혀서 숨은 하위 노드 수
+    pub hidden: usize,
+}
+
+pub struct App {
+    pub project: String,
+    pub snapshot: Snapshot,
+    pub quit: bool,
+    selected: Option<String>,
+    collapsed: HashSet<String>,
+    flash: HashMap<String, Instant>,
+}
+
+impl App {
+    pub fn new(project: impl Into<String>, snapshot: Snapshot) -> Self {
+        let selected = snapshot.sessions.first().map(|n| n.id.clone());
+        App {
+            project: project.into(),
+            snapshot,
+            quit: false,
+            selected,
+            collapsed: HashSet::new(),
+            flash: HashMap::new(),
+        }
+    }
+
+    pub fn rows(&self) -> Vec<Row<'_>> {
+        let mut out = Vec::new();
+        self.push_rows(&self.snapshot.sessions, None, "", &mut out);
+        out
+    }
+
+    fn push_rows<'a>(
+        &self,
+        nodes: &'a [Node],
+        parent: Option<&'a str>,
+        indent: &str,
+        out: &mut Vec<Row<'a>>,
+    ) {
+        for (i, n) in nodes.iter().enumerate() {
+            let last = i + 1 == nodes.len();
+            let (branch, next_indent) = match parent {
+                None => ("", String::new()),
+                Some(_) => (
+                    if last { "└─ " } else { "├─ " },
+                    format!("{indent}{}", if last { "   " } else { "│  " }),
+                ),
+            };
+            let collapsed = !n.children.is_empty() && self.collapsed.contains(&n.id);
+            out.push(Row {
+                node: n,
+                parent,
+                prefix: format!("{indent}{branch}"),
+                collapsed,
+                hidden: if collapsed { count(&n.children) } else { 0 },
+            });
+            if !collapsed {
+                self.push_rows(&n.children, Some(&n.id), &next_indent, out);
+            }
+        }
+    }
+
+    /// 선택된 행의 위치. 선택이 없거나 보이지 않으면 0.
+    pub fn selected_index(&self, rows: &[Row]) -> usize {
+        self.selected
+            .as_deref()
+            .and_then(|id| rows.iter().position(|r| r.node.id == id))
+            .unwrap_or(0)
+    }
+
+    pub fn selected_node(&self) -> Option<&Node> {
+        let id = self.selected.as_deref()?;
+        find(&self.snapshot.sessions, id)
+    }
+
+    pub fn handle_key(&mut self, key: Key) {
+        if key == Key::Quit {
+            self.quit = true;
+            return;
+        }
+        let rows = self.rows();
+        if rows.is_empty() {
+            return;
+        }
+        let idx = self.selected_index(&rows);
+        let row = &rows[idx];
+        let next = match key {
+            Key::Up => idx.checked_sub(1).map(|i| rows[i].node.id.clone()),
+            Key::Down => rows.get(idx + 1).map(|r| r.node.id.clone()),
+            Key::Left => {
+                if !row.node.children.is_empty() && !row.collapsed {
+                    let id = row.node.id.clone();
+                    drop(rows);
+                    self.collapsed.insert(id);
+                    return;
+                }
+                row.parent.map(str::to_owned)
+            }
+            Key::Right => {
+                if row.collapsed {
+                    let id = row.node.id.clone();
+                    drop(rows);
+                    self.collapsed.remove(&id);
+                    return;
+                }
+                row.node.children.first().map(|c| c.id.clone())
+            }
+            Key::Quit => None,
+        };
+        if let Some(id) = next {
+            self.selected = Some(id);
+        }
+    }
+
+    /// core 이벤트를 반영한다. 새 노드는 강조하고, 선택은 유지한다.
+    pub fn apply(&mut self, ev: &Event, now: Instant) {
+        if let Event::NodeAdded { node, .. } = ev
+            && find(&self.snapshot.sessions, &node.id).is_none()
+        {
+            self.flash.insert(node.id.clone(), now);
+        }
+        self.snapshot.apply(ev);
+        self.flash.retain(|_, t| now.duration_since(*t) < FLASH);
+        if self.selected.is_none() {
+            self.selected = self.snapshot.sessions.first().map(|n| n.id.clone());
+        }
+    }
+
+    pub fn is_flashing(&self, id: &str, now: Instant) -> bool {
+        self.flash
+            .get(id)
+            .is_some_and(|t| now.saturating_duration_since(*t) < FLASH)
+    }
+}
+
+fn count(nodes: &[Node]) -> usize {
+    nodes.iter().map(|n| 1 + count(&n.children)).sum()
+}
+
+fn find<'a>(nodes: &'a [Node], id: &str) -> Option<&'a Node> {
+    nodes.iter().find_map(|n| {
+        if n.id == id {
+            Some(n)
+        } else {
+            find(&n.children, id)
+        }
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use agentree_core::NodeKind;
+
+    fn node(id: &str, kind: NodeKind, children: Vec<Node>) -> Node {
+        let mut n = Node::new(id, kind);
+        n.children = children;
+        n
+    }
+
+    /// s1 ─┬ a1 ── a2
+    ///     └ a3
+    /// s2
+    fn sample() -> App {
+        let a1 = node(
+            "a1",
+            NodeKind::Subagent,
+            vec![node("a2", NodeKind::Subagent, vec![])],
+        );
+        let a3 = node("a3", NodeKind::Subagent, vec![]);
+        let s1 = node("s1", NodeKind::Session, vec![a1, a3]);
+        let s2 = node("s2", NodeKind::Session, vec![]);
+        App::new(
+            "C:\\proj",
+            Snapshot {
+                sessions: vec![s1, s2],
+                warnings: 0,
+            },
+        )
+    }
+
+    fn ids(app: &App) -> Vec<String> {
+        app.rows().iter().map(|r| r.node.id.clone()).collect()
+    }
+
+    fn selected(app: &App) -> String {
+        app.selected_node().unwrap().id.clone()
+    }
+
+    #[test]
+    fn rows_have_tree_prefixes_like_dump() {
+        let app = sample();
+        let rows = app.rows();
+        let got: Vec<(&str, &str)> = rows
+            .iter()
+            .map(|r| (r.node.id.as_str(), r.prefix.as_str()))
+            .collect();
+        assert_eq!(
+            got,
+            [
+                ("s1", ""),
+                ("a1", "├─ "),
+                ("a2", "│  └─ "),
+                ("a3", "└─ "),
+                ("s2", "")
+            ]
+        );
+        assert_eq!(rows[2].parent, Some("a1"));
+        assert_eq!(rows[0].parent, None);
+    }
+
+    #[test]
+    fn starts_on_first_session_and_moves_with_clamping() {
+        let mut app = sample();
+        assert_eq!(selected(&app), "s1");
+        app.handle_key(Key::Up);
+        assert_eq!(selected(&app), "s1");
+        for _ in 0..10 {
+            app.handle_key(Key::Down);
+        }
+        assert_eq!(selected(&app), "s2");
+        app.handle_key(Key::Up);
+        assert_eq!(selected(&app), "a3");
+    }
+
+    #[test]
+    fn left_collapses_then_goes_to_parent_right_expands_then_enters() {
+        let mut app = sample();
+        app.handle_key(Key::Down); // a1
+        app.handle_key(Key::Left); // a1 접기
+        assert_eq!(ids(&app), ["s1", "a1", "a3", "s2"]);
+        let rows = app.rows();
+        assert!(rows[1].collapsed);
+        assert_eq!(rows[1].hidden, 1);
+        app.handle_key(Key::Left); // 부모 s1로
+        assert_eq!(selected(&app), "s1");
+        app.handle_key(Key::Down); // a1
+        app.handle_key(Key::Right); // 펼치기
+        assert_eq!(ids(&app), ["s1", "a1", "a2", "a3", "s2"]);
+        app.handle_key(Key::Right); // 첫 자식으로
+        assert_eq!(selected(&app), "a2");
+        app.handle_key(Key::Right); // 자식 없음: 그대로
+        assert_eq!(selected(&app), "a2");
+    }
+
+    #[test]
+    fn quit_key_sets_flag() {
+        let mut app = sample();
+        app.handle_key(Key::Quit);
+        assert!(app.quit);
+    }
+
+    #[test]
+    fn added_node_flashes_and_selection_is_kept() {
+        let mut app = sample();
+        app.handle_key(Key::Down); // a1
+        let t = Instant::now();
+        let ev = Event::NodeAdded {
+            parent: Some("s2".into()),
+            node: Node::new("b1", NodeKind::Subagent),
+        };
+        app.apply(&ev, t);
+        assert_eq!(selected(&app), "a1");
+        assert!(app.is_flashing("b1", t + Duration::from_millis(100)));
+        assert!(!app.is_flashing("b1", t + FLASH + Duration::from_millis(1)));
+        assert!(!app.is_flashing("a1", t));
+
+        // 이미 있는 노드의 이동(NodeAdded 재전송)은 강조하지 않는다
+        let moved = Event::NodeAdded {
+            parent: Some("s2".into()),
+            node: Node::new("a3", NodeKind::Subagent),
+        };
+        app.apply(&moved, t);
+        assert!(!app.is_flashing("a3", t));
+    }
+
+    #[test]
+    fn empty_app_selects_first_session_when_it_arrives() {
+        let mut app = App::new("C:\\proj", Snapshot::default());
+        assert!(app.selected_node().is_none());
+        app.handle_key(Key::Down); // 빈 상태에서도 패닉 없음
+        let ev = Event::NodeAdded {
+            parent: None,
+            node: Node::new("s1", NodeKind::Session),
+        };
+        app.apply(&ev, Instant::now());
+        assert_eq!(selected(&app), "s1");
+    }
+}

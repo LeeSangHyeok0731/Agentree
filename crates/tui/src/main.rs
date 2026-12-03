@@ -1,3 +1,5 @@
+#[allow(dead_code)] // Task 3에서 연결
+mod app;
 mod dump;
 
 use std::io::Write;
