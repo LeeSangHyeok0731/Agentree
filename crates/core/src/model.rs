@@ -1,0 +1,162 @@
+use std::cmp::Ordering;
+
+use chrono::{DateTime, Utc};
+use serde::Serialize;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+pub enum NodeKind {
+    Session,
+    Subagent,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+pub enum Status {
+    Running,
+    Done,
+    Ended,
+    Unknown,
+}
+
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize)]
+pub struct TokenUsage {
+    pub input: u64,
+    pub output: u64,
+    pub cache_read: u64,
+    pub cache_creation: u64,
+}
+
+impl TokenUsage {
+    pub fn add(&mut self, other: &TokenUsage) {
+        self.input += other.input;
+        self.output += other.output;
+        self.cache_read += other.cache_read;
+        self.cache_creation += other.cache_creation;
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct Node {
+    pub id: String,
+    pub kind: NodeKind,
+    pub model: Option<String>,
+    pub model_history: Vec<String>,
+    pub title: Option<String>,
+    pub agent_type: Option<String>,
+    pub description: Option<String>,
+    pub status: Status,
+    pub started_at: Option<DateTime<Utc>>,
+    pub last_active_at: Option<DateTime<Utc>>,
+    pub tokens: TokenUsage,
+    pub orphan: bool,
+    pub children: Vec<Node>,
+}
+
+impl Node {
+    pub fn new(id: impl Into<String>, kind: NodeKind) -> Self {
+        Node {
+            id: id.into(),
+            kind,
+            model: None,
+            model_history: Vec::new(),
+            title: None,
+            agent_type: None,
+            description: None,
+            status: Status::Unknown,
+            started_at: None,
+            last_active_at: None,
+            tokens: TokenUsage::default(),
+            orphan: false,
+            children: Vec::new(),
+        }
+    }
+
+    /// children을 비운 복사본. 이벤트에 실어 보낼 때 쓴다.
+    pub fn shallow(&self) -> Node {
+        Node {
+            id: self.id.clone(),
+            kind: self.kind,
+            model: self.model.clone(),
+            model_history: self.model_history.clone(),
+            title: self.title.clone(),
+            agent_type: self.agent_type.clone(),
+            description: self.description.clone(),
+            status: self.status,
+            started_at: self.started_at,
+            last_active_at: self.last_active_at,
+            tokens: self.tokens,
+            orphan: self.orphan,
+            children: Vec::new(),
+        }
+    }
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Serialize)]
+pub struct Snapshot {
+    pub sessions: Vec<Node>,
+    pub warnings: usize,
+}
+
+/// 이벤트의 node는 항상 children이 비어 있다(shallow).
+/// NodeAdded가 이미 있는 id로 오면 "이동"이다: 기존 노드를 떼어 내고 자식은 유지한 채 새 부모 아래에 붙인다.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(tag = "type")]
+pub enum Event {
+    NodeAdded { parent: Option<String>, node: Node },
+    NodeUpdated { node: Node },
+    ParseWarning { count: usize },
+}
+
+/// 세션 정렬: 최신 시작이 먼저, 시작 시각 없는 것은 마지막, 같으면 id 순.
+pub fn session_order(a: &Node, b: &Node) -> Ordering {
+    (a.started_at.is_none(), std::cmp::Reverse(a.started_at))
+        .cmp(&(b.started_at.is_none(), std::cmp::Reverse(b.started_at)))
+        .then_with(|| a.id.cmp(&b.id))
+}
+
+/// 자식 정렬: 먼저 시작한 것이 먼저, 시작 시각 없는 것은 마지막, 같으면 id 순.
+pub fn child_order(a: &Node, b: &Node) -> Ordering {
+    (a.started_at.is_none(), a.started_at)
+        .cmp(&(b.started_at.is_none(), b.started_at))
+        .then_with(|| a.id.cmp(&b.id))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use chrono::TimeZone;
+
+    fn at(min: u32) -> Option<DateTime<Utc>> {
+        Some(Utc.with_ymd_and_hms(2026, 12, 3, 10, min, 0).unwrap())
+    }
+
+    fn node(id: &str, start: Option<DateTime<Utc>>) -> Node {
+        let mut n = Node::new(id, NodeKind::Session);
+        n.started_at = start;
+        n
+    }
+
+    #[test]
+    fn sessions_sort_newest_first_with_unknown_last() {
+        let mut v = vec![node("a", at(1)), node("b", None), node("c", at(5))];
+        v.sort_by(session_order);
+        let ids: Vec<_> = v.iter().map(|n| n.id.as_str()).collect();
+        assert_eq!(ids, ["c", "a", "b"]);
+    }
+
+    #[test]
+    fn children_sort_oldest_first_with_unknown_last() {
+        let mut v = vec![node("a", at(5)), node("b", None), node("c", at(1))];
+        v.sort_by(child_order);
+        let ids: Vec<_> = v.iter().map(|n| n.id.as_str()).collect();
+        assert_eq!(ids, ["c", "a", "b"]);
+    }
+
+    #[test]
+    fn shallow_drops_children() {
+        let mut parent = node("p", at(1));
+        parent.children.push(node("c", at(2)));
+        let s = parent.shallow();
+        assert!(s.children.is_empty());
+        assert_eq!(s.id, "p");
+    }
+}
