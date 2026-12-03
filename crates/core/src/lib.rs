@@ -1,3 +1,4 @@
+pub mod diff;
 pub mod display;
 pub mod locate;
 pub mod meta;
