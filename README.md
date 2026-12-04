@@ -36,7 +36,7 @@ cargo run --release -p agentree-tui -- --events # 변경 이벤트를 JSON 줄�
 
 ## 데스크톱 창
 
-위에서 아래로 갈라지는 그래픽 트리를 작은 창(400×600)으로 띄운다. Tauri 2를 쓰며, 준비물은 Node 22 이상과 WebView2(Windows 11에는 기본 포함)다.
+TUI와 같은 텍스트 트리(`├─ ● [haiku] Explore — 설명`, 오른쪽에 경과 시간)를 작은 창(400×600)으로 띄운다. Tauri 2를 쓰며, 준비물은 Node 22 이상과 WebView2(Windows 11에는 기본 포함)다.
 
 ```bash
 cd desktop-ui
@@ -54,6 +54,6 @@ AGENTREE_DIR=<폴더> agentree-desktop.exe       # 2. 환경변수
 agentree-desktop.exe                           # 3. 마지막에 연 폴더, 없으면 폴더 선택 안내
 ```
 
-조작: `↑↓` 이동, `←→` 접기/펼치기, `a` 전체/활성 전환, `o` 폴더 선택, `t` 항상 위, `q` 닫기. 노드를 클릭하면 선택, 더블클릭하면 접기/펼치기. 기본은 실행 중인 노드만 보여준다.
+조작: `↑↓` 이동, `←→` 접기/펼치기, `a` 전체/활성 전환, `o` 폴더 선택, `t` 항상 위, `q` 닫기. 줄을 클릭하면 선택, 더블클릭하면 접기/펼치기. 기본은 실행 중인 노드만 보여준다.
 
 폴더를 열지 못하면 아래 상태 표시줄에 이유가 빨간 글씨로 나온다. 마지막 폴더는 `%APPDATA%\dev.agentree.desktop\last_project.txt`에 저장된다.
