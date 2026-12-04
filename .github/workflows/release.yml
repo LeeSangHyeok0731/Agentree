@@ -20,6 +20,7 @@ jobs:
           - os: ubuntu-22.04
             platform: x86_64-linux
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 40
     defaults:
       run:
         shell: bash
@@ -38,8 +39,10 @@ jobs:
       - name: Linux 시스템 라이브러리 (Tauri)
         if: runner.os == 'Linux'
         run: |
-          sudo apt-get update
-          sudo apt-get install -y libwebkit2gtk-4.1-dev libxdo-dev libssl-dev libayatana-appindicator3-dev librsvg2-dev patchelf
+          # 미러가 멈추는 경우가 있어 재시도와 타임아웃을 건다
+          APT='-o Acquire::Retries=5 -o Acquire::http::Timeout=30'
+          sudo apt-get $APT update
+          sudo apt-get $APT install -y --no-install-recommends libwebkit2gtk-4.1-dev libxdo-dev libssl-dev libayatana-appindicator3-dev librsvg2-dev patchelf
 
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2

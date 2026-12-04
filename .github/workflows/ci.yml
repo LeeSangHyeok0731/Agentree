@@ -17,14 +17,17 @@ jobs:
       matrix:
         os: [windows-latest, ubuntu-22.04]
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
 
       - name: Linux 시스템 라이브러리 (Tauri)
         if: runner.os == 'Linux'
         run: |
-          sudo apt-get update
-          sudo apt-get install -y libwebkit2gtk-4.1-dev libxdo-dev libssl-dev libayatana-appindicator3-dev librsvg2-dev
+          # 미러가 멈추는 경우가 있어 재시도와 타임아웃을 건다
+          APT='-o Acquire::Retries=5 -o Acquire::http::Timeout=30'
+          sudo apt-get $APT update
+          sudo apt-get $APT install -y --no-install-recommends libwebkit2gtk-4.1-dev libxdo-dev libssl-dev libayatana-appindicator3-dev librsvg2-dev
 
       - uses: dtolnay/rust-toolchain@stable
         with:
