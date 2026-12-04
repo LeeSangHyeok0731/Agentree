@@ -1,5 +1,6 @@
 pub mod diff;
 pub mod display;
+pub mod live;
 pub mod locate;
 pub mod meta;
 pub mod model;
