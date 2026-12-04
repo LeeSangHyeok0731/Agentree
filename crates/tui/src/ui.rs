@@ -103,10 +103,21 @@ fn tree_line(row: &Row, selected: bool, flashing: bool) -> Line<'static> {
             Style::new().fg(Color::DarkGray),
         ));
     }
-    if n.kind == NodeKind::Session
-        && let Some(t) = &n.title
-    {
-        spans.push(Span::raw(format!(" {t}")));
+    // 세션은 제목, 서브에이전트는 "역할 — 설명" (--dump와 같은 모양)
+    if n.kind == NodeKind::Session {
+        if let Some(t) = &n.title {
+            spans.push(Span::raw(format!(" {t}")));
+        }
+    } else {
+        if let Some(r) = &n.agent_type {
+            spans.push(Span::raw(format!(" {r}")));
+        }
+        if let Some(d) = &n.description {
+            spans.push(Span::styled(
+                format!(" — {d}"),
+                Style::new().fg(Color::DarkGray),
+            ));
+        }
     }
     let line = Line::from(spans);
     if selected && flashing {
@@ -273,7 +284,7 @@ mod tests {
         assert!(all.contains("Agentree"), "{screen:#?}");
         assert!(all.contains("C:\\proj"));
         assert!(all.contains("●[sonnet]설계회의"));
-        assert!(all.contains("├─✓[haiku]") || all.contains("└─✓[haiku]"));
+        assert!(all.contains("└─✓[haiku]web-fetch—문서조회"), "{screen:#?}");
         assert!(all.contains("└─●[haiku]"));
         // 세션이 선택되어 있으므로 세션 상세
         assert!(all.contains("제목설계회의"));
