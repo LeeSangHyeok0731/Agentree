@@ -1,0 +1,78 @@
+name: Release
+
+# v0.2.0 같은 태그를 올리면 Windows와 Linux 설치 파일을 만들어 초안 Release에 올린다.
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    name: build (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            platform: x86_64-windows
+          - os: ubuntu-22.04
+            platform: x86_64-linux
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: 태그와 앱 버전이 같은지 확인
+        run: |
+          app=$(node -p "require('./crates/desktop/tauri.conf.json').version")
+          if [ "v$app" != "$GITHUB_REF_NAME" ]; then
+            echo "::error::태그 $GITHUB_REF_NAME 와 tauri.conf.json 버전 v$app 이 다릅니다"
+            exit 1
+          fi
+          echo "VERSION=$app" >> "$GITHUB_ENV"
+
+      - name: Linux 시스템 라이브러리 (Tauri)
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libxdo-dev libssl-dev libayatana-appindicator3-dev librsvg2-dev patchelf
+
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: desktop-ui/package-lock.json
+
+      # 앱을 빌드하고, beforeBundleCommand로 CLI도 함께 빌드해 설치 파일에 넣는다
+      - name: 설치 파일 빌드
+        working-directory: desktop-ui
+        run: |
+          npm ci
+          npm run tauri build
+
+      - name: CLI 단독 압축 파일
+        run: |
+          mkdir -p dist
+          name="agentree-$VERSION-${{ matrix.platform }}"
+          if [ "$RUNNER_OS" = "Windows" ]; then
+            7z a "dist/$name.zip" ./target/release/agentree.exe
+          else
+            tar -czf "dist/$name.tar.gz" -C target/release agentree
+          fi
+
+      - uses: softprops/action-gh-release@v2
+        with:
+          draft: true
+          name: Agentree ${{ github.ref_name }}
+          files: |
+            target/release/bundle/nsis/*-setup.exe
+            target/release/bundle/deb/*.deb
+            target/release/bundle/appimage/*.AppImage
+            dist/*
