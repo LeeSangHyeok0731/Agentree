@@ -1,0 +1,10 @@
+{
+  "bundle": {
+    "targets": ["deb", "appimage"],
+    "linux": {
+      "deb": {
+        "files": { "/usr/bin/agentree": "../../target/release/agentree" }
+      }
+    }
+  }
+}
