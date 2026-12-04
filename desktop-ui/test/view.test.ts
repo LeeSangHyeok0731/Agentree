@@ -7,6 +7,7 @@ import {
   isFlashing,
   newView,
   order,
+  rows,
   selectedNode,
   toggleCollapse,
   visibleForest,
@@ -198,5 +199,21 @@ describe("toggleCollapse", () => {
     toggleCollapse(v, "a1");
     expect(v.selected).toBe("a1");
     expect(v.collapsed.size).toBe(0);
+  });
+});
+
+describe("rows", () => {
+  it("TUI와 같은 트리 접두어를 붙인다", () => {
+    const v = newView(mixedSnapshot(), false);
+    const got = rows(visibleForest(v)).map((r) => [r.v.node.id, r.prefix]);
+    expect(got).toEqual([
+      ["s1", ""],
+      ["a1", "├─ "],
+      ["a2", "│  └─ "],
+      ["a3", "└─ "],
+      ["s2", ""],
+      ["s3", ""],
+      ["b1", "└─ "],
+    ]);
   });
 });

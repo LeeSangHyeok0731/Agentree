@@ -206,3 +206,24 @@ export function toggleCollapse(v: View, id: string): void {
   else v.collapsed.add(id);
   fixSelection(v);
 }
+
+export interface Row {
+  v: VNode;
+  /** TUI와 같은 트리 접두어: "├─ ", "│  └─ " 등. 세션(루트)은 빈 문자열. */
+  prefix: string;
+}
+
+/** 보이는 숲을 화면 행 목록으로 편다(전위 순회). */
+export function rows(forest: VNode[]): Row[] {
+  const out: Row[] = [];
+  const walk = (ns: VNode[], indent: string, root: boolean) => {
+    ns.forEach((n, i) => {
+      const last = i === ns.length - 1;
+      const branch = root ? "" : last ? "└─ " : "├─ ";
+      out.push({ v: n, prefix: indent + branch });
+      walk(n.children, root ? "" : indent + (last ? "   " : "│  "), false);
+    });
+  };
+  walk(forest, "", true);
+  return out;
+}

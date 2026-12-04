@@ -32,8 +32,7 @@ function draw(): void {
   }
   if (view.selected !== lastSelected) {
     lastSelected = view.selected;
-    const sel = treeEl.querySelector<SVGGElement>(".node .sel")?.parentElement;
-    sel?.scrollIntoView({ block: "nearest", inline: "nearest" });
+    treeEl.querySelector(".row.sel")?.scrollIntoView({ block: "nearest" });
   }
   setHtml(headerEl, headerHtml(project, view, onTop));
   setHtml(detailEl, detailHtml(view, now));
@@ -115,7 +114,7 @@ window.addEventListener("keydown", (e) => {
 });
 
 function nodeId(e: Event): string | null {
-  return (e.target as Element).closest<SVGGElement>("[data-id]")?.dataset.id ?? null;
+  return (e.target as Element).closest<HTMLElement>("[data-id]")?.dataset.id ?? null;
 }
 
 treeEl.addEventListener("click", (e) => {

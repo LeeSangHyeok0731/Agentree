@@ -1,7 +1,6 @@
 import { elapsedMs, formatDuration, modelColor, shortModel, statusLabel, statusSymbol } from "./format";
-import { boxWidth, clip, layoutForest, NODE_H, TITLE_MAX, type Placed } from "./layout";
 import type { Node } from "./types";
-import { isFlashing, selectedNode, visibleForest, type View } from "./view";
+import { isFlashing, rows, selectedNode, visibleForest, type Row, type View } from "./view";
 
 export function esc(s: string): string {
   return s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
@@ -11,60 +10,50 @@ function shortOf(n: Node): string {
   return n.model ? shortModel(n.model) : "?";
 }
 
-function nodeSvg(p: Placed, v: View, now: number): string {
-  const n = p.v.node;
+/** 상태 기호 색 클래스 (TUI의 status_style과 같은 구분). */
+function statusClass(n: Node): string {
+  if (n.orphan) return "st-unknown";
+  return `st-${n.status.toLowerCase()}`;
+}
+
+function rowHtml(r: Row, v: View, now: number): string {
+  const n = r.v.node;
   const short = shortOf(n);
-  const color = modelColor(short);
-  const w = boxWidth(p.v);
-  const x0 = p.x - w / 2;
-  const cls = ["node", n.status === "Running" ? "running" : "", n.status === "Done" || n.status === "Ended" ? "finished" : ""]
-    .filter(Boolean)
-    .join(" ");
-  const parts: string[] = [];
-  if (isFlashing(v, n.id, now)) {
-    const delay = -Math.max(0, now - (v.flash.get(n.id) ?? now));
-    parts.push(`<rect class="flash" x="${x0}" y="${p.y}" width="${w}" height="${NODE_H}" rx="6" style="animation-delay:${delay}ms"/>`);
+  const cls = ["row", v.selected === n.id ? "sel" : ""].filter(Boolean).join(" ");
+  const flash = isFlashing(v, n.id, now)
+    ? `<span class="flash" style="animation-delay:${-Math.max(0, now - (v.flash.get(n.id) ?? now))}ms"></span>`
+    : "";
+  // 접힘 표시는 제목보다 앞에 두어 긴 제목에 밀려 잘리지 않게 한다
+  const more = r.v.collapsed ? ` <span class="more">▸${r.v.hidden}</span>` : "";
+  // 세션은 제목, 서브에이전트는 "역할 — 설명" (--dump와 같은 모양)
+  let title = "";
+  if (n.kind === "Session") {
+    if (n.title) title = ` ${esc(n.title)}`;
+  } else {
+    if (n.agent_type) title += ` ${esc(n.agent_type)}`;
+    if (n.description) title += ` <span class="desc">— ${esc(n.description)}</span>`;
   }
-  parts.push(`<rect class="box" x="${x0}" y="${p.y}" width="${w}" height="${NODE_H}" rx="6" stroke="${color}"/>`);
-  parts.push(
-    `<text x="${p.x}" y="${p.y + 16}" text-anchor="middle" fill="${color}"><tspan class="sym">${esc(statusSymbol(n))}</tspan> ${esc(short)}</text>`,
+  const ms = elapsedMs(n, now);
+  const time = ms === null ? "" : `<span class="time">${formatDuration(ms)}</span>`;
+  return (
+    `<div class="${cls}" data-id="${esc(n.id)}">${flash}<span class="main">` +
+    `<span class="prefix">${r.prefix}</span>` +
+    `<span class="${statusClass(n)}">${esc(statusSymbol(n))}</span> ` +
+    `<span style="color:${modelColor(short)}">[${esc(short)}]</span>${more}${title}` +
+    `</span>${time}</div>`
   );
-  if (v.selected === n.id) {
-    parts.push(`<rect class="sel" x="${x0 - 3}" y="${p.y - 3}" width="${w + 6}" height="${NODE_H + 6}" rx="8"/>`);
-  }
-  if (n.kind === "Session" && n.title) {
-    parts.push(`<text class="title" x="${p.x}" y="${p.y + NODE_H + 13}" text-anchor="middle">${esc(clip(n.title, TITLE_MAX))}</text>`);
-  }
-  if (p.v.collapsed) {
-    parts.push(`<text class="more" x="${x0 + w - 2}" y="${p.y + NODE_H + 12}" text-anchor="end">+${p.v.hidden}</text>`);
-  }
-  return `<g class="${cls}" data-id="${esc(n.id)}">${parts.join("")}</g>`;
 }
 
 export function treeHtml(v: View, now: number): string {
-  const forest = visibleForest(v);
-  if (forest.length === 0) {
+  const list = rows(visibleForest(v));
+  if (list.length === 0) {
     const msg =
       v.snapshot.sessions.length === 0
         ? "이 폴더에서 실행된 Claude Code 세션이 없습니다."
         : "실행 중인 세션이 없습니다. a 키를 누르면 전체 세션을 봅니다.";
     return `<div class="empty">${msg}</div>`;
   }
-  const layout = layoutForest(forest);
-  const pos = new Map(layout.nodes.map((p) => [p.v.node.id, p]));
-  const links = layout.nodes
-    .filter((p) => p.parentId !== null)
-    .map((p) => {
-      const par = pos.get(p.parentId!)!;
-      // 세션 제목이 상자 아래에 있으면 선은 제목 밑에서 시작한다
-      const titled = par.v.node.kind === "Session" && !!par.v.node.title;
-      const y1 = par.y + NODE_H + (titled ? 18 : 0);
-      const mid = Math.max(y1 + 4, (par.y + NODE_H + p.y) / 2);
-      return `<path class="link" d="M${par.x},${y1} V${mid} H${p.x} V${p.y}"/>`;
-    })
-    .join("");
-  const nodes = layout.nodes.map((p) => nodeSvg(p, v, now)).join("");
-  return `<svg width="${layout.width}" height="${layout.height + 16}" xmlns="http://www.w3.org/2000/svg">${links}${nodes}</svg>`;
+  return list.map((r) => rowHtml(r, v, now)).join("");
 }
 
 export function detailHtml(v: View, now: number): string {

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { headerHtml, pickHtml, statusHtml } from "../src/render";
-import { newView } from "../src/view";
+import { headerHtml, pickHtml, statusHtml, treeHtml } from "../src/render";
+import type { Node } from "../src/types";
+import { newView, toggleCollapse } from "../src/view";
 
 const empty = () => newView({ sessions: [], warnings: 2 }, true);
 
@@ -23,5 +24,57 @@ describe("폴더 선택 표시", () => {
     expect(s).toContain("&#60;x&#62;");
     expect(s).not.toContain("경고 2");
     expect(s).toContain("o 폴더");
+  });
+});
+
+function n(id: string, extra: Partial<Node> = {}, children: Node[] = []): Node {
+  return {
+    id, kind: "Subagent", model: "claude-haiku-5-5", model_history: [], title: null,
+    agent_type: null, description: null, status: "Done", started_at: null,
+    last_active_at: null, orphan: false, children, ...extra,
+  };
+}
+
+describe("텍스트 트리", () => {
+  const snap = () => ({
+    sessions: [
+      n("s1", { kind: "Session", model: "claude-opus-5-5", status: "Running", title: "<설계> 회의" }, [
+        n("a1", { status: "Running" }, [n("a2")]),
+        n("a3"),
+      ]),
+    ],
+    warnings: 0,
+  });
+  const text = (html: string) => html.replace(/<[^>]+>/g, "");
+
+  it("행마다 접두어, 상태 기호, 모델, 세션 제목을 TUI처럼 보여준다", () => {
+    const html = treeHtml(newView(snap(), false), 0);
+    const lines = [...html.matchAll(/<div class="row[^"]*"[^>]*>(.*?)<\/div>/g)].map((m) => text(m[1]!));
+    expect(lines[0]).toMatch(/^● \[opus\] &#60;설계&#62; 회의/);
+    expect(lines[1]).toMatch(/^├─ ● \[haiku\]/);
+    expect(lines[2]).toMatch(/^│  └─ ✓ \[haiku\]/);
+    expect(lines[3]).toMatch(/^└─ ✓ \[haiku\]/);
+    expect(html).toContain('data-id="s1"');
+  });
+
+  it("선택한 행에 sel 클래스, 접힌 행에 숨은 수를 붙인다", () => {
+    const v = newView(snap(), false);
+    toggleCollapse(v, "a1");
+    const html = treeHtml(v, 0);
+    expect(html).toMatch(/<div class="row[^"]*sel[^"]*" data-id="a1"/);
+    expect(text(html)).toContain("● [haiku] ▸1");
+    expect(html).not.toContain('data-id="a2"');
+  });
+
+  it("서브에이전트는 역할과 설명을 --dump처럼 붙인다", () => {
+    const v = newView({ sessions: [n("x", { agent_type: "Explore", description: "코드 찾기" }), n("y", { agent_type: "Plan" })], warnings: 0 }, false);
+    const t = text(treeHtml(v, 0));
+    expect(t).toContain("[haiku] Explore — 코드 찾기");
+    expect(t).toContain("[haiku] Plan");
+    expect(t).not.toContain("Plan —");
+  });
+
+  it("보일 노드가 없으면 안내를 보여준다", () => {
+    expect(treeHtml(newView({ sessions: [], warnings: 0 }, true), 0)).toContain("세션이 없습니다");
   });
 });

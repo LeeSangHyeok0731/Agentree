@@ -16,24 +16,27 @@ body { font: 13px ui-monospace, "Cascadia Mono", Consolas, "Malgun Gothic", mono
 #header button:hover { color: var(--fg); border-color: var(--line); }
 #header button.on { color: #e5c07b; border-color: #e5c07b; }
 
-#tree { flex: 1; overflow: auto; position: relative; }
-#tree svg { display: block; }
-#tree .empty { padding: 24px 16px; color: var(--dim); }
+#tree { flex: 1; overflow: auto; padding: 4px 0; }
+#tree .empty { padding: 24px 16px; color: var(--dim); white-space: normal; }
 
-.link { fill: none; stroke: #4b4f56; stroke-width: 1.5; }
-.node { cursor: pointer; }
-.node rect.box { fill: var(--bg); stroke-width: 1.5; }
-.node.running rect.box { stroke-width: 3; }
-.node.running .sym { animation: blink 1.6s ease-in-out infinite; }
-.node.finished { opacity: 0.6; }
-.node text { font: 12px ui-monospace, "Cascadia Mono", Consolas, "Malgun Gothic", monospace; }
-.node .title { fill: var(--dim); font-size: 11px; }
-.node .more { fill: var(--dim); font-size: 11px; }
-.node rect.sel { fill: none; stroke: #fff; stroke-width: 1.5; }
-.node rect.flash { fill: #e5c07b; animation: fade 1.5s linear forwards; }
+/* TUI와 같은 한 줄짜리 텍스트 트리 */
+.row { position: relative; display: flex; gap: 12px; padding: 0 10px; line-height: 20px; white-space: pre; cursor: pointer; }
+.row:hover { background: #24272c; }
+.row .main { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.row .prefix { color: var(--line); }
+.row .more, .row .desc { color: var(--dim); }
+.row .time { color: var(--dim); font-size: 12px; }
+.row.sel { background: var(--fg); color: var(--bg); }
+.row.sel .prefix, .row.sel .more, .row.sel .desc, .row.sel .time { color: #4b4f56; }
+.row.sel [style*="color"] { filter: brightness(0.6); }
+.row .flash { position: absolute; inset: 0; background: #e5c07b; pointer-events: none; animation: fade 1.5s linear forwards; }
 
-@keyframes blink { 50% { opacity: 0.25; } }
-@keyframes fade { from { opacity: 0.6; } to { opacity: 0; } }
+.st-running { color: #98c379; font-weight: bold; }
+.st-done { color: #61afef; }
+.st-ended { color: var(--dim); }
+.st-unknown { color: #e5c07b; }
+
+@keyframes fade { from { opacity: 0.45; } to { opacity: 0; } }
 
 #detail { height: 130px; overflow: auto; padding: 8px 10px; border-top: 1px solid var(--border); line-height: 1.6; }
 #detail .label { color: var(--dim); margin-right: 8px; }
