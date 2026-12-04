@@ -1,7 +1,8 @@
 {
   "bundle": {
-    "targets": ["nsis"],
-    "resources": { "../../target/release/agentree.exe": "bin/agentree.exe" },
+    "targets": [
+      "nsis"
+    ],
     "windows": {
       "nsis": {
         "installMode": "currentUser",
