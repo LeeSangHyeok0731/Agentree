@@ -2,23 +2,41 @@
 
 Claude Code 세션과 서브에이전트를 실시간 트리로 보여주는 도구.
 
-## 설치 (Windows)
+## 설치
 
-설치 파일 하나로 데스크톱 앱과 터미널 명령 `agentree`가 함께 설치된다. 관리자 권한 없이 사용자 폴더(`%LOCALAPPDATA%\Agentree`)에 설치된다.
+[Releases](https://github.com/LeeSangHyeok0731/Agentree/releases)에서 OS에 맞는 파일을 받는다. 데스크톱 앱과 터미널 명령 `agentree`가 함께 설치된다. macOS는 아직 지원하지 않는다.
+
+| OS | 파일 | 설치 |
+|---|---|---|
+| Windows | `Agentree_<버전>_x64-setup.exe` | 실행. 관리자 권한 없이 `%LOCALAPPDATA%\Agentree`에 설치된다 |
+| Linux (Debian/Ubuntu) | `Agentree_<버전>_amd64.deb` | `sudo apt install ./Agentree_<버전>_amd64.deb` |
+| Linux (그 밖) | `Agentree_<버전>_amd64.AppImage` | `chmod +x` 후 실행 (앱만, CLI는 아래 압축 파일) |
+| CLI만 | `agentree-<버전>-x86_64-{windows.zip,linux.tar.gz}` | 풀어서 PATH에 있는 폴더에 둔다 |
+
+설치하면 다음이 준비된다.
+
+- **Windows:** 시작 메뉴에 **Agentree** 바로가기가 생기고, `agentree` 명령이 사용자 PATH에 등록된다. 설치 뒤 **새로 연 터미널**에서 바로 쓸 수 있다. 제거는 "설정 → 앱"에서 하며, PATH에 넣은 항목도 함께 빠진다. 조용히 설치하려면 `/S`를 붙인다.
+- **Linux (.deb):** 앱 메뉴에 Agentree가 생기고, `agentree` 명령이 `/usr/bin`에 설치된다.
+
+코드 서명을 하지 않아서, Windows에서 처음 실행할 때 SmartScreen이 "알 수 없는 게시자" 경고를 띄울 수 있다. **추가 정보 → 실행**을 누르면 된다.
+
+### 직접 빌드
 
 ```bash
 cd desktop-ui
 npm install              # 처음 한 번
-npm run tauri build      # → target/release/bundle/nsis/Agentree_<버전>_x64-setup.exe
+npm run tauri build      # Windows: target/release/bundle/nsis/, Linux: bundle/deb/, bundle/appimage/
 ```
 
-설치하면 다음이 준비된다.
+Linux에서는 Tauri가 쓰는 시스템 라이브러리가 먼저 필요하다: `libwebkit2gtk-4.1-dev libxdo-dev libssl-dev libayatana-appindicator3-dev librsvg2-dev`
 
-- 시작 메뉴에 **Agentree** 바로가기가 생긴다(바탕화면 바로가기는 설치 마지막 화면에서 고른다).
-- `agentree` 명령이 사용자 PATH에 등록된다. 설치 뒤 **새로 연 터미널**에서 바로 쓸 수 있다. 예: `agentree`, `agentree --all`, `agentree --dump`
-- 제거는 "설정 → 앱"에서 한다. PATH에 넣은 항목도 함께 빠진다.
+### 릴리스 만들기
 
-코드 서명을 하지 않아서, 처음 실행할 때 SmartScreen이 "알 수 없는 게시자" 경고를 띄울 수 있다. **추가 정보 → 실행**을 누르면 된다. 조용히 설치하려면 `/S`를 붙인다.
+`crates/desktop/tauri.conf.json`의 `version`을 올리고 같은 버전의 태그를 push한다. GitHub Actions가 Windows와 Linux 설치 파일, CLI 압축 파일을 만들어 **초안** Release에 올린다. 확인한 뒤 Release 화면에서 공개한다.
+
+```bash
+git tag v0.1.0 && git push origin v0.1.0
+```
 
 ## 터미널 화면 (TUI)
 
