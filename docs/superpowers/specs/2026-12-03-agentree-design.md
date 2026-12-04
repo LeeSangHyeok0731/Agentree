@@ -110,12 +110,14 @@ enum Event { NodeAdded{parent, node}, NodeUpdated{node}, ParseWarning{count} }
 |---|---|---|
 | 서브에이전트 | 부모의 `tool_use`가 있고 그에 대한 `tool_result`가 아직 없다 | Running |
 | 서브에이전트 | `tool_result`가 있거나 meta의 `finished: true` | Done |
-| 세션 | 마지막 기록이 최근 5분 이내 | Running (활성) |
+| 세션 | `~/.claude/sessions/<pid>.json`에 적힌 프로세스가 살아 있음 (생성 시각까지 일치) | Running (활성) |
+| 세션 | (`sessions` 폴더가 없는 예전 Claude Code) 마지막 기록이 최근 5분 이내 | Running (활성) |
 | 세션 | 그 외 | Ended |
 | 공통 | 판단할 근거가 없다 | Unknown |
 
 - 실행 중인 노드의 소요 시간은 현재 시각까지 계속 늘어난다.
 - 세션 활성 기준(5분)은 상수로 두고, 나중에 설정으로 뺄 수 있게 한다.
+- 프로세스 정보가 있을 때, 세션 프로세스가 끝났는데 Running이나 Unknown인 서브에이전트는 Ended로 본다. 감시는 재계산(최소 2초마다)할 때마다 프로세스를 다시 확인한다.
 
 ### 4.5 실시간 감시
 
