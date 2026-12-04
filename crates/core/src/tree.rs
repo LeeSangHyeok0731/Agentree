@@ -211,6 +211,10 @@ fn subagent_status(
     if answered && !background {
         return Status::Done;
     }
+    // Esc로 중단된 서브에이전트는 완료 표시 없이 멈춘다
+    if sub.log.as_ref().is_some_and(|l| l.transcript.interrupted) {
+        return Status::Ended;
+    }
     match last_active {
         Some(l) if now - l > Duration::seconds(SUBAGENT_STALE_SECS) => Status::Unknown,
         _ => Status::Running,
@@ -479,6 +483,27 @@ mod tests {
         let alive = HashSet::from(["s".to_owned()]);
         let live = build_with_live(&fx.store(), at(2), Some(&alive));
         assert_eq!(status(&live, "a-run"), Status::Running);
+    }
+
+    #[test]
+    fn interrupted_background_subagent_is_ended() {
+        let fx = Fixture::new();
+        let cwd = fx.cwd();
+        fx.append_session(
+            "s",
+            &[assistant(&cwd, 0, "claude-opus-5-5", "m1", Some("t-bg"))],
+        );
+        fx.append_subagent(
+            "s",
+            "a-bg",
+            &[
+                assistant(&cwd, 1, "claude-haiku-5-5", "a1", None),
+                user_text(&cwd, 2, "[Request interrupted by user for tool use]"),
+            ],
+        );
+        fx.write_meta("s", "a-bg", &meta("t-bg", None, true, false));
+        let snap = build(&fx.store(), at(3));
+        assert_eq!(snap.sessions[0].children[0].status, Status::Ended);
     }
 
     #[test]

@@ -8,6 +8,9 @@ use crate::record::LineFacts;
 /// 제목 대체값(첫 질문)의 최대 글자 수.
 pub const TITLE_MAX_CHARS: usize = 40;
 
+/// 사용자가 Esc로 중단하면 Claude Code가 남기는 메시지의 앞부분.
+pub const INTERRUPT_PREFIX: &str = "[Request interrupted by user";
+
 /// 기록 파일 하나(세션 또는 서브에이전트)에서 누적한 상태.
 #[derive(Debug, Default, Clone)]
 pub struct Transcript {
@@ -20,11 +23,18 @@ pub struct Transcript {
     pub agent_calls: Vec<String>,
     pub tool_results: HashSet<String>,
     pub tokens: TokenUsage,
+    /// 마지막 대화가 사용자 중단으로 끝났다. 이후 응답이나 새 질문이 오면 풀린다.
+    pub interrupted: bool,
     counted_messages: HashSet<String>,
 }
 
 impl Transcript {
     pub fn apply(&mut self, f: LineFacts) {
+        if let Some(text) = &f.user_text {
+            self.interrupted = text.trim_start().starts_with(INTERRUPT_PREFIX);
+        } else if f.model.is_some() {
+            self.interrupted = false;
+        }
         if self.cwd.is_none() {
             self.cwd = f.cwd;
         }
@@ -129,6 +139,22 @@ mod tests {
             vec!["claude-opus-5-5", "claude-sonnet-5-5"]
         );
         assert_eq!(t.model(), Some("claude-sonnet-5-5"));
+    }
+
+    #[test]
+    fn interrupt_marks_until_next_reply() {
+        let mut t = Transcript::default();
+        t.apply(assistant(1, "claude-haiku-5-5", "m1"));
+        assert!(!t.interrupted);
+        t.apply(LineFacts {
+            user_text: Some("[Request interrupted by user for tool use]".into()),
+            ..Default::default()
+        });
+        assert!(t.interrupted);
+        t.apply(LineFacts::default()); // 첨부 같은 다른 줄은 상태를 바꾸지 않는다
+        assert!(t.interrupted);
+        t.apply(assistant(2, "claude-haiku-5-5", "m2"));
+        assert!(!t.interrupted);
     }
 
     #[test]
