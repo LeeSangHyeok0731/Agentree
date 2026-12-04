@@ -26,9 +26,7 @@ body { font: 13px ui-monospace, "Cascadia Mono", Consolas, "Malgun Gothic", mono
 .row .prefix { color: var(--line); }
 .row .more, .row .desc { color: var(--dim); }
 .row .time { color: var(--dim); font-size: 12px; }
-.row.sel { background: var(--fg); color: var(--bg); }
-.row.sel .prefix, .row.sel .more, .row.sel .desc, .row.sel .time { color: #4b4f56; }
-.row.sel [style*="color"] { filter: brightness(0.6); }
+.row.sel { background: #3a3f4b; box-shadow: inset 2px 0 0 var(--fg); }
 .row .flash { position: absolute; inset: 0; background: #e5c07b; pointer-events: none; animation: fade 1.5s linear forwards; }
 
 .st-running { color: #98c379; font-weight: bold; }
