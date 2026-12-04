@@ -7,10 +7,10 @@ use chrono::Utc;
 use notify::{RecursiveMode, Watcher as _};
 
 use crate::diff::diff;
-use crate::locate;
 use crate::model::{Event, Snapshot};
 use crate::store::Store;
-use crate::tree::build;
+use crate::tree::build_with_live;
+use crate::{live, locate};
 
 /// 이 시간 동안 새 파일 이벤트가 없으면 모은 변경을 처리한다.
 pub const DEBOUNCE: Duration = Duration::from_millis(100);
@@ -63,7 +63,7 @@ pub fn start_with_root(
     });
     let snapshot = store
         .as_ref()
-        .map(|s| build(s, Utc::now()))
+        .map(|s| build_with_live(s, Utc::now(), live::live_sessions().as_ref()))
         .unwrap_or_default();
 
     let (tx, rx) = mpsc::channel();
@@ -135,7 +135,8 @@ fn worker(
             continue;
         }
         let Some(s) = store.as_ref() else { continue };
-        let next = build(s, Utc::now());
+        // 프로세스가 끝난 것은 파일 이벤트가 없으니 매 계산마다 다시 확인한다
+        let next = build_with_live(s, Utc::now(), live::live_sessions().as_ref());
         for e in diff(&last, &next) {
             if tx.send(e).is_err() {
                 return; // 받는 쪽이 사라졌다
@@ -200,6 +201,7 @@ mod tests {
     use super::*;
     use crate::model::NodeKind;
     use crate::testutil::*;
+    use crate::tree::build;
 
     const WAIT: Duration = Duration::from_secs(10);
 

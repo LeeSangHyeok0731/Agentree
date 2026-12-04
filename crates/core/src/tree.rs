@@ -17,9 +17,21 @@ struct Ctx<'a> {
     children: HashMap<String, Vec<(String, bool)>>,
     results: HashSet<&'a str>,
     now: DateTime<Utc>,
+    /// 살아 있는 Claude Code 프로세스의 세션 id. `None`이면 알 수 없어 시간으로 추정한다.
+    live: Option<&'a HashSet<String>>,
 }
 
+/// 프로세스 정보 없이 마지막 기록 시각으로 실행 중을 추정해 트리를 만든다.
 pub fn build(store: &Store, now: DateTime<Utc>) -> Snapshot {
+    build_with_live(store, now, None)
+}
+
+/// `live`가 있으면 세션의 실행 중 여부를 그 목록(살아 있는 프로세스)으로 판단한다.
+pub fn build_with_live(
+    store: &Store,
+    now: DateTime<Utc>,
+    live: Option<&HashSet<String>>,
+) -> Snapshot {
     // Agent 도구 호출 id → 그 호출을 한 노드 id, 그리고 결과가 돌아온 호출 id 모음
     let mut call_owner: HashMap<&str, &str> = HashMap::new();
     let mut results: HashSet<&str> = HashSet::new();
@@ -57,13 +69,14 @@ pub fn build(store: &Store, now: DateTime<Utc>) -> Snapshot {
         children,
         results,
         now,
+        live,
     };
     let mut placed: HashSet<String> = HashSet::new();
     let mut sessions: Vec<Node> = store
         .sessions
         .iter()
         .map(|(sid, log)| {
-            let mut node = session_node(sid, &log.transcript, now);
+            let mut node = session_node(sid, &log.transcript, now, live);
             node.children = build_subtree(&ctx, sid, &mut placed);
             node
         })
@@ -133,10 +146,23 @@ fn fill_from_transcript(n: &mut Node, t: &Transcript) {
     n.tokens = t.tokens;
 }
 
-fn session_node(id: &str, t: &Transcript, now: DateTime<Utc>) -> Node {
+fn session_node(
+    id: &str,
+    t: &Transcript,
+    now: DateTime<Utc>,
+    live: Option<&HashSet<String>>,
+) -> Node {
     let mut n = Node::new(id, NodeKind::Session);
     fill_from_transcript(&mut n, t);
     n.title = t.title();
+    if let Some(live) = live {
+        n.status = if live.contains(id) {
+            Status::Running
+        } else {
+            Status::Ended
+        };
+        return n;
+    }
     n.status = match t.last_active_at {
         Some(l) if now - l <= Duration::seconds(SESSION_ACTIVE_SECS) => Status::Running,
         Some(_) => Status::Ended,
@@ -159,6 +185,12 @@ fn subagent_node(id: &str, sub: &SubagentState, orphan: bool, ctx: &Ctx) -> Node
     }
     n.orphan = orphan;
     n.status = subagent_status(sub, &ctx.results, ctx.now, n.last_active_at);
+    // 세션 프로세스가 끝났으면 끝나지 않은 서브에이전트도 더는 돌 수 없다
+    if ctx.live.is_some_and(|l| !l.contains(&sub.session_id))
+        && matches!(n.status, Status::Running | Status::Unknown)
+    {
+        n.status = Status::Ended;
+    }
     n
 }
 
@@ -380,6 +412,73 @@ mod tests {
         assert_eq!(status("a-bg-run"), Status::Running); // 백그라운드는 tool_result로 끝나지 않는다
         assert_eq!(status("a-bg-fin"), Status::Done);
         assert_eq!(status("a-stale"), Status::Unknown); // 54분 동안 기록 없음
+    }
+
+    #[test]
+    fn live_processes_decide_session_status() {
+        let fx = Fixture::new();
+        let cwd = fx.cwd();
+        fx.append_session(
+            "quiet",
+            &[assistant(&cwd, 0, "claude-opus-5-5", "m1", None)],
+        );
+        fx.append_session(
+            "closed",
+            &[assistant(&cwd, 59, "claude-opus-5-5", "m2", None)],
+        );
+        let live = HashSet::from(["quiet".to_owned()]);
+        let snap = build_with_live(&fx.store(), at(60), Some(&live));
+        let status = |id: &str| snap.sessions.iter().find(|n| n.id == id).unwrap().status;
+        // 한 시간 조용해도 프로세스가 살아 있으면 실행 중, 방금 기록했어도 프로세스가 없으면 종료
+        assert_eq!(status("quiet"), Status::Running);
+        assert_eq!(status("closed"), Status::Ended);
+        // 프로세스 정보가 없으면 예전처럼 시간으로 추정한다
+        let snap = build(&fx.store(), at(60));
+        assert_eq!(
+            snap.sessions
+                .iter()
+                .find(|n| n.id == "closed")
+                .unwrap()
+                .status,
+            Status::Running
+        );
+    }
+
+    #[test]
+    fn subagents_of_dead_session_are_ended_but_done_stays() {
+        let fx = Fixture::new();
+        let cwd = fx.cwd();
+        fx.append_session(
+            "s",
+            &[
+                assistant(&cwd, 0, "claude-opus-5-5", "m1", Some("t-done")),
+                assistant(&cwd, 0, "claude-opus-5-5", "m2", Some("t-run")),
+                tool_result(&cwd, 1, "t-done"),
+            ],
+        );
+        for (aid, tid) in [("a-done", "t-done"), ("a-run", "t-run")] {
+            fx.append_subagent(
+                "s",
+                aid,
+                &[assistant(&cwd, 1, "claude-haiku-5-5", aid, None)],
+            );
+            fx.write_meta("s", aid, &meta(tid, None, false, false));
+        }
+        let status = |snap: &Snapshot, id: &str| {
+            snap.sessions[0]
+                .children
+                .iter()
+                .find(|n| n.id == id)
+                .unwrap()
+                .status
+        };
+        let none = HashSet::new();
+        let dead = build_with_live(&fx.store(), at(2), Some(&none));
+        assert_eq!(status(&dead, "a-done"), Status::Done);
+        assert_eq!(status(&dead, "a-run"), Status::Ended);
+        let alive = HashSet::from(["s".to_owned()]);
+        let live = build_with_live(&fx.store(), at(2), Some(&alive));
+        assert_eq!(status(&live, "a-run"), Status::Running);
     }
 
     #[test]
