@@ -14,7 +14,7 @@ npm run tauri build      # → target/release/bundle/nsis/Agentree_<버전>_x64-
 
 설치하면 다음이 준비된다.
 
-- 시작 메뉴와 바탕화면에 **Agentree** 바로가기가 생긴다.
+- 시작 메뉴에 **Agentree** 바로가기가 생긴다(바탕화면 바로가기는 설치 마지막 화면에서 고른다).
 - `agentree` 명령이 사용자 PATH에 등록된다. 설치 뒤 **새로 연 터미널**에서 바로 쓸 수 있다. 예: `agentree`, `agentree --all`, `agentree --dump`
 - 제거는 "설정 → 앱"에서 한다. PATH에 넣은 항목도 함께 빠진다.
 
