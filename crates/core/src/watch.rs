@@ -169,6 +169,14 @@ fn process_batch(
     paths.sort();
     paths.dedup();
     for path in paths {
+        // 기록 디렉터리가 새로 생기면(inotify는 그 안의 첫 파일 이벤트를 놓칠 수 있다) 직접 들여다본다
+        if store.is_none() && path.is_dir() && dir_has_matching_session(&path, &ctx.target) {
+            let mut s = Store::new(path.clone());
+            s.scan();
+            *store = Some(s);
+            changed = true;
+            continue;
+        }
         if store.is_none()
             && is_matching_session(&path, &ctx.target)
             && let Some(dir) = path.parent()
@@ -187,6 +195,15 @@ fn process_batch(
         }
     }
     changed
+}
+
+/// 디렉터리 바로 아래에 대상 폴더의 세션 파일이 있는지.
+fn dir_has_matching_session(dir: &Path, target: &str) -> bool {
+    std::fs::read_dir(dir).is_ok_and(|entries| {
+        entries
+            .flatten()
+            .any(|e| is_matching_session(&e.path(), target))
+    })
 }
 
 /// 기록 디렉터리를 아직 못 찾았을 때: 새 세션 파일이 대상 폴더의 것인지 확인한다.
