@@ -179,7 +179,11 @@ fn process_batch(
             changed = true;
         }
         if let Some(s) = store.as_mut() {
-            changed |= s.touch(&path);
+            changed |= if path.is_dir() {
+                s.scan_dir(&path)
+            } else {
+                s.touch(&path)
+            };
         }
     }
     changed

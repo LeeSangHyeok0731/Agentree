@@ -141,6 +141,32 @@ impl Store {
         }
     }
 
+    /// 새로 생긴 디렉터리(`<세션>` 또는 `<세션>/subagents`) 안의 파일을 모두 읽는다.
+    /// Linux(inotify)는 새 디렉터리에 감시를 나중에 붙이므로, 그 사이에 쓰인 파일은
+    /// 이벤트가 오지 않는다. 관련 파일이 하나라도 있으면 true.
+    pub fn scan_dir(&mut self, dir: &Path) -> bool {
+        if !dir.starts_with(&self.log_dir) {
+            return false;
+        }
+        let mut changed = false;
+        let mut stack = vec![(dir.to_path_buf(), 0)];
+        while let Some((d, depth)) = stack.pop() {
+            let Ok(entries) = std::fs::read_dir(&d) else {
+                continue;
+            };
+            for p in entries.flatten().map(|e| e.path()) {
+                if p.is_dir() {
+                    if depth < 2 {
+                        stack.push((p, depth + 1));
+                    }
+                } else {
+                    changed |= self.touch(&p);
+                }
+            }
+        }
+        changed
+    }
+
     /// 파일 하나가 바뀌었을 때 호출한다. 관련 파일이면 true.
     pub fn touch(&mut self, path: &Path) -> bool {
         let Some(kind) = classify(&self.log_dir, path) else {
@@ -275,6 +301,30 @@ mod tests {
             Some("t1")
         );
         assert_eq!(store.warnings, 0);
+    }
+
+    #[test]
+    fn scan_dir_reads_files_in_a_new_directory() {
+        let fx = Fixture::new();
+        let cwd = fx.cwd();
+        fx.append_session(
+            "s1",
+            &[assistant(&cwd, 0, "claude-opus-5-5", "m1", Some("t1"))],
+        );
+        let mut store = fx.store();
+        // 이벤트 없이 새 폴더와 파일이 생긴 상황 (inotify가 놓치는 경우)
+        fx.append_subagent(
+            "s1",
+            "a1",
+            &[assistant(&cwd, 1, "claude-haiku-5-5", "m2", None)],
+        );
+        fx.write_meta("s1", "a1", &meta("t1", None, false, false));
+        assert!(store.subagents.is_empty());
+
+        assert!(store.scan_dir(&fx.log_dir.join("s1")));
+        assert!(store.subagents["a1"].log.is_some());
+        assert!(store.subagents["a1"].meta.is_some());
+        assert!(!store.scan_dir(fx.root.parent().unwrap()));
     }
 
     #[test]
