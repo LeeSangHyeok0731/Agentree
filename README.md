@@ -2,6 +2,24 @@
 
 Claude Code 세션과 서브에이전트를 실시간 트리로 보여주는 도구.
 
+## 설치 (Windows)
+
+설치 파일 하나로 데스크톱 앱과 터미널 명령 `agentree`가 함께 설치된다. 관리자 권한 없이 사용자 폴더(`%LOCALAPPDATA%\Agentree`)에 설치된다.
+
+```bash
+cd desktop-ui
+npm install              # 처음 한 번
+npm run tauri build      # → target/release/bundle/nsis/Agentree_<버전>_x64-setup.exe
+```
+
+설치하면 다음이 준비된다.
+
+- 시작 메뉴와 바탕화면에 **Agentree** 바로가기가 생긴다.
+- `agentree` 명령이 사용자 PATH에 등록된다. 설치 뒤 **새로 연 터미널**에서 바로 쓸 수 있다. 예: `agentree`, `agentree --all`, `agentree --dump`
+- 제거는 "설정 → 앱"에서 한다. PATH에 넣은 항목도 함께 빠진다.
+
+코드 서명을 하지 않아서, 처음 실행할 때 SmartScreen이 "알 수 없는 게시자" 경고를 띄울 수 있다. **추가 정보 → 실행**을 누르면 된다. 조용히 설치하려면 `/S`를 붙인다.
+
 ## 터미널 화면 (TUI)
 
 ```bash
@@ -24,7 +42,7 @@ cargo run --release -p agentree-tui -- --events # 변경 이벤트를 JSON 줄�
 cd desktop-ui
 npm install                              # 처음 한 번
 npm run tauri dev                        # 개발 실행 (화면 수정 시 바로 반영)
-npm run tauri -- build --no-bundle       # 릴리스 빌드 → target/release/agentree-desktop.exe
+npm run tauri -- build --no-bundle       # 설치 파일 없이 실행 파일만 → target/release/agentree-desktop.exe
 npm run dev                              # Tauri 없이 브라우저에서 샘플 데이터로 미리보기 (?all: 전체 보기로 시작)
 ```
 
