@@ -16,6 +16,34 @@ pub enum Key {
     Right,
     Quit,
     ToggleActive,
+    CycleView,
+}
+
+/// 트리 창의 보기 방식. v 키로 차례로 바꾼다.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum View {
+    #[default]
+    Tree,
+    Timeline,
+    Summary,
+}
+
+impl View {
+    pub fn next(self) -> View {
+        match self {
+            View::Tree => View::Timeline,
+            View::Timeline => View::Summary,
+            View::Summary => View::Tree,
+        }
+    }
+
+    pub fn label(self) -> &'static str {
+        match self {
+            View::Tree => "트리",
+            View::Timeline => "타임라인",
+            View::Summary => "요약",
+        }
+    }
 }
 
 /// 화면에 보이는 트리 한 줄.
@@ -37,6 +65,7 @@ pub struct App {
     pub quit: bool,
     /// 실행 중인 노드와 그 조상만 보인다
     pub active_only: bool,
+    pub view: View,
     selected: Option<String>,
     collapsed: HashSet<String>,
     flash: HashMap<String, Instant>,
@@ -52,6 +81,7 @@ impl App {
             snapshot,
             quit: false,
             active_only,
+            view: View::default(),
             selected,
             collapsed: HashSet::new(),
             flash: HashMap::new(),
@@ -122,6 +152,15 @@ impl App {
             .unwrap_or(0)
     }
 
+    /// 선택한 노드가 속한 세션.
+    pub fn selected_session(&self) -> Option<&Node> {
+        let id = self.selected.as_deref()?;
+        self.snapshot
+            .sessions
+            .iter()
+            .find(|s| s.id == id || find(&s.children, id).is_some())
+    }
+
     pub fn selected_node(&self) -> Option<&Node> {
         let id = self.selected.as_deref()?;
         find(&self.snapshot.sessions, id)
@@ -130,6 +169,10 @@ impl App {
     pub fn handle_key(&mut self, key: Key) {
         if key == Key::Quit {
             self.quit = true;
+            return;
+        }
+        if key == Key::CycleView {
+            self.view = self.view.next();
             return;
         }
         if key == Key::ToggleActive {
@@ -169,7 +212,7 @@ impl App {
                 }
                 first_child
             }
-            Key::Quit | Key::ToggleActive => None,
+            Key::Quit | Key::ToggleActive | Key::CycleView => None,
         };
         if let Some(id) = next {
             self.selected = Some(id);

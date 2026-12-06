@@ -1,21 +1,23 @@
 use std::time::Instant;
 
 use agentree_core::display::{elapsed, format_duration, short_model, status_label, status_symbol};
+use agentree_core::stats::{SessionStats, bar_cells, interval, session_stats, time_range};
 use agentree_core::{Node, NodeKind, Status};
-use chrono::{DateTime, Utc};
+use chrono::{DateTime, Local, Utc};
 use ratatui::Frame;
 use ratatui::layout::{Constraint, Layout, Rect};
 use ratatui::style::{Color, Modifier, Style};
 use ratatui::text::{Line, Span};
 use ratatui::widgets::{Block, Paragraph, Wrap};
+use unicode_width::UnicodeWidthChar;
 
-use crate::app::{App, Row, scroll_offset};
+use crate::app::{App, Row, View, scroll_offset};
 use crate::dump::EMPTY_MESSAGE;
 
 /// 활성만 보기에서 보일 세션이 없을 때의 안내.
 pub const ACTIVE_EMPTY_MESSAGE: &str =
     "실행 중인 세션이 없습니다. a 키를 누르면 전체 세션을 봅니다.";
-const KEYS_HELP: &str = " ↑↓ 이동  ←→ 접기/펼치기  a 전체/활성  q 종료";
+const KEYS_HELP: &str = " ↑↓ 이동  ←→ 접기/펼치기  a 전체/활성  v 보기  q 종료";
 
 pub fn render(frame: &mut Frame, app: &App, now: DateTime<Utc>, instant: Instant) {
     let [header, body, footer] = Layout::vertical([
@@ -32,7 +34,7 @@ pub fn render(frame: &mut Frame, app: &App, now: DateTime<Utc>, instant: Instant
             .style(Style::new().add_modifier(Modifier::BOLD)),
         header,
     );
-    render_tree(frame, app, instant, tree_area);
+    render_tree(frame, app, now, instant, tree_area);
     render_detail(frame, app, now, detail_area);
 
     let warn = (app.snapshot.warnings > 0).then(|| format!("경고 {} ", app.snapshot.warnings));
@@ -46,15 +48,28 @@ pub fn render(frame: &mut Frame, app: &App, now: DateTime<Utc>, instant: Instant
     }
 }
 
-fn render_tree(frame: &mut Frame, app: &App, instant: Instant, area: Rect) {
-    let title = if app.active_only {
-        " 세션 · 활성만 "
+fn render_tree(frame: &mut Frame, app: &App, now: DateTime<Utc>, instant: Instant, area: Rect) {
+    let mode = if app.active_only {
+        "활성만"
     } else {
-        " 세션 · 전체 "
+        "전체"
     };
+    let title = format!(" 세션 · {mode} · {} ", app.view.label());
     let block = Block::bordered().title(title);
-    let inner = block.inner(area);
+    let mut inner = block.inner(area);
     frame.render_widget(block, area);
+
+    // 요약 보기: 선택한 노드가 속한 세션의 통계를 트리 위에 둔다
+    if app.view == View::Summary
+        && let Some(session) = app.selected_session()
+    {
+        let lines = summary_lines(&session_stats(session, now), inner.width as usize);
+        let h = (lines.len() as u16 + 1).min(inner.height.saturating_sub(1));
+        let [top, rest] =
+            Layout::vertical([Constraint::Length(h), Constraint::Min(1)]).areas(inner);
+        frame.render_widget(Paragraph::new(lines), top);
+        inner = rest;
+    }
 
     let rows = app.rows();
     if rows.is_empty() {
@@ -72,17 +87,147 @@ fn render_tree(frame: &mut Frame, app: &App, instant: Instant, area: Rect) {
     // 이전 위치를 유지하고, 선택이 창을 벗어날 때만 스크롤
     let offset = scroll_offset(app.scroll.get(), selected, rows.len(), height);
     app.scroll.set(offset);
+    // 타임라인: 행마다 자기 세션의 시간 범위를 쓴다
+    let mut ranges = Vec::with_capacity(rows.len());
+    let mut current = None;
+    for row in &rows {
+        if row.parent.is_none() {
+            current = time_range(row.node, now);
+        }
+        ranges.push(current);
+    }
+    let width = inner.width as usize;
     let lines: Vec<Line> = rows
         .iter()
         .enumerate()
         .skip(offset)
         .take(height)
-        .map(|(i, row)| tree_line(row, i == selected, app.is_flashing(&row.node.id, instant)))
+        .map(|(i, row)| {
+            let spans = if app.view == View::Timeline {
+                timeline_spans(row, ranges[i], now, width)
+            } else {
+                label_spans(row, false)
+            };
+            highlight(
+                Line::from(spans),
+                i == selected,
+                app.is_flashing(&row.node.id, instant),
+            )
+        })
         .collect();
     frame.render_widget(Paragraph::new(lines), inner);
 }
 
-fn tree_line(row: &Row, selected: bool, flashing: bool) -> Line<'static> {
+/// 타임라인 한 줄: 이름 칸(폭의 45%, 최대 40칸) + 막대 칸.
+fn timeline_spans(
+    row: &Row,
+    range: Option<(DateTime<Utc>, DateTime<Utc>)>,
+    now: DateTime<Utc>,
+    width: usize,
+) -> Vec<Span<'static>> {
+    let label_w = (width * 45 / 100).clamp(10, 40).min(width);
+    let bar_w = width.saturating_sub(label_w + 1);
+    let mut spans = fit(label_spans(row, true), label_w);
+    spans.push(Span::raw(" "));
+    let dim = Style::new().fg(Color::DarkGray);
+    let Some(range) = range else {
+        return spans;
+    };
+    if row.parent.is_none() {
+        // 세션 행: 범위의 시작 시각과 길이
+        let start = range.0.with_timezone(&Local).format("%H:%M:%S");
+        let text = format!("{start} · {}", format_duration(range.1 - range.0));
+        spans.extend(fit(vec![Span::styled(text, dim)], bar_w));
+        return spans;
+    }
+    let cells = interval(row.node, now).and_then(|span| bar_cells(range, span, bar_w));
+    if let Some((start, len)) = cells {
+        spans.push(Span::raw(" ".repeat(start)));
+        spans.push(Span::styled("█".repeat(len), status_style(row.node)));
+    }
+    spans
+}
+
+/// 폭에 맞게 자르고 남는 칸은 공백으로 채운다.
+fn fit(spans: Vec<Span<'static>>, width: usize) -> Vec<Span<'static>> {
+    let mut out = Vec::new();
+    let mut used = 0;
+    for sp in spans {
+        let mut text = String::new();
+        for ch in sp.content.chars() {
+            let w = ch.width().unwrap_or(0);
+            if used + w > width {
+                break;
+            }
+            used += w;
+            text.push(ch);
+        }
+        let full = text.len() == sp.content.len();
+        out.push(Span::styled(text, sp.style));
+        if !full {
+            break;
+        }
+    }
+    if used < width {
+        out.push(Span::raw(" ".repeat(width - used)));
+    }
+    out
+}
+
+/// 요약 블록: 에이전트 수·동시 최대·깊이, 모델별 막대, 상태별 수.
+fn summary_lines(st: &SessionStats, width: usize) -> Vec<Line<'static>> {
+    let dim = Style::new().fg(Color::DarkGray);
+    let mut lines = vec![Line::from(vec![
+        Span::styled("에이전트 ", dim),
+        Span::raw(st.agents.to_string()),
+        Span::styled(" · 동시 최대 ", dim),
+        Span::raw(st.max_concurrent.to_string()),
+        Span::styled(" · 깊이 ", dim),
+        Span::raw(st.max_depth.to_string()),
+    ])];
+    let most = st.models.first().map_or(1, |m| m.1).max(1);
+    let bar_max = (width / 4).clamp(4, 12);
+    let mut models = Vec::new();
+    for (name, count) in &st.models {
+        let len = (count * bar_max).div_ceil(most).max(1);
+        models.push(Span::styled(
+            format!("{name} "),
+            Style::new().fg(model_color(name)),
+        ));
+        models.push(Span::styled(
+            "█".repeat(len),
+            Style::new().fg(model_color(name)),
+        ));
+        models.push(Span::raw(format!(" {count}  ")));
+    }
+    if models.is_empty() {
+        models.push(Span::styled("서브에이전트 없음", dim));
+    }
+    lines.push(Line::from(models));
+    let mut status = vec![
+        Span::styled(
+            "●",
+            Style::new().fg(Color::Green).add_modifier(Modifier::BOLD),
+        ),
+        Span::raw(format!(" {}", st.running)),
+    ];
+    for (sym, count, color) in [
+        ("✓", st.done, Color::Blue),
+        ("○", st.ended, Color::DarkGray),
+        ("?", st.unknown, Color::Yellow),
+    ] {
+        if count > 0 {
+            status.push(Span::raw("  "));
+            status.push(Span::styled(sym, Style::new().fg(color)));
+            status.push(Span::raw(format!(" {count}")));
+        }
+    }
+    lines.push(Line::from(status));
+    lines
+}
+
+/// 트리 한 줄의 이름 부분. compact면 서브에이전트를 설명(없으면 역할) 하나로 줄인다.
+fn label_spans(row: &Row, compact: bool) -> Vec<Span<'static>> {
     let n = row.node;
     let model = n
         .model
@@ -108,6 +253,10 @@ fn tree_line(row: &Row, selected: bool, flashing: bool) -> Line<'static> {
         if let Some(t) = &n.title {
             spans.push(Span::raw(format!(" {t}")));
         }
+    } else if compact {
+        if let Some(t) = n.description.as_ref().or(n.agent_type.as_ref()) {
+            spans.push(Span::raw(format!(" {t}")));
+        }
     } else {
         if let Some(r) = &n.agent_type {
             spans.push(Span::raw(format!(" {r}")));
@@ -119,7 +268,10 @@ fn tree_line(row: &Row, selected: bool, flashing: bool) -> Line<'static> {
             ));
         }
     }
-    let line = Line::from(spans);
+    spans
+}
+
+fn highlight(line: Line<'static>, selected: bool, flashing: bool) -> Line<'static> {
     if selected && flashing {
         // 선택(반전)과 새 노드(노랑+굵게)를 함께 보이게
         line.style(
@@ -292,6 +444,47 @@ mod tests {
         assert!(all.contains("상태실행중"));
         assert!(all.contains("↑↓이동"));
         assert!(!all.contains("경고"));
+    }
+
+    #[test]
+    fn v_cycles_tree_timeline_summary_in_title() {
+        let mut app = sample(0);
+        assert!(squash(&draw(&app, 80, 12)).contains("세션·전체·트리"));
+        app.handle_key(Key::CycleView);
+        assert!(squash(&draw(&app, 80, 12)).contains("세션·전체·타임라인"));
+        app.handle_key(Key::CycleView);
+        assert!(squash(&draw(&app, 80, 12)).contains("세션·전체·요약"));
+        app.handle_key(Key::CycleView);
+        assert_eq!(app.view, View::Tree);
+        assert!(squash(&draw(&app, 80, 12)).contains("v보기"));
+    }
+
+    #[test]
+    fn timeline_draws_bars_and_session_span() {
+        let mut app = sample(0);
+        app.handle_key(Key::CycleView);
+        let screen = draw(&app, 100, 12);
+        let all = squash(&screen);
+        // 범위는 서브에이전트 시작(t0) ~ 실행 중인 a2의 지금(t0+2m)
+        assert!(all.contains("·2m00s"), "{screen:#?}");
+        // 서브에이전트는 설명 하나로 줄인 이름 + 막대
+        assert!(all.contains("✓[haiku]문서조회"), "{screen:#?}");
+        let bars = screen.iter().filter(|l| l.contains('█')).count();
+        assert_eq!(bars, 2, "{screen:#?}");
+    }
+
+    #[test]
+    fn summary_shows_stats_of_selected_session_above_tree() {
+        let mut app = sample(0);
+        app.handle_key(Key::CycleView);
+        app.handle_key(Key::CycleView);
+        app.handle_key(Key::Down); // 서브에이전트를 골라도 그 세션의 통계
+        let screen = draw(&app, 80, 14);
+        let all = squash(&screen);
+        assert!(all.contains("에이전트2·동시최대2·깊이2"), "{screen:#?}");
+        assert!(all.contains("haiku██"), "{screen:#?}");
+        assert!(all.contains("●1✓1"), "{screen:#?}");
+        assert!(all.contains("└─●[haiku]"));
     }
 
     #[test]

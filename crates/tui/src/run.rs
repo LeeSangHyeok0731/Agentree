@@ -27,6 +27,7 @@ pub fn map_key(k: KeyEvent) -> Option<Key> {
         KeyCode::Right | KeyCode::Char('l') => Some(Key::Right),
         KeyCode::Char('c') if k.modifiers.contains(KeyModifiers::CONTROL) => Some(Key::Quit),
         KeyCode::Char('a') => Some(Key::ToggleActive),
+        KeyCode::Char('v') => Some(Key::CycleView),
         KeyCode::Char('q') | KeyCode::Esc => Some(Key::Quit),
         _ => None,
     }
