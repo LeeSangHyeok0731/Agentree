@@ -5,6 +5,7 @@ pub mod locate;
 pub mod meta;
 pub mod model;
 pub mod record;
+pub mod stats;
 pub mod store;
 pub mod tail;
 pub mod transcript;
