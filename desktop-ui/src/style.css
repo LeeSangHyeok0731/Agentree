@@ -29,6 +29,17 @@ body { font: 13px ui-monospace, "Cascadia Mono", Consolas, "Malgun Gothic", mono
 .row.sel { background: #3a3f4b; box-shadow: inset 2px 0 0 var(--fg); }
 .row .flash { position: absolute; inset: 0; background: #e5c07b; pointer-events: none; animation: fade 1.5s linear forwards; }
 
+/* 타임라인: 이름 칸 + 막대 칸 */
+.row.tl .main { flex: 0 0 45%; }
+.row .track { flex: 1; position: relative; min-width: 40px; }
+.row .track.axis { color: var(--dim); font-size: 11px; overflow: hidden; text-overflow: ellipsis; }
+.row .bar { position: absolute; top: 5px; bottom: 5px; min-width: 2px; border-radius: 2px; background: currentColor; }
+
+/* 요약 블록 */
+.summary { padding: 6px 10px 8px; margin-bottom: 4px; border-bottom: 1px solid var(--border); line-height: 20px; white-space: pre; }
+.summary .dim { color: var(--dim); }
+.summary .mbar { display: inline-block; height: 8px; border-radius: 2px; background: currentColor; vertical-align: middle; }
+
 .st-running { color: #98c379; font-weight: bold; }
 .st-done { color: #61afef; }
 .st-ended { color: var(--dim); }

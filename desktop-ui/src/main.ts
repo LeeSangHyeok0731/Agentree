@@ -43,7 +43,9 @@ function update(u: Update): void {
   if (u.project !== project) {
     // 다른 폴더로 바뀌면 접힘·선택·강조를 새로 시작한다 (보기 모드는 유지)
     project = u.project;
+    const mode = view.mode;
     view = newView(u.snapshot, view.activeOnly);
+    view.mode = mode;
   } else {
     applyUpdate(view, u, Date.now());
   }
@@ -92,6 +94,7 @@ const KEYS: Record<string, Key> = {
   ArrowLeft: "left", h: "left",
   ArrowRight: "right", l: "right",
   a: "toggleActive",
+  v: "cycleView",
 };
 
 window.addEventListener("keydown", (e) => {
@@ -135,7 +138,10 @@ treeEl.addEventListener("dblclick", (e) => {
 });
 headerEl.addEventListener("click", (e) => {
   const id = (e.target as Element).closest("button")?.id;
-  if (id === "btn-active") {
+  if (id === "btn-mode") {
+    handleKey(view, "cycleView");
+    draw();
+  } else if (id === "btn-active") {
     handleKey(view, "toggleActive");
     draw();
   } else if (id === "btn-folder") {

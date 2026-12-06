@@ -1,6 +1,7 @@
 import { elapsedMs, formatDuration, modelColor, shortModel, statusLabel, statusSymbol } from "./format";
 import type { Node } from "./types";
-import { isFlashing, rows, selectedNode, visibleForest, type Row, type View } from "./view";
+import { barFraction, interval, sessionStats, timeRange, type SessionStats, type Span } from "./stats";
+import { isFlashing, MODE_LABEL, rows, selectedNode, selectedSession, visibleForest, type Row, type View } from "./view";
 
 export function esc(s: string): string {
   return s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
@@ -16,10 +17,27 @@ function statusClass(n: Node): string {
   return `st-${n.status.toLowerCase()}`;
 }
 
-function rowHtml(r: Row, v: View, now: number): string {
+/** 타임라인 행의 막대 칸. 세션 행에는 범위의 시작 시각과 길이를 쓴다. */
+function trackHtml(r: Row, range: Span | null, now: number): string {
+  if (!range) return `<span class="track"></span>`;
+  if (r.prefix === "") {
+    const d = new Date(range[0]);
+    const start = [d.getHours(), d.getMinutes(), d.getSeconds()].map((x) => String(x).padStart(2, "0")).join(":");
+    return `<span class="track axis">${start} · ${formatDuration(range[1] - range[0])}</span>`;
+  }
+  const iv = interval(r.v.node, now);
+  const f = iv && barFraction(range, iv);
+  const bar = f
+    ? `<span class="bar ${statusClass(r.v.node)}" style="left:${(f.left * 100).toFixed(2)}%;width:${(f.width * 100).toFixed(2)}%"></span>`
+    : "";
+  return `<span class="track">${bar}</span>`;
+}
+
+function rowHtml(r: Row, v: View, now: number, range: Span | null = null): string {
   const n = r.v.node;
   const short = shortOf(n);
-  const cls = ["row", v.selected === n.id ? "sel" : ""].filter(Boolean).join(" ");
+  const timeline = v.mode === "timeline";
+  const cls = ["row", timeline ? "tl" : "", v.selected === n.id ? "sel" : ""].filter(Boolean).join(" ");
   const flash = isFlashing(v, n.id, now)
     ? `<span class="flash" style="animation-delay:${-Math.max(0, now - (v.flash.get(n.id) ?? now))}ms"></span>`
     : "";
@@ -29,6 +47,10 @@ function rowHtml(r: Row, v: View, now: number): string {
   let title = "";
   if (n.kind === "Session") {
     if (n.title) title = ` ${esc(n.title)}`;
+  } else if (timeline) {
+    // 타임라인은 이름 칸이 좁아 설명(없으면 역할) 하나만
+    const t = n.description ?? n.agent_type;
+    if (t) title += ` ${esc(t)}`;
   } else {
     if (n.agent_type) title += ` ${esc(n.agent_type)}`;
     if (n.description) title += ` <span class="desc">— ${esc(n.description)}</span>`;
@@ -40,7 +62,7 @@ function rowHtml(r: Row, v: View, now: number): string {
     `<span class="prefix">${r.prefix}</span>` +
     `<span class="${statusClass(n)}">${esc(statusSymbol(n))}</span> ` +
     `<span style="color:${modelColor(short)}">[${esc(short)}]</span>${more}${title}` +
-    `</span>${time}</div>`
+    `</span>${timeline ? trackHtml(r, range, now) : time}</div>`
   );
 }
 
@@ -53,7 +75,38 @@ export function treeHtml(v: View, now: number): string {
         : "실행 중인 세션이 없습니다. a 키를 누르면 전체 세션을 봅니다.";
     return `<div class="empty">${msg}</div>`;
   }
-  return list.map((r) => rowHtml(r, v, now)).join("");
+  let range: Span | null = null;
+  const body = list
+    .map((r) => {
+      if (r.prefix === "") range = v.mode === "timeline" ? timeRange(r.v.node, now) : null;
+      return rowHtml(r, v, now, range);
+    })
+    .join("");
+  const session = v.mode === "summary" ? selectedSession(v) : null;
+  return (session ? summaryHtml(sessionStats(session, now)) : "") + body;
+}
+
+/** 요약 블록: 에이전트 수·동시 최대·깊이, 모델별 막대, 상태별 수. */
+export function summaryHtml(st: SessionStats): string {
+  const most = Math.max(1, st.models[0]?.[1] ?? 1);
+  const models = st.models.length
+    ? st.models
+        .map(
+          ([name, count]) =>
+            `<span style="color:${modelColor(name)}">${esc(name)} ` +
+            `<span class="mbar" style="width:${Math.max(4, (count / most) * 60).toFixed(0)}px"></span></span> ${count}`,
+        )
+        .join("  ")
+    : `<span class="dim">서브에이전트 없음</span>`;
+  const status = [`<span class="st-running">●</span> ${st.running}`];
+  for (const [sym, count, cls] of [["✓", st.done, "st-done"], ["○", st.ended, "st-ended"], ["?", st.unknown, "st-unknown"]] as const) {
+    if (count > 0) status.push(`<span class="${cls}">${sym}</span> ${count}`);
+  }
+  return (
+    `<div class="summary">` +
+    `<div><span class="dim">에이전트</span> ${st.agents} <span class="dim">· 동시 최대</span> ${st.maxConcurrent} <span class="dim">· 깊이</span> ${st.maxDepth}</div>` +
+    `<div>${models}</div><div>${status.join("  ")}</div></div>`
+  );
 }
 
 export function detailHtml(v: View, now: number): string {
@@ -93,6 +146,7 @@ export function headerHtml(project: string, v: View, onTop: boolean): string {
   return (
     `<button id="btn-folder" class="folder" title="${esc(tip)}">📁 ${esc(label)}</button>` +
     `<span class="buttons">` +
+    `<button id="btn-mode" title="보기 바꾸기 (v)">${MODE_LABEL[v.mode]}</button>` +
     `<button id="btn-active">${v.activeOnly ? "활성만" : "전체"}</button>` +
     `<button id="btn-top" class="${onTop ? "on" : ""}">📌</button>` +
     `</span>`
@@ -104,6 +158,6 @@ export function statusHtml(v: View, error = ""): string {
   const right = error
     ? `<span class="error" title="${esc(error)}">${esc(error)}</span>`
     : `<span>${w > 0 ? `경고 ${w}` : ""}</span>`;
-  return `<span>↑↓ 이동  ←→ 접기  a 전체/활성  o 폴더  t 위</span>${right}`;
+  return `<span>↑↓ 이동  ←→ 접기  a 전체/활성  v 보기  o 폴더  t 위</span>${right}`;
 }
 

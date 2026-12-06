@@ -3,11 +3,17 @@ import type { Node, Snapshot, Update } from "./types";
 /** 새로 추가된 노드를 강조하는 시간. */
 export const FLASH_MS = 1500;
 
-export type Key = "up" | "down" | "left" | "right" | "toggleActive";
+export type Key = "up" | "down" | "left" | "right" | "toggleActive" | "cycleView";
+
+/** 트리 창의 보기 방식. v 키로 차례로 바꾼다. */
+export type Mode = "tree" | "timeline" | "summary";
+const NEXT_MODE: Record<Mode, Mode> = { tree: "timeline", timeline: "summary", summary: "tree" };
+export const MODE_LABEL: Record<Mode, string> = { tree: "트리", timeline: "타임라인", summary: "요약" };
 
 export interface View {
   snapshot: Snapshot;
   activeOnly: boolean;
+  mode: Mode;
   selected: string | null;
   collapsed: Set<string>;
   flash: Map<string, number>; // id → 추가된 시각(ms)
@@ -24,6 +30,7 @@ export function newView(snapshot: Snapshot, activeOnly: boolean): View {
   const v: View = {
     snapshot,
     activeOnly,
+    mode: "tree",
     selected: snapshot.sessions[0]?.id ?? null,
     collapsed: new Set(),
     flash: new Map(),
@@ -93,6 +100,10 @@ export function parentOf(v: View, id: string): string | null {
 }
 
 export function handleKey(v: View, key: Key): void {
+  if (key === "cycleView") {
+    v.mode = NEXT_MODE[v.mode];
+    return;
+  }
   if (key === "toggleActive") {
     v.activeOnly = !v.activeOnly;
     fixSelection(v);
@@ -146,6 +157,13 @@ export function applyUpdate(v: View, u: Update, now: number): void {
 export function isFlashing(v: View, id: string, now: number): boolean {
   const t = v.flash.get(id);
   return t !== undefined && Math.max(0, now - t) < FLASH_MS;
+}
+
+/** 선택한 노드가 속한 세션. */
+export function selectedSession(v: View): Node | null {
+  if (v.selected === null) return null;
+  const id = v.selected;
+  return v.snapshot.sessions.find((s) => s.id === id || find(s.children, id) !== null) ?? null;
 }
 
 export function selectedNode(v: View): Node | null {

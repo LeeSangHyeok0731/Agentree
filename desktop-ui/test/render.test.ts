@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { headerHtml, pickHtml, statusHtml, treeHtml } from "../src/render";
 import type { Node } from "../src/types";
-import { newView, toggleCollapse } from "../src/view";
+import { handleKey, newView, toggleCollapse } from "../src/view";
 
 const empty = () => newView({ sessions: [], warnings: 2 }, true);
 
@@ -76,5 +76,56 @@ describe("텍스트 트리", () => {
 
   it("보일 노드가 없으면 안내를 보여준다", () => {
     expect(treeHtml(newView({ sessions: [], warnings: 0 }, true), 0)).toContain("세션이 없습니다");
+  });
+});
+
+describe("타임라인과 요약 보기", () => {
+  const text = (html: string) => html.replace(/<[^>]+>/g, "");
+  const iso = (sec: number) => new Date(Date.parse("2026-12-07T10:00:00Z") + sec * 1000).toISOString();
+  const snap = () => ({
+    sessions: [
+      n("s1", { kind: "Session", model: "claude-opus-5-5", status: "Running", title: "세션", started_at: iso(0), last_active_at: iso(100) }, [
+        n("a1", { status: "Done", description: "코드 찾기", agent_type: "Explore", started_at: iso(0), last_active_at: iso(50) }),
+        n("a2", { status: "Done", model: "claude-sonnet-5-5", started_at: iso(50), last_active_at: iso(100) }),
+      ]),
+    ],
+    warnings: 0,
+  });
+
+  it("v로 트리 → 타임라인 → 요약 → 트리, 헤더 버튼에 이름", () => {
+    const v = newView(snap(), false);
+    expect(headerHtml("C:/p", v, false)).toContain(">트리<");
+    handleKey(v, "cycleView");
+    expect(v.mode).toBe("timeline");
+    expect(headerHtml("C:/p", v, false)).toContain(">타임라인<");
+    handleKey(v, "cycleView");
+    handleKey(v, "cycleView");
+    expect(v.mode).toBe("tree");
+  });
+
+  it("타임라인은 세션 행에 범위를, 서브에이전트 행에 막대를 그린다", () => {
+    const v = newView(snap(), false);
+    handleKey(v, "cycleView");
+    const html = treeHtml(v, Date.parse(iso(200)));
+    expect(html).toContain('class="track axis"');
+    expect(html).toContain("1m 40s");
+    expect(html).toMatch(/class="bar st-done" style="left:0\.00%;width:50\.00%"/);
+    expect(html).toMatch(/class="bar st-done" style="left:50\.00%;width:50\.00%"/);
+    expect(text(html)).toContain("[haiku] 코드 찾기");
+    expect(text(html)).not.toContain("Explore");
+  });
+
+  it("요약은 선택한 세션의 통계를 트리 위에 보여준다", () => {
+    const v = newView(snap(), false);
+    handleKey(v, "cycleView");
+    handleKey(v, "cycleView");
+    handleKey(v, "down");
+    const html = treeHtml(v, Date.parse(iso(200)));
+    expect(html.startsWith('<div class="summary">')).toBe(true);
+    const t = text(html).replace(/\s+/g, " ");
+    expect(t).toContain("에이전트 2 · 동시 최대 1 · 깊이 1");
+    expect(t).toContain("haiku 1");
+    expect(t).toContain("✓ 2");
+    expect(html).toContain('data-id="a2"');
   });
 });
