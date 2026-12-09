@@ -7,6 +7,7 @@ use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 use std::time::Duration;
 
+use agentree_core::conversation::{self, Entry};
 use agentree_core::{Snapshot, Watcher};
 use bridge::Update;
 use tauri::{AppHandle, Emitter, Manager, State};
@@ -33,6 +34,14 @@ fn get_state(state: State<'_, Shared>) -> Update {
 #[tauri::command]
 fn open_project(app: AppHandle, path: String) -> Result<(), String> {
     open(&app, Path::new(&path))
+}
+
+/// 노드의 대화 내용. 파일을 통째로 읽으므로 메인 스레드 밖에서 돈다.
+#[tauri::command(async)]
+fn get_conversation(project: String, id: String) -> Result<Vec<Entry>, String> {
+    let path = conversation::find(Path::new(&project), &id)
+        .ok_or_else(|| "기록 파일을 찾지 못했습니다.".to_owned())?;
+    conversation::read(&path).map_err(|e| format!("기록을 읽지 못했습니다: {e}"))
 }
 
 fn open(app: &AppHandle, path: &Path) -> Result<(), String> {
@@ -91,7 +100,7 @@ fn main() {
             },
             _watcher: None,
         }))
-        .invoke_handler(tauri::generate_handler![get_state, open_project])
+        .invoke_handler(tauri::generate_handler![get_state, open_project, get_conversation])
         .setup(move |app| {
             let last = app
                 .path()
