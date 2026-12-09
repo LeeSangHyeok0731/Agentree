@@ -100,7 +100,11 @@ fn main() {
             },
             _watcher: None,
         }))
-        .invoke_handler(tauri::generate_handler![get_state, open_project, get_conversation])
+        .invoke_handler(tauri::generate_handler![
+            get_state,
+            open_project,
+            get_conversation
+        ])
         .setup(move |app| {
             let last = app
                 .path()
