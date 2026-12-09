@@ -1,3 +1,4 @@
+pub mod conversation;
 pub mod diff;
 pub mod display;
 pub mod live;
