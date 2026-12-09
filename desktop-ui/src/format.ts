@@ -1,4 +1,4 @@
-import type { Node } from "./types";
+import type { Activity, HookCount, Node } from "./types";
 
 /** "claude-opus-5-5" → "opus". 알파벳이 들어간 첫 조각을 쓴다. */
 export function shortModel(m: string): string {
@@ -67,4 +67,38 @@ const COLORS: Record<string, string> = {
 
 export function modelColor(short: string): string {
   return COLORS[short] ?? "#9aa0a6";
+}
+
+function counts(m: Record<string, number>): string {
+  return Object.entries(m)
+    .sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0))
+    .map(([k, n]) => `${k} ${n}`)
+    .join(" · ");
+}
+
+/** 상세 패널의 활동 줄들. core display::activity_lines와 같은 규칙. */
+export function activityLines(a: Activity | undefined): [string, string][] {
+  if (!a) return [];
+  const out: [string, string][] = [];
+  if (Object.keys(a.tools).length) out.push(["도구", counts(a.tools)]);
+  for (const server of Object.keys(a.mcp).sort()) {
+    out.push(["MCP", `${server}: ${counts(a.mcp[server]!)}`]);
+  }
+  if (Object.keys(a.skills).length) out.push(["스킬", counts(a.skills)]);
+  const total = (h: HookCount) => h.ok + h.failed + h.blocked;
+  const hooks = Object.entries(a.hooks).sort(
+    (x, y) => total(y[1]) - total(x[1]) || (x[0] < y[0] ? -1 : x[0] > y[0] ? 1 : 0),
+  );
+  if (hooks.length) {
+    const text = hooks
+      .map(([event, h]) => {
+        const bad: string[] = [];
+        if (h.failed > 0) bad.push(`실패 ${h.failed}`);
+        if (h.blocked > 0) bad.push(`차단 ${h.blocked}`);
+        return `${event} ${total(h)}` + (bad.length ? ` (${bad.join(", ")})` : "");
+      })
+      .join(" · ");
+    out.push(["훅", text]);
+  }
+  return out;
 }

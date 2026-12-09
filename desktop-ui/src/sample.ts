@@ -34,7 +34,18 @@ export function sampleSnapshot(): Snapshot {
         status: "Running",
         started_at: iso(0),
         children: [
-          mk("a-explore", { agent_type: "Explore", description: "관련 파일 탐색", status: "Running", model: "claude-haiku-4-5" }),
+          mk("a-explore", {
+            agent_type: "Explore",
+            description: "관련 파일 탐색",
+            status: "Running",
+            model: "claude-haiku-4-5",
+            activity: {
+              tools: { Grep: 7, Read: 12, Glob: 2 },
+              mcp: { github: { search_code: 3 } },
+              skills: {},
+              hooks: { PreToolUse: { ok: 20, failed: 1, blocked: 0 }, SubagentStart: { ok: 1, failed: 0, blocked: 0 } },
+            },
+          }),
           mk("a-plan", {
             agent_type: "Plan",
             description: "작업 순서 설계",

@@ -1,4 +1,4 @@
-import { elapsedMs, formatDuration, modelColor, shortModel, statusLabel, statusSymbol } from "./format";
+import { activityLines, elapsedMs, formatDuration, modelColor, shortModel, statusLabel, statusSymbol } from "./format";
 import type { Node } from "./types";
 import { barFraction, interval, sessionStats, timeRange, type SessionStats, type Span } from "./stats";
 import { isFlashing, MODE_LABEL, rows, selectedNode, selectedSession, visibleForest, type Row, type View } from "./view";
@@ -128,6 +128,7 @@ export function detailHtml(v: View, now: number): string {
   rows.push(row("상태", statusLabel(n) + (n.orphan ? " · 부모 불명" : "")));
   const ms = elapsedMs(n, now);
   rows.push(row("시간", ms === null ? "-" : formatDuration(ms)));
+  for (const [label, value] of activityLines(n.activity)) rows.push(row(label, value));
   return rows.join("");
 }
 

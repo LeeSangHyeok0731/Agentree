@@ -90,3 +90,24 @@ describe("modelColor", () => {
     expect(modelColor("gpt")).toBe("#9aa0a6");
   });
 });
+
+describe("activityLines (core activity_lines와 같은 규칙)", () => {
+  it("많은 순으로 정렬하고 빈 항목은 뺀다", async () => {
+    const { activityLines } = await import("../src/format");
+    expect(activityLines(undefined)).toEqual([]);
+    expect(activityLines({ tools: {}, mcp: {}, skills: {}, hooks: {} })).toEqual([]);
+    expect(
+      activityLines({
+        tools: { Read: 5, Bash: 12, Edit: 5 },
+        mcp: { figma: { get: 1 } },
+        skills: { "superpowers:brainstorming": 1 },
+        hooks: { SubagentStart: { ok: 1, failed: 0, blocked: 0 }, PostToolUse: { ok: 18, failed: 1, blocked: 1 } },
+      }),
+    ).toEqual([
+      ["도구", "Bash 12 · Edit 5 · Read 5"],
+      ["MCP", "figma: get 1"],
+      ["스킬", "superpowers:brainstorming 1"],
+      ["훅", "PostToolUse 20 (실패 1, 차단 1) · SubagentStart 1"],
+    ]);
+  });
+});
