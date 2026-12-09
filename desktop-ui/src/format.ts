@@ -102,3 +102,10 @@ export function activityLines(a: Activity | undefined): [string, string][] {
   }
   return out;
 }
+
+/** 대화 보기 제목에 쓸 노드 이름 (TUI node_title과 같음). */
+export function nodeTitle(n: Node): string {
+  if (n.kind === "Session") return n.title ?? "세션";
+  if (n.agent_type && n.description) return `${n.agent_type} — ${n.description}`;
+  return n.agent_type ?? n.description ?? "서브에이전트";
+}

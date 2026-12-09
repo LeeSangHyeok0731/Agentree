@@ -15,6 +15,16 @@ export interface Activity {
   hooks: Record<string, HookCount>;
 }
 
+/** 대화 항목 (core conversation::Entry). */
+export interface Entry {
+  at: string | null;
+  kind: "user" | "assistant" | "tool_call" | "tool_result" | "hook" | "interrupt";
+  label: string;
+  text: string;
+  error: boolean;
+  truncated: boolean;
+}
+
 export interface Node {
   id: string;
   kind: Kind;

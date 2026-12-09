@@ -1,4 +1,4 @@
-import type { Node, Snapshot, Status, Update } from "./types";
+import type { Entry, Node, Snapshot, Status, Update } from "./types";
 
 const t0 = Date.now() - 12 * 60_000;
 const iso = (offsetMin: number) => new Date(t0 + offsetMin * 60_000).toISOString();
@@ -96,3 +96,26 @@ export function fakeTick(prev: Snapshot, seq: number): Update {
 }
 
 export const SAMPLE_PROJECT = "C:/sample/preview-project";
+
+/** 브라우저 미리보기용 대화. */
+export function sampleConversation(): Entry[] {
+  const at = (sec: number) => new Date(Date.now() - 120_000 + sec * 1000).toISOString();
+  const e = (kind: Entry["kind"], label: string, text: string, sec: number, error = false): Entry => ({
+    at: at(sec),
+    kind,
+    label,
+    text,
+    error,
+    truncated: false,
+  });
+  return [
+    e("user", "", "로그인 흐름과 관련된 파일을 찾아서 정리해줘.", 0),
+    e("assistant", "", "관련 파일을 찾아볼게요.", 2),
+    e("tool_call", "Grep", "login|signIn", 3),
+    e("tool_result", "Grep", "src/auth/login.ts\nsrc/auth/session.ts\nsrc/pages/Login.tsx", 4),
+    e("tool_call", "mcp__github__search_code", "repo:sample login", 5),
+    e("tool_result", "mcp__github__search_code", "권한이 없습니다.", 6, true),
+    e("hook", "PreToolUse:Bash", "실패: exit 127", 7),
+    e("assistant", "", "로그인은 src/auth/login.ts에서 시작해 session.ts로 세션을 만듭니다.\n화면은 Login.tsx입니다.", 9),
+  ];
+}

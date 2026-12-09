@@ -1,8 +1,9 @@
 import "./style.css";
-import { detailHtml, headerHtml, pickHtml, statusHtml, treeHtml } from "./render";
-import { SAMPLE_PROJECT, fakeTick, sampleSnapshot } from "./sample";
-import type { Update } from "./types";
-import { applyUpdate, handleKey, newView, toggleCollapse, type Key, type View } from "./view";
+import { nodeTitle } from "./format";
+import { conversationHtml, detailHtml, headerHtml, pickHtml, statusHtml, treeHtml } from "./render";
+import { SAMPLE_PROJECT, fakeTick, sampleConversation, sampleSnapshot } from "./sample";
+import type { Entry, Update } from "./types";
+import { applyUpdate, handleKey, newView, selectedNode, toggleCollapse, type Key, type View } from "./view";
 
 const tauri = "__TAURI_INTERNALS__" in window;
 const el = (id: string) => document.getElementById(id)!;
@@ -10,6 +11,11 @@ const headerEl = el("header");
 const treeEl = el("tree");
 const detailEl = el("detail");
 const statusEl = el("status");
+const convEl = el("conv");
+const convTitleEl = el("conv-title");
+const convBodyEl = el("conv-body");
+/** 마지막으로 연 대화 요청 번호. 늦게 도착한 이전 결과는 버린다. */
+let convSeq = 0;
 
 let view: View = newView({ sessions: [], warnings: 0 }, !new URLSearchParams(location.search).has("all"));
 let project = "";
@@ -72,6 +78,37 @@ async function pickFolder(): Promise<void> {
   draw();
 }
 
+/** 선택한 노드의 대화를 창 안 패널로 연다. */
+async function openConversation(): Promise<void> {
+  const n = selectedNode(view);
+  if (!n) return;
+  const seq = ++convSeq;
+  convTitleEl.textContent = `대화 · ${nodeTitle(n)}`;
+  convBodyEl.innerHTML = conversationHtml(null);
+  convEl.hidden = false;
+  convBodyEl.focus();
+  let result: Entry[] | string;
+  if (tauri) {
+    const { invoke } = await import("@tauri-apps/api/core");
+    try {
+      result = await invoke<Entry[]>("get_conversation", { project, id: n.id });
+    } catch (e) {
+      result = String(e);
+    }
+  } else {
+    result = sampleConversation();
+  }
+  if (seq !== convSeq || convEl.hidden) return;
+  convBodyEl.innerHTML = conversationHtml(result);
+  convBodyEl.scrollTop = 0;
+}
+
+function closeConversation(): void {
+  convSeq++;
+  convEl.hidden = true;
+  convBodyEl.innerHTML = "";
+}
+
 async function toggleTop(): Promise<void> {
   const next = !onTop;
   if (tauri) {
@@ -99,6 +136,19 @@ const KEYS: Record<string, Key> = {
 
 window.addEventListener("keydown", (e) => {
   if (e.ctrlKey || e.metaKey || e.altKey) return;
+  if (!convEl.hidden) {
+    // 대화 보기에서는 스크롤만 브라우저에 맡기고, 닫기 키만 처리한다
+    if (e.key === "Escape" || e.key === "q" || e.key === "Enter") {
+      closeConversation();
+      e.preventDefault();
+    }
+    return;
+  }
+  if (e.key === "Enter") {
+    void openConversation();
+    e.preventDefault();
+    return;
+  }
   const key = KEYS[e.key];
   if (key) {
     handleKey(view, key);
@@ -136,6 +186,10 @@ treeEl.addEventListener("dblclick", (e) => {
   toggleCollapse(view, id);
   draw();
 });
+detailEl.addEventListener("click", (e) => {
+  if ((e.target as Element).closest("#btn-conv")) void openConversation();
+});
+el("btn-conv-close").addEventListener("click", closeConversation);
 headerEl.addEventListener("click", (e) => {
   const id = (e.target as Element).closest("button")?.id;
   if (id === "btn-mode") {

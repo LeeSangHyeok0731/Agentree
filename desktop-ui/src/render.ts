@@ -1,5 +1,5 @@
 import { activityLines, elapsedMs, formatDuration, modelColor, shortModel, statusLabel, statusSymbol } from "./format";
-import type { Node } from "./types";
+import type { Entry, Node } from "./types";
 import { barFraction, interval, sessionStats, timeRange, type SessionStats, type Span } from "./stats";
 import { isFlashing, MODE_LABEL, rows, selectedNode, selectedSession, visibleForest, type Row, type View } from "./view";
 
@@ -129,6 +129,7 @@ export function detailHtml(v: View, now: number): string {
   const ms = elapsedMs(n, now);
   rows.push(row("시간", ms === null ? "-" : formatDuration(ms)));
   for (const [label, value] of activityLines(n.activity)) rows.push(row(label, value));
+  rows.push(`<button id="btn-conv" class="conv">대화 보기 (Enter)</button>`);
   return rows.join("");
 }
 
@@ -159,6 +160,53 @@ export function statusHtml(v: View, error = ""): string {
   const right = error
     ? `<span class="error" title="${esc(error)}">${esc(error)}</span>`
     : `<span>${w > 0 ? `경고 ${w}` : ""}</span>`;
-  return `<span>↑↓ 이동  ←→ 접기  a 전체/활성  v 보기  o 폴더  t 위</span>${right}`;
+  return `<span>↑↓ 이동  ←→ 접기  Enter 대화  a 전체/활성  v 보기  o 폴더  t 위</span>${right}`;
+}
+
+/** 도구 결과는 이 줄 수까지만 보여준다 (TUI와 같음). */
+export const RESULT_LINES = 8;
+
+function hhmmss(iso: string | null): string {
+  if (!iso) return "";
+  const d = new Date(iso);
+  const p = (n: number) => String(n).padStart(2, "0");
+  return `${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}`;
+}
+
+/** 대화 보기 본문. entries가 문자열이면 읽지 못한 이유, null이면 읽는 중. */
+export function conversationHtml(entries: Entry[] | string | null): string {
+  if (entries === null) return `<div class="empty">읽는 중…</div>`;
+  if (typeof entries === "string") return `<div class="empty error">${esc(entries)}</div>`;
+  if (entries.length === 0) return `<div class="empty">대화 내용이 없습니다.</div>`;
+  const cut = `<div class="cut">… (잘림)</div>`;
+  return entries
+    .map((e) => {
+      const err = e.error ? " err" : "";
+      switch (e.kind) {
+        case "user":
+        case "assistant": {
+          const who = e.kind === "user" ? "▶ 지시" : "◆ Claude";
+          return (
+            `<div class="turn ${e.kind}"><div class="who">${who}<span class="at">${hhmmss(e.at)}</span></div>` +
+            `<div class="text">${esc(e.text)}</div>${e.truncated ? cut : ""}</div>`
+          );
+        }
+        case "tool_call":
+          return (
+            `<div class="call"><span class="tool">⚙ ${esc(e.label)}</span> ` +
+            `<span class="input">${esc(e.text.split("\n")[0] ?? "")}</span></div>`
+          );
+        case "tool_result": {
+          const lines = (e.text || "(결과 없음)").split("\n");
+          const more = lines.length > RESULT_LINES || e.truncated;
+          return `<div class="result${err}">${esc(lines.slice(0, RESULT_LINES).join("\n"))}${more ? cut : ""}</div>`;
+        }
+        case "hook":
+          return `<div class="hook err">⚠ 훅 ${esc(e.label)} ${esc(e.text.split("\n")[0] ?? "")}</div>`;
+        case "interrupt":
+          return `<div class="hook err">⏹ ${esc(e.text)}</div>`;
+      }
+    })
+    .join("");
 }
 

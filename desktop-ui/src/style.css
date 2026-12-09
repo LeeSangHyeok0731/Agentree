@@ -47,7 +47,7 @@ body { font: 13px ui-monospace, "Cascadia Mono", Consolas, "Malgun Gothic", mono
 
 @keyframes fade { from { opacity: 0.45; } to { opacity: 0; } }
 
-#detail { height: 130px; overflow: auto; padding: 8px 10px; border-top: 1px solid var(--border); line-height: 1.6; }
+#detail { min-height: 130px; max-height: 45vh; flex-shrink: 0; overflow: auto; padding: 8px 10px; border-top: 1px solid var(--border); line-height: 1.6; }
 #detail .label { color: var(--dim); margin-right: 8px; }
 
 #status { display: flex; justify-content: space-between; padding: 4px 10px; color: var(--dim); border-top: 1px solid var(--border); font-size: 12px; }
@@ -56,3 +56,32 @@ body { font: 13px ui-monospace, "Cascadia Mono", Consolas, "Malgun Gothic", mono
 #status .error { color: #e06c75; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 50%; }
 .empty button { font: inherit; color: var(--fg); background: transparent; border: 1px solid var(--line); border-radius: 4px; padding: 4px 14px; cursor: pointer; }
 .empty button:hover { border-color: var(--fg); }
+
+#detail button.conv { margin-top: 4px; font: inherit; color: var(--fg); background: transparent; border: 1px solid var(--line); border-radius: 4px; padding: 1px 10px; cursor: pointer; }
+#detail button.conv:hover { border-color: var(--fg); }
+
+/* 대화 보기: 창 전체를 덮는 패널 */
+#app { position: relative; }
+#conv { position: absolute; inset: 0; display: flex; flex-direction: column; background: var(--bg); z-index: 10; }
+#conv[hidden] { display: none; }
+#conv .conv-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 6px 10px; border-bottom: 1px solid var(--border); font-weight: bold; }
+#conv-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#conv .conv-head button { font: inherit; color: var(--dim); background: transparent; border: 1px solid var(--border); border-radius: 4px; padding: 0 8px; cursor: pointer; }
+#conv .conv-head button:hover { color: var(--fg); }
+#conv-body { flex: 1; overflow: auto; padding: 8px 12px 24px; outline: none; line-height: 1.5; }
+#conv-body .empty { color: var(--dim); }
+#conv-body .empty.error, #conv-body .err { color: #e06c75; }
+#conv-body .turn { margin-top: 12px; }
+#conv-body .turn:first-child { margin-top: 0; }
+#conv-body .who { font-weight: bold; }
+#conv-body .user .who { color: #56b6c2; }
+#conv-body .assistant .who { color: #98c379; }
+#conv-body .at { color: var(--dim); font-weight: normal; margin-left: 8px; font-size: 12px; }
+#conv-body .text { white-space: pre-wrap; word-break: break-word; padding-left: 16px; }
+#conv-body .call { padding-left: 16px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#conv-body .call .tool { color: #e5c07b; }
+#conv-body .call .input, #conv-body .result, #conv-body .cut { color: var(--dim); }
+#conv-body .result { white-space: pre-wrap; word-break: break-word; padding-left: 32px; font-size: 12px; }
+#conv-body .result.err { color: #e06c75; }
+#conv-body .cut { padding-left: 32px; font-size: 12px; }
+#conv-body .hook { padding-left: 16px; }
