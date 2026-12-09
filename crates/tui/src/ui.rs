@@ -1,6 +1,8 @@
 use std::time::Instant;
 
-use agentree_core::display::{elapsed, format_duration, short_model, status_label, status_symbol};
+use agentree_core::display::{
+    activity_lines, elapsed, format_duration, short_model, status_label, status_symbol,
+};
 use agentree_core::stats::{SessionStats, bar_cells, interval, session_stats, time_range};
 use agentree_core::{Node, NodeKind, Status};
 use chrono::{DateTime, Local, Utc};
@@ -9,7 +11,7 @@ use ratatui::layout::{Constraint, Layout, Rect};
 use ratatui::style::{Color, Modifier, Style};
 use ratatui::text::{Line, Span};
 use ratatui::widgets::{Block, Paragraph, Wrap};
-use unicode_width::UnicodeWidthChar;
+use unicode_width::{UnicodeWidthChar, UnicodeWidthStr};
 
 use crate::app::{App, Row, View, scroll_offset};
 use crate::dump::EMPTY_MESSAGE;
@@ -326,9 +328,11 @@ fn render_detail(frame: &mut Frame, app: &App, now: DateTime<Utc>, area: Rect) {
 
 /// 상세 패널 내용.
 pub fn detail_lines(n: &Node, now: DateTime<Utc>) -> Vec<Line<'static>> {
+    // 라벨 폭을 4칸으로 맞춘다 ("모델", "MCP", "훅")
     let field = |label: &str, value: String| {
+        let pad = " ".repeat(4usize.saturating_sub(label.width()));
         Line::from(vec![
-            Span::styled(format!("{label}  "), Style::new().fg(Color::DarkGray)),
+            Span::styled(format!("{label}{pad}  "), Style::new().fg(Color::DarkGray)),
             Span::raw(value),
         ])
     };
@@ -360,6 +364,9 @@ pub fn detail_lines(n: &Node, now: DateTime<Utc>) -> Vec<Line<'static>> {
     }
     lines.push(field("상태", status));
     lines.push(field("시간", time));
+    for (label, value) in activity_lines(&n.activity) {
+        lines.push(field(label, value));
+    }
     lines
 }
 
@@ -497,6 +504,25 @@ mod tests {
         assert!(all.contains("설명문서조회"));
         assert!(all.contains("상태완료"));
         assert!(all.contains("시간1m43s"));
+    }
+
+    #[test]
+    fn detail_shows_activity_lines() {
+        let mut app = sample(0);
+        if let Some(a1) = app.snapshot.sessions[0].children.first_mut() {
+            a1.activity.tools.insert("Bash".into(), 3);
+            a1.activity
+                .mcp
+                .entry("figma".into())
+                .or_default()
+                .insert("get".into(), 1);
+        }
+        app.handle_key(Key::Down);
+        let screen = draw(&app, 100, 14);
+        let all = squash(&screen);
+        assert!(all.contains("도구Bash3"), "{screen:#?}");
+        assert!(all.contains("MCPfigma:get1"), "{screen:#?}");
+        assert!(!all.contains("스킬"));
     }
 
     #[test]
