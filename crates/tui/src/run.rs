@@ -2,7 +2,10 @@ use std::io;
 use std::sync::mpsc::Receiver;
 use std::time::{Duration, Instant};
 
+use std::path::Path;
+
 use agentree_core::Event;
+use agentree_core::conversation;
 use chrono::Utc;
 use ratatui::DefaultTerminal;
 use ratatui::crossterm::event::{
@@ -25,7 +28,12 @@ pub fn map_key(k: KeyEvent) -> Option<Key> {
         KeyCode::Down | KeyCode::Char('j') => Some(Key::Down),
         KeyCode::Left | KeyCode::Char('h') => Some(Key::Left),
         KeyCode::Right | KeyCode::Char('l') => Some(Key::Right),
-        KeyCode::Char('c') if k.modifiers.contains(KeyModifiers::CONTROL) => Some(Key::Quit),
+        KeyCode::Char('c') if k.modifiers.contains(KeyModifiers::CONTROL) => Some(Key::ForceQuit),
+        KeyCode::Enter => Some(Key::Open),
+        KeyCode::PageUp => Some(Key::PageUp),
+        KeyCode::PageDown => Some(Key::PageDown),
+        KeyCode::Home => Some(Key::Home),
+        KeyCode::End => Some(Key::End),
         KeyCode::Char('a') => Some(Key::ToggleActive),
         KeyCode::Char('v') => Some(Key::CycleView),
         KeyCode::Char('q') | KeyCode::Esc => Some(Key::Quit),
@@ -54,12 +62,27 @@ fn event_loop(
         {
             app.handle_key(key);
         }
+        if let Some(id) = app.open_request.take() {
+            open_conversation(app, &id);
+        }
         // 감시 스레드가 보낸 변경을 모두 반영한다
         while let Ok(ev) = rx.try_recv() {
             app.apply(&ev, Instant::now());
         }
     }
     Ok(())
+}
+
+/// 노드의 기록 파일을 찾아 읽고 대화 보기를 연다.
+fn open_conversation(app: &mut App, id: &str) {
+    let title = app
+        .selected_node()
+        .map(ui::node_title)
+        .unwrap_or_else(|| id.to_owned());
+    let entries = conversation::find(Path::new(&app.project), id)
+        .ok_or_else(|| "기록 파일을 찾지 못했습니다.".to_owned())
+        .and_then(|p| conversation::read(&p).map_err(|e| format!("기록을 읽지 못했습니다: {e}")));
+    app.show_conversation(title, entries);
 }
 
 #[cfg(test)]
@@ -95,8 +118,10 @@ mod tests {
                 KeyModifiers::CONTROL,
                 KeyEventKind::Press
             )),
-            Some(Key::Quit)
+            Some(Key::ForceQuit)
         );
+        assert_eq!(map_key(press(KeyCode::Enter)), Some(Key::Open));
+        assert_eq!(map_key(press(KeyCode::PageDown)), Some(Key::PageDown));
         assert_eq!(map_key(press(KeyCode::Char('x'))), None);
     }
 

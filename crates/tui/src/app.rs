@@ -2,6 +2,7 @@ use std::cell::Cell;
 use std::collections::{HashMap, HashSet};
 use std::time::{Duration, Instant};
 
+use agentree_core::conversation::Entry;
 use agentree_core::{Event, Node, Snapshot, Status};
 
 /// 새로 추가된 노드를 강조하는 시간.
@@ -15,8 +16,28 @@ pub enum Key {
     Left,
     Right,
     Quit,
+    /// Ctrl+C: 어디서든 종료
+    ForceQuit,
     ToggleActive,
     CycleView,
+    /// Enter: 선택한 노드의 대화 열기
+    Open,
+    PageUp,
+    PageDown,
+    Home,
+    End,
+}
+
+/// 열려 있는 대화 보기.
+#[derive(Debug)]
+pub struct Conversation {
+    pub title: String,
+    /// 읽지 못했으면 그 이유
+    pub entries: Result<Vec<Entry>, String>,
+    /// 맨 위에 보이는 줄. render가 범위에 맞게 고친다.
+    pub scroll: Cell<usize>,
+    /// 한 화면 높이. render가 채운다.
+    pub page: Cell<usize>,
 }
 
 /// 트리 창의 보기 방식. v 키로 차례로 바꾼다.
@@ -71,6 +92,9 @@ pub struct App {
     flash: HashMap<String, Instant>,
     /// 트리 창의 이전 스크롤 위치 (render가 &App만 받으므로 Cell)
     pub scroll: Cell<usize>,
+    pub conversation: Option<Conversation>,
+    /// Enter로 대화를 열어 달라는 노드 id. 실행 루프가 파일을 읽고 show_conversation을 부른다.
+    pub open_request: Option<String>,
 }
 
 impl App {
@@ -86,6 +110,8 @@ impl App {
             collapsed: HashSet::new(),
             flash: HashMap::new(),
             scroll: Cell::new(0),
+            conversation: None,
+            open_request: None,
         };
         app.fix_selection();
         app
@@ -166,7 +192,47 @@ impl App {
         find(&self.snapshot.sessions, id)
     }
 
+    pub fn show_conversation(&mut self, title: String, entries: Result<Vec<Entry>, String>) {
+        self.conversation = Some(Conversation {
+            title,
+            entries,
+            scroll: Cell::new(0),
+            page: Cell::new(10),
+        });
+    }
+
+    fn conversation_key(&mut self, key: Key) {
+        let Some(c) = &self.conversation else { return };
+        let (s, page) = (c.scroll.get(), c.page.get().max(1));
+        let next = match key {
+            Key::Up => s.saturating_sub(1),
+            Key::Down => s + 1,
+            Key::PageUp => s.saturating_sub(page),
+            Key::PageDown => s + page,
+            Key::Home => 0,
+            Key::End => usize::MAX,
+            Key::Quit | Key::Open | Key::Left => {
+                self.conversation = None;
+                return;
+            }
+            _ => s,
+        };
+        c.scroll.set(next);
+    }
+
     pub fn handle_key(&mut self, key: Key) {
+        if key == Key::ForceQuit {
+            self.quit = true;
+            return;
+        }
+        if self.conversation.is_some() {
+            self.conversation_key(key);
+            return;
+        }
+        if key == Key::Open {
+            self.open_request = self.selected.clone();
+            return;
+        }
         if key == Key::Quit {
             self.quit = true;
             return;
@@ -212,7 +278,7 @@ impl App {
                 }
                 first_child
             }
-            Key::Quit | Key::ToggleActive | Key::CycleView => None,
+            _ => None,
         };
         if let Some(id) = next {
             self.selected = Some(id);
