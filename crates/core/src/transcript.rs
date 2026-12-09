@@ -2,8 +2,8 @@ use std::collections::HashSet;
 
 use chrono::{DateTime, Utc};
 
-use crate::model::TokenUsage;
-use crate::record::LineFacts;
+use crate::model::{Activity, TokenUsage};
+use crate::record::{HookOutcome, LineFacts, split_mcp};
 
 /// 제목 대체값(첫 질문)의 최대 글자 수.
 pub const TITLE_MAX_CHARS: usize = 40;
@@ -23,6 +23,7 @@ pub struct Transcript {
     pub agent_calls: Vec<String>,
     pub tool_results: HashSet<String>,
     pub tokens: TokenUsage,
+    pub activity: Activity,
     /// 마지막 대화가 사용자 중단으로 끝났다. 이후 응답이나 새 질문이 오면 풀린다.
     pub interrupted: bool,
     counted_messages: HashSet<String>,
@@ -63,6 +64,31 @@ impl Transcript {
             // <system-reminder>, <command-name> 같은 내부 메시지는 질문이 아니다
             if !t.is_empty() && !t.starts_with('<') {
                 self.first_prompt = Some(t.to_owned());
+            }
+        }
+        for name in &f.tool_uses {
+            match split_mcp(name) {
+                Some((server, tool)) => {
+                    *self
+                        .activity
+                        .mcp
+                        .entry(server.to_owned())
+                        .or_default()
+                        .entry(tool.to_owned())
+                        .or_default() += 1;
+                }
+                None => *self.activity.tools.entry(name.clone()).or_default() += 1,
+            }
+        }
+        for skill in &f.skills {
+            *self.activity.skills.entry(skill.clone()).or_default() += 1;
+        }
+        if let Some((event, outcome)) = &f.hook {
+            let c = self.activity.hooks.entry(event.clone()).or_default();
+            match outcome {
+                HookOutcome::Ok => c.ok += 1,
+                HookOutcome::Failed => c.failed += 1,
+                HookOutcome::Blocked => c.blocked += 1,
             }
         }
         self.agent_calls.extend(f.agent_calls);
@@ -155,6 +181,30 @@ mod tests {
         assert!(t.interrupted);
         t.apply(assistant(2, "claude-haiku-5-5", "m2"));
         assert!(!t.interrupted);
+    }
+
+    #[test]
+    fn activity_accumulates_tools_mcp_skills_hooks() {
+        use crate::record::HookOutcome;
+        let mut t = Transcript::default();
+        t.apply(LineFacts {
+            tool_uses: vec!["Bash".into(), "mcp__figma__get".into(), "Bash".into()],
+            skills: vec!["superpowers:brainstorming".into()],
+            ..Default::default()
+        });
+        t.apply(LineFacts {
+            hook: Some(("PostToolUse".into(), HookOutcome::Failed)),
+            ..Default::default()
+        });
+        t.apply(LineFacts {
+            hook: Some(("PostToolUse".into(), HookOutcome::Ok)),
+            ..Default::default()
+        });
+        assert_eq!(t.activity.tools["Bash"], 2);
+        assert_eq!(t.activity.mcp["figma"]["get"], 1);
+        assert_eq!(t.activity.skills["superpowers:brainstorming"], 1);
+        let h = t.activity.hooks["PostToolUse"];
+        assert_eq!((h.ok, h.failed, h.blocked), (1, 1, 0));
     }
 
     #[test]

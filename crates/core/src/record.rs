@@ -6,6 +6,14 @@ use crate::model::TokenUsage;
 /// Agent(서브에이전트 실행) 도구의 이름. 예전 버전은 "Task"였다.
 pub const AGENT_TOOL_NAMES: &[&str] = &["Agent", "Task"];
 
+/// 훅 한 번의 결과.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum HookOutcome {
+    Ok,
+    Failed,
+    Blocked,
+}
+
 /// jsonl 한 줄에서 Agentree가 필요한 사실만 뽑은 것.
 #[derive(Debug, Default, Clone, PartialEq)]
 pub struct LineFacts {
@@ -18,6 +26,12 @@ pub struct LineFacts {
     pub agent_calls: Vec<String>,
     pub tool_results: Vec<String>,
     pub usage: Option<TokenUsage>,
+    /// 호출한 도구 이름 (Skill 제외)
+    pub tool_uses: Vec<String>,
+    /// Skill 도구로 부른 스킬 이름
+    pub skills: Vec<String>,
+    /// (훅 이벤트, 결과)
+    pub hook: Option<(String, HookOutcome)>,
 }
 
 pub fn parse_line(line: &str) -> Option<LineFacts> {
@@ -38,6 +52,7 @@ pub fn parse_line(line: &str) -> Option<LineFacts> {
         Some("ai-title") => f.ai_title = str_field(&v, "aiTitle"),
         Some("assistant") => parse_assistant(&v, &mut f),
         Some("user") => parse_user(&v, &mut f),
+        Some("attachment") => parse_hook(&v, &mut f),
         _ => {}
     }
     Some(f)
@@ -78,8 +93,37 @@ fn parse_assistant(v: &Value, f: &mut LineFacts) {
             {
                 f.agent_calls.push(id.to_owned());
             }
+            if is_tool_use && let Some(name) = b.get("name").and_then(Value::as_str) {
+                if name == "Skill" {
+                    if let Some(skill) = b.pointer("/input/skill").and_then(Value::as_str) {
+                        f.skills.push(skill.to_owned());
+                    }
+                } else {
+                    f.tool_uses.push(name.to_owned());
+                }
+            }
         }
     }
+}
+
+fn parse_hook(v: &Value, f: &mut LineFacts) {
+    let Some(a) = v.get("attachment") else { return };
+    let outcome = match a.get("type").and_then(Value::as_str) {
+        Some("hook_success") => HookOutcome::Ok,
+        Some("hook_non_blocking_error" | "hook_cancelled") => HookOutcome::Failed,
+        Some("hook_blocking_error") => HookOutcome::Blocked,
+        // hook_additional_context 등은 실행 기록이 아니다
+        _ => return,
+    };
+    if let Some(event) = a.get("hookEvent").and_then(Value::as_str) {
+        f.hook = Some((event.to_owned(), outcome));
+    }
+}
+
+/// "mcp__서버__도구" → (서버, 도구). MCP 도구가 아니면 None.
+pub fn split_mcp(name: &str) -> Option<(&str, &str)> {
+    let rest = name.strip_prefix("mcp__")?;
+    rest.split_once("__")
 }
 
 fn parse_user(v: &Value, f: &mut LineFacts) {
@@ -134,6 +178,47 @@ mod tests {
             f.timestamp.unwrap().to_rfc3339(),
             "2026-12-03T03:08:43.608+00:00"
         );
+    }
+
+    #[test]
+    fn tool_uses_skills_and_hooks_are_collected() {
+        let line = r#"{"type":"assistant","message":{"content":[
+            {"type":"tool_use","id":"1","name":"Bash","input":{}},
+            {"type":"tool_use","id":"2","name":"Skill","input":{"skill":"superpowers:brainstorming"}},
+            {"type":"tool_use","id":"3","name":"mcp__claude-artifacts__publish_version","input":{}}]}}"#
+            .replace('\n', "");
+        let f = parse_line(&line).unwrap();
+        assert_eq!(
+            f.tool_uses,
+            vec!["Bash", "mcp__claude-artifacts__publish_version"]
+        );
+        assert_eq!(f.skills, vec!["superpowers:brainstorming"]);
+        assert_eq!(
+            split_mcp("mcp__claude-artifacts__publish_version"),
+            Some(("claude-artifacts", "publish_version"))
+        );
+        assert_eq!(split_mcp("Bash"), None);
+
+        let hook = |t: &str| {
+            parse_line(&format!(
+                r#"{{"type":"attachment","attachment":{{"type":"{t}","hookEvent":"PostToolUse"}}}}"#
+            ))
+            .unwrap()
+            .hook
+        };
+        assert_eq!(
+            hook("hook_success"),
+            Some(("PostToolUse".into(), HookOutcome::Ok))
+        );
+        assert_eq!(
+            hook("hook_cancelled"),
+            Some(("PostToolUse".into(), HookOutcome::Failed))
+        );
+        assert_eq!(
+            hook("hook_blocking_error"),
+            Some(("PostToolUse".into(), HookOutcome::Blocked))
+        );
+        assert_eq!(hook("hook_additional_context"), None);
     }
 
     #[test]

@@ -1,6 +1,8 @@
 use chrono::{DateTime, Duration, Utc};
 
-use crate::model::{Node, Status};
+use std::collections::BTreeMap;
+
+use crate::model::{Activity, Node, Status};
 
 /// "claude-opus-5-5" → "opus". 알파벳이 들어간 첫 조각을 쓴다.
 pub fn short_model(model: &str) -> &str {
@@ -52,6 +54,57 @@ pub fn format_duration(d: Duration) -> String {
     } else {
         format!("{}m {:02}s", secs / 60, secs % 60)
     }
+}
+
+/// 상세 패널의 활동 줄들: (라벨, 값). 비어 있는 항목은 넣지 않고, MCP는 서버마다 한 줄.
+/// 많은 순, 같으면 이름순. 예: ("도구", "Bash 12 · Read 5"), ("훅", "PostToolUse 20 (실패 1)")
+pub fn activity_lines(a: &Activity) -> Vec<(&'static str, String)> {
+    let mut out = Vec::new();
+    if !a.tools.is_empty() {
+        out.push(("도구", counts(&a.tools)));
+    }
+    for (server, tools) in &a.mcp {
+        out.push(("MCP", format!("{server}: {}", counts(tools))));
+    }
+    if !a.skills.is_empty() {
+        out.push(("스킬", counts(&a.skills)));
+    }
+    if !a.hooks.is_empty() {
+        let mut hooks: Vec<_> = a.hooks.iter().collect();
+        hooks.sort_by(|x, y| {
+            let total = |h: &crate::model::HookCount| h.ok + h.failed + h.blocked;
+            total(y.1).cmp(&total(x.1)).then_with(|| x.0.cmp(y.0))
+        });
+        let text = hooks
+            .into_iter()
+            .map(|(event, h)| {
+                let mut s = format!("{event} {}", h.ok + h.failed + h.blocked);
+                let mut bad = Vec::new();
+                if h.failed > 0 {
+                    bad.push(format!("실패 {}", h.failed));
+                }
+                if h.blocked > 0 {
+                    bad.push(format!("차단 {}", h.blocked));
+                }
+                if !bad.is_empty() {
+                    s.push_str(&format!(" ({})", bad.join(", ")));
+                }
+                s
+            })
+            .collect::<Vec<_>>()
+            .join(" · ");
+        out.push(("훅", text));
+    }
+    out
+}
+
+fn counts(m: &BTreeMap<String, u32>) -> String {
+    let mut v: Vec<_> = m.iter().collect();
+    v.sort_by(|a, b| b.1.cmp(a.1).then_with(|| a.0.cmp(b.0)));
+    v.into_iter()
+        .map(|(k, n)| format!("{k} {n}"))
+        .collect::<Vec<_>>()
+        .join(" · ")
 }
 
 #[cfg(test)]
@@ -115,5 +168,48 @@ mod tests {
         assert_eq!(format_duration(Duration::seconds(103)), "1m 43s");
         assert_eq!(format_duration(Duration::seconds(7500)), "2h 05m");
         assert_eq!(format_duration(Duration::seconds(-5)), "0m 00s");
+    }
+
+    #[test]
+    fn activity_lines_sort_and_skip_empty() {
+        use crate::model::HookCount;
+        let mut a = Activity::default();
+        assert!(activity_lines(&a).is_empty());
+        a.tools.insert("Read".into(), 5);
+        a.tools.insert("Bash".into(), 12);
+        a.tools.insert("Edit".into(), 5);
+        a.mcp
+            .entry("figma".into())
+            .or_default()
+            .insert("get".into(), 1);
+        a.skills.insert("superpowers:brainstorming".into(), 1);
+        a.hooks.insert(
+            "SubagentStart".into(),
+            HookCount {
+                ok: 1,
+                failed: 0,
+                blocked: 0,
+            },
+        );
+        a.hooks.insert(
+            "PostToolUse".into(),
+            HookCount {
+                ok: 18,
+                failed: 1,
+                blocked: 1,
+            },
+        );
+        assert_eq!(
+            activity_lines(&a),
+            vec![
+                ("도구", "Bash 12 · Edit 5 · Read 5".to_string()),
+                ("MCP", "figma: get 1".to_string()),
+                ("스킬", "superpowers:brainstorming 1".to_string()),
+                (
+                    "훅",
+                    "PostToolUse 20 (실패 1, 차단 1) · SubagentStart 1".to_string()
+                ),
+            ]
+        );
     }
 }

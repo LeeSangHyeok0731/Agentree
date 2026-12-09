@@ -1,4 +1,5 @@
 use std::cmp::Ordering;
+use std::collections::BTreeMap;
 
 use chrono::{DateTime, Utc};
 use serde::Serialize;
@@ -34,6 +35,29 @@ impl TokenUsage {
     }
 }
 
+/// 훅 실행 결과별 횟수.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize)]
+pub struct HookCount {
+    pub ok: u32,
+    /// 오류로 끝났거나 시간 초과로 취소됨
+    pub failed: u32,
+    /// 훅이 동작을 막음
+    pub blocked: u32,
+}
+
+/// 노드가 쓴 도구, MCP, 스킬, 훅의 횟수.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
+pub struct Activity {
+    /// 내장 도구 이름 → 횟수 (MCP와 Skill 제외)
+    pub tools: BTreeMap<String, u32>,
+    /// MCP 서버 → 도구 → 횟수
+    pub mcp: BTreeMap<String, BTreeMap<String, u32>>,
+    /// 스킬 이름 → 횟수
+    pub skills: BTreeMap<String, u32>,
+    /// 훅 이벤트 → 결과별 횟수
+    pub hooks: BTreeMap<String, HookCount>,
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct Node {
     pub id: String,
@@ -47,6 +71,7 @@ pub struct Node {
     pub started_at: Option<DateTime<Utc>>,
     pub last_active_at: Option<DateTime<Utc>>,
     pub tokens: TokenUsage,
+    pub activity: Activity,
     pub orphan: bool,
     pub children: Vec<Node>,
 }
@@ -65,6 +90,7 @@ impl Node {
             started_at: None,
             last_active_at: None,
             tokens: TokenUsage::default(),
+            activity: Activity::default(),
             orphan: false,
             children: Vec::new(),
         }
@@ -84,6 +110,7 @@ impl Node {
             started_at: self.started_at,
             last_active_at: self.last_active_at,
             tokens: self.tokens,
+            activity: self.activity.clone(),
             orphan: self.orphan,
             children: Vec::new(),
         }
