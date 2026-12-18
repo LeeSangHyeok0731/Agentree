@@ -85,3 +85,7 @@ body { font: 13px ui-monospace, "Cascadia Mono", Consolas, "Malgun Gothic", mono
 #conv-body .result.err { color: #e06c75; }
 #conv-body .cut { padding-left: 32px; font-size: 12px; }
 #conv-body .hook { padding-left: 16px; }
+#updatebar { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 4px 10px; border-bottom: 1px solid var(--border); background: #23262c; font-size: 12px; }
+#updatebar:empty { display: none; }
+#updatebar .error { color: #e06c75; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#updatebar button { font: inherit; color: #e5c07b; background: transparent; border: 1px solid #e5c07b; border-radius: 4px; padding: 1px 10px; cursor: pointer; flex-shrink: 0; }

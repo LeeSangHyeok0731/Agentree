@@ -1,13 +1,14 @@
 import "./style.css";
 import { nodeTitle } from "./format";
-import { conversationHtml, detailHtml, headerHtml, pickHtml, statusHtml, treeHtml } from "./render";
+import { conversationHtml, detailHtml, headerHtml, pickHtml, statusHtml, treeHtml, updateBarHtml } from "./render";
 import { SAMPLE_PROJECT, fakeTick, sampleConversation, sampleSnapshot } from "./sample";
-import type { Entry, Update } from "./types";
+import type { Entry, Update, UpdateState } from "./types";
 import { applyUpdate, handleKey, newView, selectedNode, toggleCollapse, type Key, type View } from "./view";
 
 const tauri = "__TAURI_INTERNALS__" in window;
 const el = (id: string) => document.getElementById(id)!;
 const headerEl = el("header");
+const updateEl = el("updatebar");
 const treeEl = el("tree");
 const detailEl = el("detail");
 const statusEl = el("status");
@@ -23,6 +24,9 @@ let error = "";
 let onTop = false;
 let lastTree = "";
 let lastSelected: string | null = null;
+let updState: UpdateState = { kind: "none" };
+/** check()가 돌려준 새 버전. 내려받기를 다시 시도할 때도 쓴다. */
+let pendingUpdate: import("@tauri-apps/plugin-updater").Update | null = null;
 
 function setHtml(target: HTMLElement, html: string): void {
   if (target.innerHTML !== html) target.innerHTML = html;
@@ -41,6 +45,7 @@ function draw(): void {
     treeEl.querySelector(".row.sel")?.scrollIntoView({ block: "nearest" });
   }
   setHtml(headerEl, headerHtml(project, view, onTop));
+  setHtml(updateEl, updateBarHtml(updState));
   setHtml(detailEl, detailHtml(view, now));
   setHtml(statusEl, statusHtml(view, error));
 }
@@ -107,6 +112,50 @@ function closeConversation(): void {
   convSeq++;
   convEl.hidden = true;
   convBodyEl.innerHTML = "";
+}
+
+/** 새 버전이 있는지 한 번 확인한다. 오프라인 등으로 실패하면 조용히 넘어간다. */
+async function checkUpdate(): Promise<void> {
+  if (!tauri) return;
+  try {
+    const { check } = await import("@tauri-apps/plugin-updater");
+    const u = await check();
+    if (!u) return;
+    pendingUpdate = u;
+    updState = { kind: "available", version: u.version };
+    draw();
+  } catch {
+    // 확인 실패는 알리지 않는다
+  }
+}
+
+/** 새 버전을 내려받아 설치하고 앱을 다시 켠다. */
+async function installUpdate(): Promise<void> {
+  const u = pendingUpdate;
+  if (!u || updState.kind === "downloading" || updState.kind === "installing") return;
+  let total: number | null = null;
+  let got = 0;
+  updState = { kind: "downloading", percent: null };
+  draw();
+  try {
+    await u.downloadAndInstall((ev) => {
+      if (ev.event === "Started") {
+        total = ev.data.contentLength ?? null;
+      } else if (ev.event === "Progress") {
+        got += ev.data.chunkLength;
+        updState = { kind: "downloading", percent: total ? Math.min(100, (got / total) * 100) : null };
+      } else {
+        updState = { kind: "installing" };
+      }
+      draw();
+    });
+    // Windows는 설치 프로그램이 앱을 닫고 새 버전을 띄운다. 그 밖에서는 직접 다시 켠다.
+    const { relaunch } = await import("@tauri-apps/plugin-process");
+    await relaunch();
+  } catch (e) {
+    updState = { kind: "error", message: String(e) };
+    draw();
+  }
 }
 
 async function toggleTop(): Promise<void> {
@@ -190,6 +239,9 @@ detailEl.addEventListener("click", (e) => {
   if ((e.target as Element).closest("#btn-conv")) void openConversation();
 });
 el("btn-conv-close").addEventListener("click", closeConversation);
+updateEl.addEventListener("click", (e) => {
+  if ((e.target as Element).closest("#btn-update")) void installUpdate();
+});
 headerEl.addEventListener("click", (e) => {
   const id = (e.target as Element).closest("button")?.id;
   if (id === "btn-mode") {
@@ -220,6 +272,7 @@ async function start(): Promise<void> {
     const first = await invoke<Update>("get_state");
     if (!gotEvent) update(first);
     draw();
+    void checkUpdate();
   } else {
     const snap = sampleSnapshot();
     view = newView(snap, view.activeOnly);
