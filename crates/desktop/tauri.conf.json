@@ -4,20 +4,56 @@
   "version": "0.2.0",
   "identifier": "dev.agentree.desktop",
   "build": {
-    "beforeDevCommand": { "script": "npm run dev", "cwd": "../../desktop-ui" },
-    "beforeBuildCommand": { "script": "npm run build", "cwd": "../../desktop-ui" },
-    "beforeBundleCommand": { "script": "cargo build --release -p agentree-tui", "cwd": "../.." },
+    "beforeDevCommand": {
+      "script": "npm run dev",
+      "cwd": "../../desktop-ui"
+    },
+    "beforeBuildCommand": {
+      "script": "npm run build",
+      "cwd": "../../desktop-ui"
+    },
+    "beforeBundleCommand": {
+      "script": "cargo build --release -p agentree-tui",
+      "cwd": "../.."
+    },
     "devUrl": "http://localhost:5173",
     "frontendDist": "../../desktop-ui/dist"
   },
   "app": {
-    "windows": [{ "title": "Agentree", "width": 400, "height": 600, "minWidth": 320, "minHeight": 360 }],
-    "security": { "csp": null }
+    "windows": [
+      {
+        "title": "Agentree",
+        "width": 400,
+        "height": 600,
+        "minWidth": 320,
+        "minHeight": 360
+      }
+    ],
+    "security": {
+      "csp": null
+    }
   },
   "bundle": {
     "active": true,
-    "icon": ["icons/icon.ico", "icons/icon.png", "icons/128x128.png", "icons/32x32.png"],
+    "icon": [
+      "icons/icon.ico",
+      "icons/icon.png",
+      "icons/128x128.png",
+      "icons/32x32.png"
+    ],
     "shortDescription": "Claude Code 세션과 서브에이전트를 실시간 트리로 보여주는 도구",
-    "category": "DeveloperTool"
+    "category": "DeveloperTool",
+    "createUpdaterArtifacts": true
+  },
+  "plugins": {
+    "updater": {
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDJGOTY0ODYyNzI4MkM2NTYKUldSV3hvSnlZa2lXTDVQL2VOeFg2dnhrWmhPY1RXZVlxWEtVc29jYUN5eWd3VTMrUmUrUVc1Wi8K",
+      "endpoints": [
+        "https://github.com/LeeSangHyeok0731/Agentree/releases/latest/download/latest.json"
+      ],
+      "windows": {
+        "installMode": "passive"
+      }
+    }
   }
 }
