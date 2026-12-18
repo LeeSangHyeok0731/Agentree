@@ -26,6 +26,13 @@ Claude Code 세션과 서브에이전트를 실시간 트리로 보여주는 도
 - **Windows:** 시작 메뉴에 **Agentree**가 생기고, `agentree` 명령이 사용자 PATH에 등록됩니다. 설치한 뒤 **새로 연 터미널**에서 쓸 수 있습니다. 이미 열려 있던 터미널(VS Code 안의 터미널 포함)은 바뀐 PATH를 모르므로 프로그램을 다시 켜 주세요. 제거는 "설정 → 앱"에서 할 수 있으며, PATH에 넣은 항목도 함께 지워집니다.
 - **Linux (.deb):** 앱 메뉴에 Agentree가 생기고, `agentree` 명령이 `/usr/bin`에 설치됩니다.
 
+### 업데이트
+
+0.3.0부터 데스크톱 앱이 켜질 때 새 버전을 확인합니다. 새 버전이 있으면 창 위쪽에 **새 버전 x.y.z · 업데이트** 막대가 뜨고, 누르면 내려받아 설치한 뒤 다시 켜집니다. Windows에서는 `agentree` 명령도 함께 바뀝니다. 내려받은 설치 파일은 남지 않습니다.
+
+- 자동 업데이트는 Windows 설치 파일과 Linux AppImage로 설치한 경우에 됩니다. `.deb`와 CLI 압축 파일은 새 버전을 직접 받아 설치하세요.
+- 0.2.0 이하에는 이 기능이 없으므로 0.3.0은 한 번 직접 설치해야 합니다.
+
 코드 서명을 하지 않았기 때문에, Windows에서 처음 실행할 때 SmartScreen이 "알 수 없는 게시자" 경고를 띄울 수 있습니다. **추가 정보 → 실행**을 누르면 됩니다.
 
 ## 사용법
@@ -127,3 +134,10 @@ npm run tauri -- build --no-bundle         # 설치 파일 없이 실행 파일�
 ```bash
 git tag v0.2.0 && git push origin v0.2.0
 ```
+
+릴리스 빌드는 업데이트 파일을 서명하고 `latest.json`도 함께 올립니다. 앱은 `releases/latest/download/latest.json`을 확인하는데, 이 주소는 공개된 Release만 가리킵니다. 그래서 **초안을 공개하는 순간 업데이트가 나갑니다.**
+
+서명 키:
+- 공개키는 `tauri.conf.json`의 `plugins.updater.pubkey`에 있습니다.
+- 비밀키와 암호는 GitHub Secrets `TAURI_SIGNING_PRIVATE_KEY`, `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`에 있습니다. 관리자 컴퓨터의 `~/.tauri/agentree.key`(와 `.password`)에도 있습니다.
+- 비밀키를 잃어버리면 이미 설치된 앱에 더는 업데이트를 보낼 수 없습니다. 안전한 곳에 백업해 두세요.
