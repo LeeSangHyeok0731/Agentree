@@ -10,9 +10,20 @@
   SendMessage 0xFFFF 0x001A 0 "STR:Environment" /TIMEOUT=5000
 !macroend
 
-!macro NSIS_HOOK_POSTINSTALL
+; 실행 중인 exe는 덮어쓸 수 없지만(설치가 조용히 건너뛰어 옛 CLI가 남는다) 이름은 바꿀 수 있다.
+; 그래서 기존 파일을 .old로 비켜 두고 새 파일을 넣는다. .old는 실행 중이 아니면 바로 지우고,
+; 실행 중이라 못 지우면 다음 설치나 제거 때 지운다.
+!macro AGENTREE_INSTALL_CLI SRC
   SetOutPath "$INSTDIR\bin"
-  File "${TAURIDIR}\..\..\target\release\agentree.exe"
+  Delete "$INSTDIR\bin\agentree.exe.old"
+  IfFileExists "$INSTDIR\bin\agentree.exe" 0 +2
+    Rename "$INSTDIR\bin\agentree.exe" "$INSTDIR\bin\agentree.exe.old"
+  File "${SRC}"
+  Delete "$INSTDIR\bin\agentree.exe.old"
+!macroend
+
+!macro NSIS_HOOK_POSTINSTALL
+  !insertmacro AGENTREE_INSTALL_CLI "${TAURIDIR}\..\..\target\release\agentree.exe"
   SetOutPath "$INSTDIR"
   nsExec::Exec `${AGENTREE_PS} $$k.SetValue('Path', (($$parts + $$d) -join ';'), 'ExpandString')"`
   Pop $0
@@ -21,6 +32,7 @@
 
 !macro NSIS_HOOK_PREUNINSTALL
   Delete "$INSTDIR\bin\agentree.exe"
+  Delete "$INSTDIR\bin\agentree.exe.old"
   RMDir "$INSTDIR\bin"
   nsExec::Exec `${AGENTREE_PS} if ($$parts.Count) { $$k.SetValue('Path', ($$parts -join ';'), 'ExpandString') } else { $$k.DeleteValue('Path', $$false) }"`
   Pop $0
