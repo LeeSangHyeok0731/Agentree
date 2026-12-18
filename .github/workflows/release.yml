@@ -111,15 +111,17 @@ jobs:
           REPO: ${{ github.repository }}
           TAG: ${{ github.ref_name }}
         run: |
-          ls -la sig
+          ls -laR sig
           node - <<'JS'
           const fs = require("fs");
+          const path = require("path");
           const { REPO, TAG } = process.env;
-          const files = fs.readdirSync("sig");
+          // upload-artifact가 nsis/, appimage/ 하위 폴더를 그대로 남기므로 재귀로 찾는다
+          const files = fs.readdirSync("sig", { recursive: true }).map(String);
           const pick = (suffix) => {
             const sig = files.find((f) => f.endsWith(suffix + ".sig"));
             if (!sig) throw new Error(`${suffix}.sig 가 없습니다`);
-            const asset = sig.slice(0, -".sig".length);
+            const asset = path.basename(sig).slice(0, -".sig".length);
             return {
               signature: fs.readFileSync(`sig/${sig}`, "utf8").trim(),
               url: `https://github.com/${REPO}/releases/download/${TAG}/${asset}`,
