@@ -1,5 +1,5 @@
 import { activityLines, elapsedMs, formatDuration, modelColor, shortModel, statusLabel, statusSymbol } from "./format";
-import type { Entry, Node } from "./types";
+import type { Entry, Node, UpdateState } from "./types";
 import { barFraction, interval, sessionStats, timeRange, type SessionStats, type Span } from "./stats";
 import { isFlashing, MODE_LABEL, rows, selectedNode, selectedSession, visibleForest, type Row, type View } from "./view";
 
@@ -210,3 +210,19 @@ export function conversationHtml(entries: Entry[] | string | null): string {
     .join("");
 }
 
+
+/** 헤더 아래 업데이트 막대. 알릴 것이 없으면 빈 문자열. */
+export function updateBarHtml(u: UpdateState): string {
+  switch (u.kind) {
+    case "none":
+      return "";
+    case "available":
+      return `<span>새 버전 ${esc(u.version)}</span><button id="btn-update">업데이트</button>`;
+    case "downloading":
+      return `<span>내려받는 중${u.percent === null ? "…" : ` ${Math.floor(u.percent)}%`}</span>`;
+    case "installing":
+      return `<span>설치하는 중… 끝나면 다시 켜집니다</span>`;
+    case "error":
+      return `<span class="error" title="${esc(u.message)}">업데이트 실패: ${esc(u.message)}</span><button id="btn-update">다시 시도</button>`;
+  }
+}

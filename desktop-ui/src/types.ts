@@ -53,3 +53,11 @@ export interface Update {
   snapshot: Snapshot;
   added: string[];
 }
+
+/** 자동 업데이트 진행 상태. */
+export type UpdateState =
+  | { kind: "none" }
+  | { kind: "available"; version: string }
+  | { kind: "downloading"; percent: number | null }
+  | { kind: "installing" }
+  | { kind: "error"; message: string };

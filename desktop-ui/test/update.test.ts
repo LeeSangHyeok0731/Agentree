@@ -1,0 +1,31 @@
+import { describe, expect, it } from "vitest";
+import { updateBarHtml } from "../src/render";
+
+describe("업데이트 막대", () => {
+  it("새 버전이 없으면 비어 있다", () => {
+    expect(updateBarHtml({ kind: "none" })).toBe("");
+  });
+
+  it("새 버전이 있으면 버전과 업데이트 버튼을 보여준다", () => {
+    const h = updateBarHtml({ kind: "available", version: "0.3.0" });
+    expect(h).toContain("새 버전 0.3.0");
+    expect(h).toContain('id="btn-update"');
+  });
+
+  it("내려받는 중에는 비율을 보여주고 버튼은 없다", () => {
+    const h = updateBarHtml({ kind: "downloading", percent: 42 });
+    expect(h).toContain("42%");
+    expect(h).not.toContain("btn-update");
+    expect(updateBarHtml({ kind: "downloading", percent: null })).toContain("내려받는 중");
+  });
+
+  it("설치 중 안내를 보여준다", () => {
+    expect(updateBarHtml({ kind: "installing" })).toContain("설치하는 중");
+  });
+
+  it("실패하면 이유를 이스케이프해 보여주고 다시 시도할 수 있다", () => {
+    const h = updateBarHtml({ kind: "error", message: "<net>" });
+    expect(h).toContain("&#60;net&#62;");
+    expect(h).toContain('id="btn-update"');
+  });
+});
