@@ -54,8 +54,12 @@ jobs:
           cache-dependency-path: desktop-ui/package-lock.json
 
       # 앱을 빌드하고, beforeBundleCommand로 CLI도 함께 빌드해 설치 파일에 넣는다
+      # 업데이트 파일(.sig) 서명에 쓰는 키. 공개키는 tauri.conf.json에 있다.
       - name: 설치 파일 빌드
         working-directory: desktop-ui
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
         run: |
           npm ci
           npm run tauri build
@@ -79,3 +83,63 @@ jobs:
             target/release/bundle/deb/*.deb
             target/release/bundle/appimage/*.AppImage
             dist/*
+
+      # 자동 업데이트용 서명. latest.json을 만드는 job이 읽는다.
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sig-${{ matrix.platform }}
+          if-no-files-found: error
+          path: |
+            target/release/bundle/nsis/*-setup.exe.sig
+            target/release/bundle/appimage/*.AppImage.sig
+
+  # 앱이 확인하는 latest.json. releases/latest/download/latest.json은 공개된 Release만 가리키므로
+  # 초안을 공개해야 업데이트가 나간다.
+  latest-json:
+    needs: build
+    runs-on: ubuntu-22.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: sig-*
+          merge-multiple: true
+          path: sig
+
+      - name: latest.json 만들기
+        env:
+          REPO: ${{ github.repository }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          ls -la sig
+          node - <<'JS'
+          const fs = require("fs");
+          const { REPO, TAG } = process.env;
+          const files = fs.readdirSync("sig");
+          const pick = (suffix) => {
+            const sig = files.find((f) => f.endsWith(suffix + ".sig"));
+            if (!sig) throw new Error(`${suffix}.sig 가 없습니다`);
+            const asset = sig.slice(0, -".sig".length);
+            return {
+              signature: fs.readFileSync(`sig/${sig}`, "utf8").trim(),
+              url: `https://github.com/${REPO}/releases/download/${TAG}/${asset}`,
+            };
+          };
+          const json = {
+            version: TAG.replace(/^v/, ""),
+            notes: `https://github.com/${REPO}/releases/tag/${TAG}`,
+            pub_date: new Date().toISOString(),
+            platforms: {
+              "windows-x86_64": pick("-setup.exe"),
+              "linux-x86_64": pick(".AppImage"),
+            },
+          };
+          fs.writeFileSync("latest.json", JSON.stringify(json, null, 2));
+          console.log(fs.readFileSync("latest.json", "utf8"));
+          JS
+
+      - uses: softprops/action-gh-release@v2
+        with:
+          draft: true
+          name: Agentree ${{ github.ref_name }}
+          files: latest.json
