@@ -5,6 +5,8 @@ use std::time::{Duration, Instant};
 use agentree_core::conversation::Entry;
 use agentree_core::{Event, Node, Snapshot, Status};
 
+use crate::update::{self, Release};
+
 /// 새로 추가된 노드를 강조하는 시간.
 pub const FLASH: Duration = Duration::from_millis(1500);
 
@@ -26,6 +28,22 @@ pub enum Key {
     PageDown,
     Home,
     End,
+    /// u: 새 버전 설치
+    Update,
+}
+
+/// 새 버전 알림과 설치 진행 상태.
+#[derive(Debug, Clone, PartialEq, Default)]
+pub enum UpdateState {
+    #[default]
+    Idle,
+    /// u 키로 설치할 수 있다
+    Available(Release),
+    /// 새 버전이 있지만 직접 바꿀 수 없는 설치(.deb)
+    Manual(String),
+    Installing(Release),
+    /// 실패. u 키로 다시 시도한다
+    Failed(Release, String),
 }
 
 /// 열려 있는 대화 보기.
@@ -95,6 +113,11 @@ pub struct App {
     pub conversation: Option<Conversation>,
     /// Enter로 대화를 열어 달라는 노드 id. 실행 루프가 파일을 읽고 show_conversation을 부른다.
     pub open_request: Option<String>,
+    pub update: UpdateState,
+    /// u 키로 설치해 달라는 릴리스. 실행 루프가 설치 스레드를 띄운다.
+    pub install_request: Option<Release>,
+    /// 새 exe로 바꿨으니 종료한 뒤 다시 실행한다
+    pub restart: bool,
 }
 
 impl App {
@@ -112,6 +135,9 @@ impl App {
             scroll: Cell::new(0),
             conversation: None,
             open_request: None,
+            update: UpdateState::Idle,
+            install_request: None,
+            restart: false,
         };
         app.fix_selection();
         app
@@ -237,6 +263,14 @@ impl App {
             self.quit = true;
             return;
         }
+        if key == Key::Update {
+            if let UpdateState::Available(rel) | UpdateState::Failed(rel, _) = &self.update {
+                let rel = rel.clone();
+                self.install_request = Some(rel.clone());
+                self.update = UpdateState::Installing(rel);
+            }
+            return;
+        }
         if key == Key::CycleView {
             self.view = self.view.next();
             return;
@@ -282,6 +316,40 @@ impl App {
         };
         if let Some(id) = next {
             self.selected = Some(id);
+        }
+    }
+
+    /// 업데이트 스레드의 소식을 반영한다. 설치가 끝나면 다시 실행하도록 종료한다.
+    pub fn apply_update(&mut self, msg: update::Msg, kind: update::InstallKind) {
+        match msg {
+            update::Msg::Available(rel) => {
+                // 설치 중에는 상태를 덮어쓰지 않는다
+                if matches!(self.update, UpdateState::Installing(_)) {
+                    return;
+                }
+                self.update = match kind {
+                    update::InstallKind::SelfReplace => UpdateState::Available(rel),
+                    update::InstallKind::Manual => UpdateState::Manual(rel.version),
+                };
+            }
+            update::Msg::Installed(_) => {
+                self.restart = true;
+                self.quit = true;
+            }
+            update::Msg::Failed(e) => {
+                if let Some(rel) = self.last_release() {
+                    self.update = UpdateState::Failed(rel, e);
+                }
+            }
+        }
+    }
+
+    fn last_release(&self) -> Option<Release> {
+        match &self.update {
+            UpdateState::Available(r) | UpdateState::Installing(r) | UpdateState::Failed(r, _) => {
+                Some(r.clone())
+            }
+            _ => None,
         }
     }
 
@@ -494,6 +562,52 @@ mod tests {
         assert_eq!(scroll_offset(8, 9, 10, 5), 5);
         // 높이 0
         assert_eq!(scroll_offset(3, 3, 10, 0), 0);
+    }
+
+    fn release(v: &str) -> Release {
+        Release {
+            version: v.into(),
+            url: "u".into(),
+            signature: "s".into(),
+        }
+    }
+
+    #[test]
+    fn update_key_installs_and_retries_after_failure() {
+        use crate::update::{InstallKind, Msg};
+        let mut app = sample();
+        // 알림 전에는 u가 아무것도 하지 않는다
+        app.handle_key(Key::Update);
+        assert_eq!(app.install_request, None);
+
+        app.apply_update(Msg::Available(release("0.4.0")), InstallKind::SelfReplace);
+        app.handle_key(Key::Update);
+        assert_eq!(app.install_request.take(), Some(release("0.4.0")));
+        assert_eq!(app.update, UpdateState::Installing(release("0.4.0")));
+        // 설치 중에 다시 확인된 소식은 무시한다
+        app.apply_update(Msg::Available(release("0.4.0")), InstallKind::SelfReplace);
+        assert_eq!(app.update, UpdateState::Installing(release("0.4.0")));
+
+        app.apply_update(Msg::Failed("받기 실패".into()), InstallKind::SelfReplace);
+        assert_eq!(
+            app.update,
+            UpdateState::Failed(release("0.4.0"), "받기 실패".into())
+        );
+        app.handle_key(Key::Update);
+        assert_eq!(app.install_request.take(), Some(release("0.4.0")));
+
+        app.apply_update(Msg::Installed("0.4.0".into()), InstallKind::SelfReplace);
+        assert!(app.quit && app.restart);
+    }
+
+    #[test]
+    fn package_install_only_notifies() {
+        use crate::update::{InstallKind, Msg};
+        let mut app = sample();
+        app.apply_update(Msg::Available(release("0.4.0")), InstallKind::Manual);
+        assert_eq!(app.update, UpdateState::Manual("0.4.0".into()));
+        app.handle_key(Key::Update);
+        assert_eq!(app.install_request, None);
     }
 
     #[test]

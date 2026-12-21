@@ -14,6 +14,7 @@ use ratatui::crossterm::event::{
 
 use crate::app::{App, Key};
 use crate::ui;
+use crate::update::Updater;
 
 /// 키 입력을 기다리는 최대 시간. 이 주기로 화면(경과 시간)을 다시 그린다.
 pub const POLL: Duration = Duration::from_millis(250);
@@ -36,15 +37,16 @@ pub fn map_key(k: KeyEvent) -> Option<Key> {
         KeyCode::End => Some(Key::End),
         KeyCode::Char('a') => Some(Key::ToggleActive),
         KeyCode::Char('v') => Some(Key::CycleView),
+        KeyCode::Char('u') => Some(Key::Update),
         KeyCode::Char('q') | KeyCode::Esc => Some(Key::Quit),
         _ => None,
     }
 }
 
 /// 터미널을 전체 화면 모드로 바꾸고 종료할 때까지 그린다. 끝나면 항상 원래대로 돌려놓는다.
-pub fn run(app: &mut App, rx: &Receiver<Event>) -> io::Result<()> {
+pub fn run(app: &mut App, rx: &Receiver<Event>, updater: Option<&Updater>) -> io::Result<()> {
     let mut terminal = ratatui::try_init()?;
-    let result = event_loop(&mut terminal, app, rx);
+    let result = event_loop(&mut terminal, app, rx, updater);
     ratatui::restore();
     result
 }
@@ -53,6 +55,7 @@ fn event_loop(
     terminal: &mut DefaultTerminal,
     app: &mut App,
     rx: &Receiver<Event>,
+    updater: Option<&Updater>,
 ) -> io::Result<()> {
     while !app.quit {
         terminal.draw(|f| ui::render(f, app, Utc::now(), Instant::now()))?;
@@ -68,6 +71,14 @@ fn event_loop(
         // 감시 스레드가 보낸 변경을 모두 반영한다
         while let Ok(ev) = rx.try_recv() {
             app.apply(&ev, Instant::now());
+        }
+        if let Some(u) = updater {
+            if let Some(rel) = app.install_request.take() {
+                u.install(rel);
+            }
+            while let Ok(msg) = u.rx.try_recv() {
+                app.apply_update(msg, u.kind);
+            }
         }
     }
     Ok(())
@@ -112,6 +123,7 @@ mod tests {
         assert_eq!(map_key(press(KeyCode::Char('q'))), Some(Key::Quit));
         assert_eq!(map_key(press(KeyCode::Esc)), Some(Key::Quit));
         assert_eq!(map_key(press(KeyCode::Char('a'))), Some(Key::ToggleActive));
+        assert_eq!(map_key(press(KeyCode::Char('u'))), Some(Key::Update));
         assert_eq!(
             map_key(key(
                 KeyCode::Char('c'),

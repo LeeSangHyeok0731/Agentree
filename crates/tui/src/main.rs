@@ -2,6 +2,7 @@ mod app;
 mod dump;
 mod run;
 mod ui;
+mod update;
 
 use std::io::Write;
 use std::path::PathBuf;
@@ -35,16 +36,18 @@ fn main() -> ExitCode {
     };
 
     if !dump && !events {
+        let updater = update::Updater::start();
         let mut app = app::App::new(path.display().to_string(), snapshot, !all);
-        let result = run::run(&mut app, &rx);
+        let result = run::run(&mut app, &rx, updater.as_ref());
         drop(watcher);
-        return match result {
-            Ok(()) => ExitCode::SUCCESS,
-            Err(e) => {
-                eprintln!("화면을 그리는 중 오류가 났습니다: {e}");
-                ExitCode::from(1)
-            }
-        };
+        if let Err(e) = result {
+            eprintln!("화면을 그리는 중 오류가 났습니다: {e}");
+            return ExitCode::from(1);
+        }
+        if app.restart {
+            return restart(&args);
+        }
+        return ExitCode::SUCCESS;
     }
 
     // 출력 파이프가 닫히면(`| head` 등) 패닉 대신 조용히 정상 종료한다
@@ -70,4 +73,32 @@ fn main() -> ExitCode {
     }
     drop(watcher);
     ExitCode::SUCCESS
+}
+
+/// 새 exe로 같은 인자를 주고 다시 실행한다.
+fn restart(args: &[String]) -> ExitCode {
+    let exe = match std::env::current_exe() {
+        Ok(p) => p,
+        Err(e) => {
+            eprintln!("업데이트했습니다. agentree를 다시 실행하세요. ({e})");
+            return ExitCode::SUCCESS;
+        }
+    };
+    let mut cmd = std::process::Command::new(exe);
+    cmd.args(args);
+    #[cfg(unix)]
+    {
+        use std::os::unix::process::CommandExt;
+        let e = cmd.exec();
+        eprintln!("업데이트했습니다. agentree를 다시 실행하세요. ({e})");
+        ExitCode::SUCCESS
+    }
+    #[cfg(not(unix))]
+    match cmd.status() {
+        Ok(s) => ExitCode::from(s.code().unwrap_or(1).clamp(0, 255) as u8),
+        Err(e) => {
+            eprintln!("업데이트했습니다. agentree를 다시 실행하세요. ({e})");
+            ExitCode::SUCCESS
+        }
+    }
 }

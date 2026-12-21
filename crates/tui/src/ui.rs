@@ -15,7 +15,7 @@ use unicode_width::{UnicodeWidthChar, UnicodeWidthStr};
 
 use agentree_core::conversation::{Entry, EntryKind};
 
-use crate::app::{App, Conversation, Row, View, scroll_offset};
+use crate::app::{App, Conversation, Row, UpdateState, View, scroll_offset};
 use crate::dump::EMPTY_MESSAGE;
 
 /// 활성만 보기에서 보일 세션이 없을 때의 안내.
@@ -49,14 +49,42 @@ pub fn render(frame: &mut Frame, app: &App, now: DateTime<Utc>, instant: Instant
     render_tree(frame, app, now, instant, tree_area);
     render_detail(frame, app, now, detail_area);
 
-    let warn = (app.snapshot.warnings > 0).then(|| format!("경고 {} ", app.snapshot.warnings));
-    let warn_width = warn.as_deref().map_or(0, |w| Span::raw(w).width() as u16);
-    let [help_area, warn_area] =
-        Layout::horizontal([Constraint::Min(0), Constraint::Length(warn_width)]).areas(footer);
-    frame.render_widget(Paragraph::new(KEYS_HELP).style(dim), help_area);
-    if let Some(w) = warn {
-        frame.render_widget(Paragraph::new(w).style(dim), warn_area);
+    let mut right = Vec::new();
+    if let Some(n) = update_notice(&app.update) {
+        right.push(Span::styled(n, Style::new().fg(Color::Yellow)));
     }
+    if app.snapshot.warnings > 0 {
+        right.push(Span::styled(
+            format!("경고 {} ", app.snapshot.warnings),
+            dim,
+        ));
+    }
+    let right = Line::from(right);
+    let [help_area, right_area] =
+        Layout::horizontal([Constraint::Min(0), Constraint::Length(right.width() as u16)])
+            .areas(footer);
+    frame.render_widget(Paragraph::new(KEYS_HELP).style(dim), help_area);
+    frame.render_widget(Paragraph::new(right), right_area);
+}
+
+/// 업데이트 오류는 이 글자 수까지만 보여준다.
+const UPDATE_ERROR_CHARS: usize = 40;
+
+/// 아래 줄 오른쪽에 띄우는 새 버전 알림.
+pub fn update_notice(state: &UpdateState) -> Option<String> {
+    Some(match state {
+        UpdateState::Idle => return None,
+        UpdateState::Available(r) => format!("새 버전 v{} · u 업데이트 ", r.version),
+        UpdateState::Manual(v) => format!("새 버전 v{v} · Release에서 받아 설치하세요 "),
+        UpdateState::Installing(r) => format!("v{} 받는 중… ", r.version),
+        UpdateState::Failed(_, e) => {
+            let mut short: String = e.chars().take(UPDATE_ERROR_CHARS).collect();
+            if short.len() < e.len() {
+                short.push('…');
+            }
+            format!("업데이트 실패: {short} · u 다시 시도 ")
+        }
+    })
 }
 
 fn render_tree(frame: &mut Frame, app: &App, now: DateTime<Utc>, instant: Instant, area: Rect) {
@@ -765,6 +793,30 @@ mod tests {
         app.handle_key(Key::Left); // 세션 s1 접기 (하위 2개)
         let all = squash(&draw(&app, 80, 12));
         assert!(all.contains("[sonnet]▸2설계회의"), "{all}");
+    }
+
+    #[test]
+    fn footer_shows_update_notice_next_to_warnings() {
+        use crate::update::Release;
+        let mut app = sample(2);
+        let rel = Release {
+            version: "0.4.0".into(),
+            url: String::new(),
+            signature: String::new(),
+        };
+        app.update = UpdateState::Available(rel.clone());
+        let screen = draw(&app, 120, 20);
+        let last = squash(&screen[screen.len() - 1..]);
+        assert!(last.contains("새버전v0.4.0·u업데이트"), "{last}");
+        assert!(last.contains("경고2"), "{last}");
+
+        app.update = UpdateState::Failed(rel, "가".repeat(60));
+        let notice = update_notice(&app.update).unwrap();
+        assert!(
+            notice.contains(&format!("{}…", "가".repeat(40))),
+            "{notice}"
+        );
+        assert_eq!(update_notice(&UpdateState::Idle), None);
     }
 
     #[test]
