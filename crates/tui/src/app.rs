@@ -30,6 +30,8 @@ pub enum Key {
     End,
     /// u: 새 버전 설치
     Update,
+    /// c: 지금 새 버전 확인
+    CheckUpdate,
 }
 
 /// 새 버전 알림과 설치 진행 상태.
@@ -44,6 +46,14 @@ pub enum UpdateState {
     Installing(Release),
     /// 실패. u 키로 다시 시도한다
     Failed(Release, String),
+    /// c 키로 확인하는 중
+    Checking,
+    /// 확인했더니 최신. 잠깐 보여주고 감춘다
+    UpToDate(Instant),
+    /// 확인 실패. c 키로 다시 확인한다
+    CheckFailed(String),
+    /// 개발 빌드나 AGENTREE_NO_UPDATE처럼 확인하지 않는 경우. 잠깐 보여준다
+    Disabled(Instant),
 }
 
 /// 열려 있는 대화 보기.
@@ -116,6 +126,8 @@ pub struct App {
     pub update: UpdateState,
     /// u 키로 설치해 달라는 릴리스. 실행 루프가 설치 스레드를 띄운다.
     pub install_request: Option<Release>,
+    /// c 키로 지금 확인해 달라는 요청
+    pub check_request: bool,
     /// 새 exe로 바꿨으니 종료한 뒤 다시 실행한다
     pub restart: bool,
 }
@@ -137,6 +149,7 @@ impl App {
             open_request: None,
             update: UpdateState::Idle,
             install_request: None,
+            check_request: false,
             restart: false,
         };
         app.fix_selection();
@@ -263,6 +276,13 @@ impl App {
             self.quit = true;
             return;
         }
+        if key == Key::CheckUpdate {
+            if !matches!(self.update, UpdateState::Installing(_)) {
+                self.check_request = true;
+                self.update = UpdateState::Checking;
+            }
+            return;
+        }
         if key == Key::Update {
             if let UpdateState::Available(rel) | UpdateState::Failed(rel, _) = &self.update {
                 let rel = rel.clone();
@@ -331,6 +351,16 @@ impl App {
                     update::InstallKind::SelfReplace => UpdateState::Available(rel),
                     update::InstallKind::Manual => UpdateState::Manual(rel.version),
                 };
+            }
+            update::Msg::UpToDate => {
+                if self.update == UpdateState::Checking {
+                    self.update = UpdateState::UpToDate(Instant::now());
+                }
+            }
+            update::Msg::CheckFailed(e) => {
+                if self.update == UpdateState::Checking {
+                    self.update = UpdateState::CheckFailed(e);
+                }
             }
             update::Msg::Installed(_) => {
                 self.restart = true;
@@ -598,6 +628,35 @@ mod tests {
 
         app.apply_update(Msg::Installed("0.4.0".into()), InstallKind::SelfReplace);
         assert!(app.quit && app.restart);
+    }
+
+    #[test]
+    fn check_key_requests_check_and_shows_result() {
+        use crate::update::{InstallKind, Msg};
+        let mut app = sample();
+        app.handle_key(Key::CheckUpdate);
+        assert!(app.check_request);
+        assert_eq!(app.update, UpdateState::Checking);
+        app.apply_update(Msg::UpToDate, InstallKind::SelfReplace);
+        assert!(matches!(app.update, UpdateState::UpToDate(_)));
+
+        app.handle_key(Key::CheckUpdate);
+        app.apply_update(
+            Msg::CheckFailed("오프라인".into()),
+            InstallKind::SelfReplace,
+        );
+        assert_eq!(app.update, UpdateState::CheckFailed("오프라인".into()));
+
+        app.handle_key(Key::CheckUpdate);
+        app.apply_update(Msg::Available(release("0.4.0")), InstallKind::SelfReplace);
+        assert_eq!(app.update, UpdateState::Available(release("0.4.0")));
+
+        // 설치 중에는 확인하지 않는다
+        app.handle_key(Key::Update);
+        app.check_request = false;
+        app.handle_key(Key::CheckUpdate);
+        assert!(!app.check_request);
+        assert_eq!(app.update, UpdateState::Installing(release("0.4.0")));
     }
 
     #[test]

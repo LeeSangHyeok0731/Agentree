@@ -34,6 +34,10 @@ pub struct Release {
 #[derive(Debug, PartialEq)]
 pub enum Msg {
     Available(Release),
+    /// 직접 확인했는데 새 버전이 없다
+    UpToDate,
+    /// 직접 확인하다 실패했다 (주기 확인의 실패는 알리지 않는다)
+    CheckFailed(String),
     Installed(String),
     Failed(String),
 }
@@ -204,6 +208,7 @@ pub struct Updater {
     exe: PathBuf,
     tx: Sender<Msg>,
     pub rx: Receiver<Msg>,
+    trigger: Sender<()>,
 }
 
 impl Updater {
@@ -216,20 +221,34 @@ impl Updater {
         let exe = std::env::current_exe().ok()?;
         cleanup_old(&exe);
         let (tx, rx) = mpsc::channel();
+        let (trigger, triggered) = mpsc::channel::<()>();
         let checker = tx.clone();
         thread::spawn(move || {
             let mut told: Option<String> = None;
+            let mut manual = false;
             loop {
-                // 네트워크 오류는 조용히 넘기고 다음 주기에 다시 본다
-                if let Ok(Some(rel)) = fetch_latest(key)
-                    && told.as_deref() != Some(rel.version.as_str())
-                {
-                    told = Some(rel.version.clone());
-                    if checker.send(Msg::Available(rel)).is_err() {
-                        return;
+                let msg = match fetch_latest(key) {
+                    Ok(Some(rel)) => {
+                        // 주기 확인은 같은 버전을 한 번만 알린다
+                        let new = told.as_deref() != Some(rel.version.as_str());
+                        told = Some(rel.version.clone());
+                        (manual || new).then_some(Msg::Available(rel))
                     }
+                    Ok(None) => manual.then_some(Msg::UpToDate),
+                    // 네트워크 오류는 직접 확인할 때만 알린다
+                    Err(e) => manual.then_some(Msg::CheckFailed(e)),
+                };
+                if let Some(msg) = msg
+                    && checker.send(msg).is_err()
+                {
+                    return;
                 }
-                thread::sleep(CHECK_EVERY);
+                // 주기가 지나거나 c 키로 확인을 요청하면 다시 본다
+                manual = match triggered.recv_timeout(CHECK_EVERY) {
+                    Ok(()) => true,
+                    Err(mpsc::RecvTimeoutError::Timeout) => false,
+                    Err(mpsc::RecvTimeoutError::Disconnected) => return,
+                };
             }
         });
         Some(Updater {
@@ -237,7 +256,13 @@ impl Updater {
             exe,
             tx,
             rx,
+            trigger,
         })
+    }
+
+    /// 지금 바로 확인한다. 결과는 UpToDate/Available/CheckFailed로 온다.
+    pub fn check_now(&self) {
+        let _ = self.trigger.send(());
     }
 
     pub fn install(&self, rel: Release) {

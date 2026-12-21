@@ -21,7 +21,10 @@ use crate::dump::EMPTY_MESSAGE;
 /// 활성만 보기에서 보일 세션이 없을 때의 안내.
 pub const ACTIVE_EMPTY_MESSAGE: &str =
     "실행 중인 세션이 없습니다. a 키를 누르면 전체 세션을 봅니다.";
-const KEYS_HELP: &str = " ↑↓ 이동  ←→ 접기/펼치기  Enter 대화  a 전체/활성  v 보기  q 종료";
+const KEYS_HELP: &str =
+    " ↑↓ 이동  ←→ 접기/펼치기  Enter 대화  a 전체/활성  v 보기  c 업데이트 확인  q 종료";
+/// "최신 버전입니다" 같은 확인 결과를 보여주는 시간.
+const UPDATE_RESULT_FOR: std::time::Duration = std::time::Duration::from_secs(5);
 const CONVERSATION_HELP: &str = " ↑↓ PgUp/PgDn Home/End 스크롤  Esc 닫기";
 /// 도구 결과는 이 줄 수까지만 보여준다.
 const RESULT_LINES: usize = 8;
@@ -50,7 +53,7 @@ pub fn render(frame: &mut Frame, app: &App, now: DateTime<Utc>, instant: Instant
     render_detail(frame, app, now, detail_area);
 
     let mut right = Vec::new();
-    if let Some(n) = update_notice(&app.update) {
+    if let Some(n) = update_notice(&app.update, instant) {
         right.push(Span::styled(n, Style::new().fg(Color::Yellow)));
     }
     if app.snapshot.warnings > 0 {
@@ -71,20 +74,32 @@ pub fn render(frame: &mut Frame, app: &App, now: DateTime<Utc>, instant: Instant
 const UPDATE_ERROR_CHARS: usize = 40;
 
 /// 아래 줄 오른쪽에 띄우는 새 버전 알림.
-pub fn update_notice(state: &UpdateState) -> Option<String> {
+pub fn update_notice(state: &UpdateState, now: Instant) -> Option<String> {
+    let recent = |t: &Instant| now.saturating_duration_since(*t) < UPDATE_RESULT_FOR;
     Some(match state {
         UpdateState::Idle => return None,
+        UpdateState::Checking => "업데이트 확인 중… ".to_owned(),
+        UpdateState::UpToDate(t) if recent(t) => {
+            format!("최신 버전입니다 (v{}) ", crate::update::CURRENT)
+        }
+        UpdateState::Disabled(t) if recent(t) => {
+            "이 빌드에서는 업데이트를 확인하지 않습니다 ".to_owned()
+        }
+        UpdateState::UpToDate(_) | UpdateState::Disabled(_) => return None,
+        UpdateState::CheckFailed(e) => format!("확인 실패: {} · c 다시 확인 ", shorten(e)),
         UpdateState::Available(r) => format!("새 버전 v{} · u 업데이트 ", r.version),
         UpdateState::Manual(v) => format!("새 버전 v{v} · Release에서 받아 설치하세요 "),
         UpdateState::Installing(r) => format!("v{} 받는 중… ", r.version),
-        UpdateState::Failed(_, e) => {
-            let mut short: String = e.chars().take(UPDATE_ERROR_CHARS).collect();
-            if short.len() < e.len() {
-                short.push('…');
-            }
-            format!("업데이트 실패: {short} · u 다시 시도 ")
-        }
+        UpdateState::Failed(_, e) => format!("업데이트 실패: {} · u 다시 시도 ", shorten(e)),
     })
+}
+
+fn shorten(e: &str) -> String {
+    let mut short: String = e.chars().take(UPDATE_ERROR_CHARS).collect();
+    if short.len() < e.len() {
+        short.push('…');
+    }
+    short
 }
 
 fn render_tree(frame: &mut Frame, app: &App, now: DateTime<Utc>, instant: Instant, area: Rect) {
@@ -811,12 +826,20 @@ mod tests {
         assert!(last.contains("경고2"), "{last}");
 
         app.update = UpdateState::Failed(rel, "가".repeat(60));
-        let notice = update_notice(&app.update).unwrap();
+        let now = Instant::now();
+        let notice = update_notice(&app.update, now).unwrap();
         assert!(
             notice.contains(&format!("{}…", "가".repeat(40))),
             "{notice}"
         );
-        assert_eq!(update_notice(&UpdateState::Idle), None);
+        assert_eq!(update_notice(&UpdateState::Idle, now), None);
+
+        // 최신이라는 결과는 잠깐만 보여준다
+        let up = UpdateState::UpToDate(now);
+        assert!(update_notice(&up, now).unwrap().contains("최신 버전입니다"));
+        assert_eq!(update_notice(&up, now + UPDATE_RESULT_FOR), None);
+        let failed = update_notice(&UpdateState::CheckFailed("오프라인".into()), now).unwrap();
+        assert!(failed.contains("c 다시 확인"), "{failed}");
     }
 
     #[test]

@@ -12,7 +12,7 @@ use ratatui::crossterm::event::{
     self, Event as TermEvent, KeyCode, KeyEvent, KeyEventKind, KeyModifiers,
 };
 
-use crate::app::{App, Key};
+use crate::app::{App, Key, UpdateState};
 use crate::ui;
 use crate::update::Updater;
 
@@ -38,6 +38,7 @@ pub fn map_key(k: KeyEvent) -> Option<Key> {
         KeyCode::Char('a') => Some(Key::ToggleActive),
         KeyCode::Char('v') => Some(Key::CycleView),
         KeyCode::Char('u') => Some(Key::Update),
+        KeyCode::Char('c') => Some(Key::CheckUpdate),
         KeyCode::Char('q') | KeyCode::Esc => Some(Key::Quit),
         _ => None,
     }
@@ -72,12 +73,22 @@ fn event_loop(
         while let Ok(ev) = rx.try_recv() {
             app.apply(&ev, Instant::now());
         }
-        if let Some(u) = updater {
-            if let Some(rel) = app.install_request.take() {
-                u.install(rel);
+        match updater {
+            Some(u) => {
+                if std::mem::take(&mut app.check_request) {
+                    u.check_now();
+                }
+                if let Some(rel) = app.install_request.take() {
+                    u.install(rel);
+                }
+                while let Ok(msg) = u.rx.try_recv() {
+                    app.apply_update(msg, u.kind);
+                }
             }
-            while let Ok(msg) = u.rx.try_recv() {
-                app.apply_update(msg, u.kind);
+            None => {
+                if std::mem::take(&mut app.check_request) {
+                    app.update = UpdateState::Disabled(Instant::now());
+                }
             }
         }
     }
@@ -124,6 +135,7 @@ mod tests {
         assert_eq!(map_key(press(KeyCode::Esc)), Some(Key::Quit));
         assert_eq!(map_key(press(KeyCode::Char('a'))), Some(Key::ToggleActive));
         assert_eq!(map_key(press(KeyCode::Char('u'))), Some(Key::Update));
+        assert_eq!(map_key(press(KeyCode::Char('c'))), Some(Key::CheckUpdate));
         assert_eq!(
             map_key(key(
                 KeyCode::Char('c'),
