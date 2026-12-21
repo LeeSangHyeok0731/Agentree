@@ -1,4 +1,5 @@
 import Image from "next/image";
+import type { ReactNode } from "react";
 import { DownloadButton } from "../components/DownloadButton";
 import { DownloadCards } from "../components/DownloadCards";
 import { TreeDemo } from "../components/TreeDemo";
@@ -6,33 +7,98 @@ import { formatDate } from "../lib/format";
 import { REPO_URL, RELEASES_URL, fetchLatestRelease } from "../lib/release";
 import logo from "./logo.png";
 
-const FEATURES = [
-  {
-    title: "실시간 트리",
-    body: "세션, 서브에이전트, 그 안에서 다시 띄운 서브에이전트까지 생기고 끝나는 순간 바로 보입니다.",
-  },
-  {
-    title: "정확한 실행 상태",
-    body: "마지막 기록 시각이 아니라 Claude Code 프로세스가 실제로 살아 있는지로 실행 중을 판단합니다.",
-  },
-  {
-    title: "세 가지 보기",
-    body: "v 키로 트리, 타임라인(실행 구간 막대), 요약(세션 통계)을 오갑니다.",
-  },
-  {
-    title: "대화와 활동",
-    body: "노드마다 모델, 역할, 경과 시간, 쓴 도구·MCP·스킬·훅을 보고, Enter로 대화 내용을 엽니다.",
-  },
-];
-
 const KEYS: [string, string][] = [
   ["↑ ↓", "이동"],
   ["← →", "접기 / 펼치기"],
   ["a", "실행 중인 것만 / 전체"],
   ["v", "트리 → 타임라인 → 요약"],
-  ["Enter", "대화 보기"],
+  ["Enter", "대화 보기 (Esc로 닫기)"],
+  ["o", "폴더 고르기 (데스크톱)"],
+  ["t", "항상 위 (데스크톱)"],
   ["c / u", "업데이트 확인 / 설치 (TUI)"],
   ["q", "종료"],
+];
+
+const FAQ: { q: ReactNode; a: ReactNode }[] = [
+  {
+    q: "macOS에서도 쓸 수 있나요?",
+    a: <p>아직은 안 됩니다. 지금은 Windows와 Linux(x86_64)용 파일만 만들고 있습니다.</p>,
+  },
+  {
+    q: "설치할 때 'Windows의 PC 보호' 창이 떠요.",
+    a: (
+      <p>
+        코드 서명 인증서를 쓰지 않아서 Windows SmartScreen이 띄우는 경고입니다. <b>추가 정보 → 실행</b>을 누르면 설치가
+        진행됩니다. 설치한 뒤 받는 업데이트 파일은 Agentree가 따로 서명을 확인합니다.
+      </p>
+    ),
+  },
+  {
+    q: (
+      <>
+        <code>agentree: command not found</code>가 나와요.
+      </>
+    ),
+    a: (
+      <p>
+        설치하기 전에 열어 둔 터미널이라 바뀐 PATH를 모르는 경우입니다. 터미널을 새로 여세요. VS Code처럼 터미널을 품은
+        프로그램이라면 그 프로그램을 다시 켜야 합니다.
+      </p>
+    ),
+  },
+  {
+    q: "'세션이 없습니다'만 보여요.",
+    a: (
+      <p>
+        Agentree는 Claude Code를 실행한 바로 그 폴더를 기준으로 세션을 찾습니다. 하위 폴더에서 Claude Code를 실행했다면 그
+        하위 폴더를 고르세요. 기본 화면은 실행 중인 세션만 보여주므로 <kbd>a</kbd>를 눌러 지난 세션까지 볼 수도 있습니다.
+      </p>
+    ),
+  },
+  {
+    q: "실행 중인지는 어떻게 판단하나요?",
+    a: (
+      <p>
+        세션은 Claude Code가 <code>~/.claude/sessions</code>에 남기는 정보로 그 프로세스가 아직 살아 있는지 확인합니다.
+        그래서 입력을 기다리며 쉬는 세션도 ●로 남고, Claude Code를 닫으면 2초 안에 ○로 바뀝니다. 서브에이전트는 결과가
+        돌아오면 ✓, Esc로 멈췄거나 세션이 끝나면 ○입니다.
+      </p>
+    ),
+  },
+  {
+    q: "대화 내용이 밖으로 나가나요?",
+    a: (
+      <p>
+        아니요. Agentree는 Claude Code가 이 컴퓨터에 남기는 <code>~/.claude</code> 아래 기록을 읽기만 하고, 바꾸거나 어디로
+        보내지 않습니다. 인터넷에 접속하는 건 GitHub에서 새 버전을 확인할 때뿐입니다.
+      </p>
+    ),
+  },
+  {
+    q: "업데이트는 어떻게 되나요? 끌 수 있나요?",
+    a: (
+      <>
+        <p>
+          데스크톱 앱은 켤 때, TUI는 켜져 있는 동안 6시간마다 새 버전을 확인합니다. 새 버전이 있으면 앱은 창 위쪽에 막대를,
+          TUI는 아래 줄에 알림을 띄웁니다. 막대를 누르거나 TUI에서 <kbd>u</kbd>를 누르면 서명을 확인한 파일로 바꾼 뒤 다시
+          켜집니다. 바로 확인하려면 앱의 ⟳ 버튼이나 TUI의 <kbd>c</kbd>를 누르세요.
+        </p>
+        <p>
+          .deb로 설치했다면 자동으로 바뀌지 않으니 새 .deb를 받아 다시 설치하세요. TUI의 확인을 끄려면 환경 변수{" "}
+          <code>AGENTREE_NO_UPDATE=1</code>을 설정합니다.
+        </p>
+      </>
+    ),
+  },
+  {
+    q: "지우려면 어떻게 하나요?",
+    a: (
+      <p>
+        Windows는 <b>설정 → 앱</b>에서 Agentree를 제거합니다. PATH에 넣은 항목도 함께 지워집니다. .deb로 설치했다면{" "}
+        <code>sudo apt remove agentree</code>, AppImage와 CLI 압축 파일은 파일을 지우면 됩니다.
+      </p>
+    ),
+  },
 ];
 
 export default async function Home() {
@@ -47,9 +113,9 @@ export default async function Home() {
           Agentree
         </a>
         <nav>
-          <a href="#features">기능</a>
+          <a href="#use">쓰는 법</a>
+          <a href="#faq">질문</a>
           <a href="#download">다운로드</a>
-          <a href="#start">사용법</a>
           <a href={REPO_URL}>GitHub</a>
         </nav>
       </header>
@@ -57,54 +123,154 @@ export default async function Home() {
       <section className="hero">
         <div className="hero-text">
           <h1>
-            Claude Code의 서브에이전트를
+            Claude Code가 띄운
             <br />
-            실시간 트리로 봅니다
+            서브에이전트를 트리로 봅니다
           </h1>
           <p className="lead">
-            지금 몇 개가 돌고 있는지, 어떤 모델이 어떤 일을 맡았는지 한눈에 보입니다. 터미널 화면과 작은 데스크톱
-            창, 두 가지로 쓸 수 있습니다.
+            Claude Code는 큰 일을 나눠 서브에이전트에게 맡기고, 서브에이전트가 또 서브에이전트를 띄우기도 합니다. 터미널만
+            봐서는 지금 몇 개가 돌고 있는지, 어느 것이 4분째 안 끝나는지 알기 어렵습니다. Agentree는 Claude Code가 남기는
+            기록을 읽어 그 구조를 실시간 트리로 그립니다.
+          </p>
+          <p className="sub">
+            터미널용 <code>agentree</code> 명령과 작은 데스크톱 앱이 함께 설치됩니다. Windows와 Linux를 지원합니다.
           </p>
           <DownloadButton release={release} />
-          {release?.publishedAt && (
-            <p className="released">
-              v{release.version} · {formatDate(release.publishedAt)} ·{" "}
-              <a href={notesUrl}>릴리스 노트</a>
-            </p>
-          )}
         </div>
         <TreeDemo />
       </section>
 
-      <section id="features" className="block">
-        <h2>무엇을 보여주나요</h2>
-        <div className="grid">
-          {FEATURES.map((f) => (
-            <div key={f.title} className="card">
-              <h3>{f.title}</h3>
-              <p>{f.body}</p>
+      <section id="use" className="block">
+        <h2>이렇게 씁니다</h2>
+        <div className="scenes">
+          <article className="scene">
+            <div className="mock mock-split" aria-hidden="true">
+              <div>
+                <span className="dim">~/work/my-app</span>
+                {"\n> 로그인 기능 추가해 줘\n\n"}
+                <span className="dim">  서브에이전트 2개 실행 중…</span>
+              </div>
+              <div>
+                <span className="ok">●</span> <span className="model opus">[opus]</span>로그인 기능{"\n"}
+                <span className="dim">├─ </span>
+                <span className="ok">●</span> <span className="model haiku">[haiku]</span>Explore{"\n"}
+                <span className="dim">└─ </span>
+                <span className="ok">●</span> <span className="model opus">[opus]</span>Plan
+              </div>
             </div>
-          ))}
+            <h3>claude 옆에 띄워 두기</h3>
+            <p>
+              터미널을 둘로 나눠 한쪽에서 <code>claude</code>로 일을 시키고, 다른 쪽에 <code>agentree</code>를 띄워 둡니다.
+              Claude가 Explore 에이전트 셋을 동시에 띄우면 세 줄이 생기고, 끝나는 대로 ●가 ✓로 바뀝니다.
+            </p>
+          </article>
+
+          <article className="scene">
+            <div className="mock mock-desk" aria-hidden="true">
+              <div className="lines">
+                <span style={{ width: "62%" }} />
+                <span style={{ width: "80%" }} />
+                <span style={{ width: "45%" }} />
+                <span style={{ width: "70%" }} />
+                <span style={{ width: "55%" }} />
+              </div>
+              <div className="float">
+                <span className="dim">Agentree 📌</span>
+                {"\n"}
+                <span className="ok">●</span> 로그인 기능{"\n"}
+                <span className="dim">├─ ✓</span> Explore{"\n"}
+                <span className="dim">└─ </span>
+                <span className="ok">●</span> Plan
+              </div>
+            </div>
+            <h3>다른 일 하면서 작은 창으로 보기</h3>
+            <p>
+              긴 작업을 맡겨 두고 에디터나 브라우저로 넘어갈 때는 데스크톱 앱이 편합니다. <kbd>t</kbd>를 누르면 창이 항상
+              위에 떠 있으니, 화면 구석에 작게 두고 ●가 모두 ✓로 바뀌었는지만 보면 됩니다.
+            </p>
+          </article>
+
+          <article className="scene">
+            <div className="mock mock-tl" aria-hidden="true">
+              <div>
+                <span className="name">Explore</span>
+                <i style={{ marginLeft: "0%", width: "36%", background: "var(--haiku)" }} />
+              </div>
+              <div>
+                <span className="name">Plan</span>
+                <i style={{ marginLeft: "10%", width: "88%", background: "var(--opus)" }} />
+              </div>
+              <div>
+                <span className="name">  초안</span>
+                <i style={{ marginLeft: "22%", width: "50%", background: "var(--sonnet)" }} />
+              </div>
+              <div>
+                <span className="name">  예시</span>
+                <i style={{ marginLeft: "32%", width: "24%", background: "var(--sonnet)" }} />
+              </div>
+              <span className="talk">Enter → 받은 지시 · 답 · 도구 호출</span>
+            </div>
+            <h3>끝나고 돌아보기</h3>
+            <p>
+              작업이 끝나면 <kbd>v</kbd>로 타임라인을 엽니다. 몇 개가 동시에 돌았는지, 어느 에이전트가 오래 걸렸는지 막대
+              길이로 보입니다. 궁금한 줄에서 <kbd>Enter</kbd>를 누르면 그 에이전트가 받은 지시와 답, 도구 호출을 순서대로
+              읽을 수 있습니다.
+            </p>
+          </article>
         </div>
       </section>
 
       <section className="block">
-        <h2>두 가지 화면</h2>
-        <div className="grid two">
+        <h2>줄마다 보이는 것</h2>
+        <div className="anatomy" aria-label="한 줄의 구성: 상태, 모델, 에이전트 종류와 맡은 일, 경과 시간">
+          <span className="dim">└─</span>
+          <span className="part">
+            <span className="ok">●</span>
+            <small>상태</small>
+          </span>
+          <span className="part">
+            <span className="model sonnet">[sonnet]</span>
+            <small>모델</small>
+          </span>
+          <span className="part grow">
+            <span>general-purpose — 초안 작성</span>
+            <small>에이전트 종류 — 맡은 일</small>
+          </span>
+          <span className="part">
+            <span>2m 15s</span>
+            <small>경과 시간</small>
+          </span>
+        </div>
+        <div className="facts">
           <div className="card">
-            <h3>터미널 (TUI)</h3>
-            <p>Claude Code를 실행한 폴더에서 바로 띄웁니다. 터미널을 둘로 나눠 한쪽에 claude, 다른 쪽에 agentree를 두면 좋습니다.</p>
-            <pre>
-              <code>{`agentree           # 이 폴더의 실행 중인 세션
-agentree --all     # 지난 세션까지 모두
-agentree <폴더>    # 다른 폴더`}</code>
-            </pre>
+            <h3>상태 기호</h3>
+            <ul className="marks">
+              <li>
+                <b>●</b>실행 중
+              </li>
+              <li>
+                <b>✓</b>완료. 결과가 돌아왔습니다.
+              </li>
+              <li>
+                <b>○</b>종료. Esc로 멈췄거나 세션이 끝났습니다.
+              </li>
+              <li>
+                <b>?</b>알 수 없음, 또는 부모를 찾지 못함
+              </li>
+            </ul>
           </div>
           <div className="card">
-            <h3>데스크톱 창</h3>
+            <h3>상세 패널</h3>
             <p>
-              작은 창에 같은 트리를 띄웁니다. 📁 버튼이나 o 키로 폴더를 고르고, t 키로 항상 위에 둘 수 있습니다. 마지막 폴더는
-              기억해 둡니다.
+              고른 줄의 모델, 상태, 시간과 함께 무엇을 썼는지 보여줍니다. <code>Bash</code>·<code>Read</code> 같은 도구별 호출
+              횟수, MCP 서버별로 부른 도구, 부른 스킬, 훅 실행과 실패·차단 횟수까지 나옵니다.
+            </p>
+          </div>
+          <div className="card">
+            <h3>대화</h3>
+            <p>
+              <kbd>Enter</kbd>를 누르면 그 세션이나 서브에이전트의 대화를 처음부터 봅니다. 받은 지시, Claude의 답, 도구 호출과
+              결과, 실패한 훅, 중단이 차례로 나옵니다. 긴 도구 결과는 앞부분만 보여줍니다.
             </p>
           </div>
         </div>
@@ -112,22 +278,27 @@ agentree <폴더>    # 다른 폴더`}</code>
 
       <section id="download" className="block">
         <h2>다운로드</h2>
-        <p>
-          설치 파일 하나로 데스크톱 앱과 <code>agentree</code> 명령이 함께 설치됩니다. 앱과 TUI는 새 버전을 확인해 서명을
-          검증한 뒤 업데이트합니다.
+        <p className="release-line">
+          {release ? (
+            <>
+              최신 버전 v{release.version}
+              {release.publishedAt && <> · {formatDate(release.publishedAt)}</>} · <a href={notesUrl}>바뀐 점 보기</a>
+            </>
+          ) : (
+            <>
+              최신 버전 정보를 불러오지 못했습니다. 버튼은 <a href={RELEASES_URL}>GitHub Releases</a>로 연결됩니다.
+            </>
+          )}
         </p>
         <DownloadCards release={release} />
+        <p className="update-note">
+          설치한 뒤에는 앱과 TUI가 새 버전을 알려 줍니다. 업데이트 파일은 서명을 확인한 다음에만 설치합니다.
+        </p>
       </section>
 
-      <section id="start" className="block">
-        <h2>빠른 시작</h2>
-        <ol className="steps">
-          <li>OS에 맞는 파일을 받아 설치합니다. Windows는 설치한 뒤 새로 연 터미널에서 agentree를 쓸 수 있습니다.</li>
-          <li>Claude Code를 실행한 폴더로 이동합니다.</li>
-          <li>
-            <code>agentree</code>를 실행하거나 데스크톱 앱에서 그 폴더를 고릅니다.
-          </li>
-        </ol>
+      <section className="block">
+        <h2>키</h2>
+        <p>TUI와 데스크톱 앱이 같은 키를 씁니다. 앱에서는 줄을 클릭해 고르고, 더블클릭해 접거나 펼칠 수도 있습니다.</p>
         <table className="keys">
           <tbody>
             {KEYS.map(([k, v]) => (
@@ -142,17 +313,21 @@ agentree <폴더>    # 다른 폴더`}</code>
         </table>
       </section>
 
-      <section className="block">
-        <h2>안전하게 만들었습니다</h2>
-        <ul className="plain">
-          <li>Claude Code가 이 컴퓨터에 남기는 기록(~/.claude)을 읽기만 합니다. 기록을 바꾸거나 외부로 보내지 않고, 인터넷에는 새 버전을 확인할 때만 GitHub에 접속합니다.</li>
-          <li>업데이트 파일은 서명을 확인한 뒤에만 설치합니다.</li>
-          <li>Anthropic이 만든 공식 도구가 아닙니다.</li>
-        </ul>
+      <section id="faq" className="block">
+        <h2>자주 묻는 질문</h2>
+        <div className="faq">
+          {FAQ.map(({ q, a }, i) => (
+            <details key={i}>
+              <summary>{q}</summary>
+              {a}
+            </details>
+          ))}
+        </div>
       </section>
 
       <footer className="foot">
-        <a href={REPO_URL}>GitHub 저장소</a>
+        <span>Agentree는 Anthropic이 만든 공식 도구가 아닙니다.</span>
+        <a href={REPO_URL}>GitHub</a>
         <a href={notesUrl}>릴리스 노트</a>
       </footer>
     </main>
