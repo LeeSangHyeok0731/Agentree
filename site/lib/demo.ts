@@ -67,3 +67,74 @@ export function demoRows(step: number): DemoRow[] {
   for (const root of visible.filter((n) => n.parent === null)) walk(root, []);
   return rows;
 }
+
+export interface TimelineRow {
+  id: string;
+  prefix: string;
+  model: Model;
+  label: string;
+  status: "running" | "done";
+  /** 막대 시작 위치 (0~1) */
+  from: number;
+  /** 막대 끝 위치 (0~1) */
+  to: number;
+}
+
+const endAt = (n: DemoNode, step: number) => (n.end !== null && n.end <= step ? n.end : step);
+const subagents = (step: number) => NODES.filter((n) => n.parent !== null && n.start <= step);
+
+/** 타임라인 보기: 첫 서브에이전트가 시작한 때부터 마지막이 끝난(또는 지금) 때까지를 0~1로 놓는다. 세션 줄은 뺀다. */
+export function timelineRows(step: number): TimelineRow[] {
+  const subs = subagents(step);
+  if (subs.length === 0) return [];
+  const begin = Math.min(...subs.map((n) => n.start));
+  const span = Math.max(Math.max(...subs.map((n) => endAt(n, step))) - begin, 1);
+  return demoRows(step)
+    .filter((r) => r.id !== "s")
+    .map((r) => {
+      const n = NODES.find((x) => x.id === r.id) as DemoNode;
+      return {
+        id: r.id,
+        prefix: r.prefix,
+        model: r.model,
+        label: r.label,
+        status: r.status,
+        from: (n.start - begin) / span,
+        to: (endAt(n, step) - begin) / span,
+      };
+    });
+}
+
+export interface DemoSummary {
+  agents: number;
+  /** 동시에 돈 최대 개수 */
+  peak: number;
+  /** 세션 아래 가장 깊은 중첩 */
+  depth: number;
+  models: { model: Model; count: number }[];
+  running: number;
+  done: number;
+}
+
+/** 요약 보기: TUI 요약처럼 서브에이전트 수, 동시 최대, 깊이, 모델별·상태별 수. */
+export function demoSummary(step: number): DemoSummary {
+  const subs = subagents(step);
+  let peak = 0;
+  for (let t = 0; t <= step; t++) {
+    peak = Math.max(peak, subs.filter((n) => n.start <= t && (n.end === null || n.end > t)).length);
+  }
+  const depthOf = (n: DemoNode): number =>
+    n.parent === null ? 0 : 1 + depthOf(NODES.find((x) => x.id === n.parent) as DemoNode);
+  const models = (["opus", "sonnet", "haiku"] as Model[])
+    .map((model) => ({ model, count: subs.filter((n) => n.model === model).length }))
+    .filter((m) => m.count > 0);
+  const done = subs.filter((n) => n.end !== null && n.end <= step).length;
+  return {
+    agents: subs.length,
+    peak,
+    depth: subs.reduce((m, n) => Math.max(m, depthOf(n)), 0),
+    models,
+    running: subs.length - done,
+    done,
+  };
+}
