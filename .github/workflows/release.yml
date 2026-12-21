@@ -74,6 +74,23 @@ jobs:
             tar -czf "dist/$name.tar.gz" -C target/release agentree
           fi
 
+      # TUI가 스스로 업데이트할 때 받는 실행 파일. 앱 업데이트와 같은 키로 서명한다.
+      - name: CLI 업데이트용 실행 파일 서명
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        run: |
+          name="agentree-$VERSION-${{ matrix.platform }}"
+          if [ "$RUNNER_OS" = "Windows" ]; then
+            bin="dist/$name.exe"
+            cp target/release/agentree.exe "$bin"
+          else
+            bin="dist/$name"
+            cp target/release/agentree "$bin"
+          fi
+          (cd desktop-ui && npx tauri signer sign "../$bin")
+          test -s "$bin.sig"
+
       - uses: softprops/action-gh-release@v2
         with:
           draft: true
@@ -92,6 +109,7 @@ jobs:
           path: |
             target/release/bundle/nsis/*-setup.exe.sig
             target/release/bundle/appimage/*.AppImage.sig
+            dist/*.sig
 
   # 앱이 확인하는 latest.json. releases/latest/download/latest.json은 공개된 Release만 가리키므로
   # 초안을 공개해야 업데이트가 나간다.
@@ -134,6 +152,9 @@ jobs:
             platforms: {
               "windows-x86_64": pick("-setup.exe"),
               "linux-x86_64": pick(".AppImage"),
+              // TUI 자기 업데이트용 (crates/tui/src/update.rs)
+              "cli-windows-x86_64": pick("-x86_64-windows.exe"),
+              "cli-linux-x86_64": pick("-x86_64-linux"),
             },
           };
           fs.writeFileSync("latest.json", JSON.stringify(json, null, 2));
