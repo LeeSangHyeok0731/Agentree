@@ -8,6 +8,7 @@ const empty = () => newView({ sessions: [], warnings: 2 }, true);
 describe("폴더 선택 표시", () => {
   it("폴더가 없으면 헤더에 '폴더 선택', 있으면 마지막 두 단계를 보여준다", () => {
     expect(headerHtml("", empty(), false)).toContain("📁 폴더 선택");
+    expect(headerHtml("", empty(), false)).toContain('id="btn-check"');
     const h = headerHtml(["C:", "Users", "me", "work", "proj"].join(String.fromCharCode(92)), empty(), false);
     expect(h).toContain("📁 work/proj");
     expect(h).toContain('id="btn-folder"');

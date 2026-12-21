@@ -114,19 +114,52 @@ function closeConversation(): void {
   convBodyEl.innerHTML = "";
 }
 
-/** 새 버전이 있는지 한 번 확인한다. 오프라인 등으로 실패하면 조용히 넘어간다. */
-async function checkUpdate(): Promise<void> {
-  if (!tauri) return;
+/** "최신 버전입니다"를 보여주는 시간. */
+const LATEST_SHOWN_MS = 5000;
+
+/**
+ * 새 버전이 있는지 확인한다. 켤 때의 확인은 실패해도 조용히 넘어가고,
+ * 버튼으로 확인하면(manual) 진행 상태와 최신 여부, 실패를 보여준다.
+ */
+async function checkUpdate(manual = false): Promise<void> {
+  if (updState.kind === "downloading" || updState.kind === "installing" || updState.kind === "checking") return;
+  if (!tauri) {
+    if (manual) showLatest("개발 화면");
+    return;
+  }
+  if (manual) {
+    updState = { kind: "checking" };
+    draw();
+  }
   try {
     const { check } = await import("@tauri-apps/plugin-updater");
     const u = await check();
-    if (!u) return;
-    pendingUpdate = u;
-    updState = { kind: "available", version: u.version };
-    draw();
-  } catch {
-    // 확인 실패는 알리지 않는다
+    if (u) {
+      pendingUpdate = u;
+      updState = { kind: "available", version: u.version };
+      draw();
+    } else if (manual) {
+      const { getVersion } = await import("@tauri-apps/api/app");
+      showLatest(await getVersion());
+    }
+  } catch (e) {
+    if (manual) {
+      updState = { kind: "check-error", message: String(e) };
+      draw();
+    }
   }
+}
+
+function showLatest(version: string): void {
+  const shown: UpdateState = { kind: "latest", version };
+  updState = shown;
+  draw();
+  setTimeout(() => {
+    if (updState === shown) {
+      updState = { kind: "none" };
+      draw();
+    }
+  }, LATEST_SHOWN_MS);
 }
 
 /** 새 버전을 내려받아 설치하고 앱을 다시 켠다. */
@@ -240,7 +273,9 @@ detailEl.addEventListener("click", (e) => {
 });
 el("btn-conv-close").addEventListener("click", closeConversation);
 updateEl.addEventListener("click", (e) => {
-  if ((e.target as Element).closest("#btn-update")) void installUpdate();
+  const t = e.target as Element;
+  if (t.closest("#btn-update")) void installUpdate();
+  else if (t.closest("#btn-recheck")) void checkUpdate(true);
 });
 headerEl.addEventListener("click", (e) => {
   const id = (e.target as Element).closest("button")?.id;
@@ -254,6 +289,8 @@ headerEl.addEventListener("click", (e) => {
     void pickFolder();
   } else if (id === "btn-top") {
     void toggleTop();
+  } else if (id === "btn-check") {
+    void checkUpdate(true);
   }
 });
 

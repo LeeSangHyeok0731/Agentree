@@ -60,4 +60,9 @@ export type UpdateState =
   | { kind: "available"; version: string }
   | { kind: "downloading"; percent: number | null }
   | { kind: "installing" }
-  | { kind: "error"; message: string };
+  | { kind: "error"; message: string }
+  /** 업데이트 확인 버튼을 눌러 확인하는 중 */
+  | { kind: "checking" }
+  /** 확인했더니 최신. 잠깐 보여주고 감춘다 */
+  | { kind: "latest"; version: string }
+  | { kind: "check-error"; message: string };

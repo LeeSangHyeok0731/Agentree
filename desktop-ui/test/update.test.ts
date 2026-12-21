@@ -23,6 +23,17 @@ describe("업데이트 막대", () => {
     expect(updateBarHtml({ kind: "installing" })).toContain("설치하는 중");
   });
 
+  it("확인 중, 최신, 확인 실패를 보여준다", () => {
+    expect(updateBarHtml({ kind: "checking" })).toContain("확인 중");
+    const latest = updateBarHtml({ kind: "latest", version: "0.3.2" });
+    expect(latest).toContain("최신 버전입니다 (0.3.2)");
+    expect(latest).not.toContain("btn-update");
+    const failed = updateBarHtml({ kind: "check-error", message: "<offline>" });
+    expect(failed).toContain("&#60;offline&#62;");
+    expect(failed).toContain('id="btn-recheck"');
+    expect(failed).not.toContain("btn-update");
+  });
+
   it("실패하면 이유를 이스케이프해 보여주고 다시 시도할 수 있다", () => {
     const h = updateBarHtml({ kind: "error", message: "<net>" });
     expect(h).toContain("&#60;net&#62;");

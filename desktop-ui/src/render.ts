@@ -151,6 +151,7 @@ export function headerHtml(project: string, v: View, onTop: boolean): string {
     `<button id="btn-mode" title="보기 바꾸기 (v)">${MODE_LABEL[v.mode]}</button>` +
     `<button id="btn-active">${v.activeOnly ? "활성만" : "전체"}</button>` +
     `<button id="btn-top" class="${onTop ? "on" : ""}">📌</button>` +
+    `<button id="btn-check" title="업데이트 확인">⟳</button>` +
     `</span>`
   );
 }
@@ -224,5 +225,11 @@ export function updateBarHtml(u: UpdateState): string {
       return `<span>설치하는 중… 끝나면 다시 켜집니다</span>`;
     case "error":
       return `<span class="error" title="${esc(u.message)}">업데이트 실패: ${esc(u.message)}</span><button id="btn-update">다시 시도</button>`;
+    case "checking":
+      return `<span>업데이트 확인 중…</span>`;
+    case "latest":
+      return `<span>최신 버전입니다 (${esc(u.version)})</span>`;
+    case "check-error":
+      return `<span class="error" title="${esc(u.message)}">확인 실패: ${esc(u.message)}</span><button id="btn-recheck">다시 확인</button>`;
   }
 }
