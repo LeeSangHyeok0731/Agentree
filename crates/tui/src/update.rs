@@ -1,0 +1,342 @@
+//! 새 버전 확인과 CLI 자기 교체.
+//!
+//! 데스크톱 앱과 같은 `latest.json`을 읽는다. CLI용 항목은 `cli-<os>-<arch>` 키에 있고,
+//! 앱 업데이트와 같은 키로 서명된 실행 파일 하나를 가리킨다. 받은 파일은 서명을 확인한 뒤
+//! 실행 중인 exe를 `.old`로 비켜 두고 그 자리에 넣는다 (설치 훅과 같은 방식).
+
+use std::fs;
+use std::io;
+use std::path::{Path, PathBuf};
+use std::sync::mpsc::{self, Receiver, Sender};
+use std::thread;
+use std::time::Duration;
+
+use base64::Engine;
+use base64::engine::general_purpose::STANDARD;
+use serde_json::Value;
+
+pub const CURRENT: &str = env!("CARGO_PKG_VERSION");
+/// 앱 설정을 그대로 읽어 공개키와 주소를 한곳에서만 관리한다.
+const TAURI_CONF: &str = include_str!("../../desktop/tauri.conf.json");
+const CHECK_EVERY: Duration = Duration::from_secs(6 * 60 * 60);
+const MAX_DOWNLOAD: u64 = 128 * 1024 * 1024;
+/// 이 환경 변수가 있으면 새 버전을 확인하지 않는다.
+pub const OPT_OUT_ENV: &str = "AGENTREE_NO_UPDATE";
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct Release {
+    pub version: String,
+    pub url: String,
+    pub signature: String,
+}
+
+/// 감시/설치 스레드가 실행 루프에 보내는 소식.
+#[derive(Debug, PartialEq)]
+pub enum Msg {
+    Available(Release),
+    Installed(String),
+    Failed(String),
+}
+
+/// 이 실행 파일을 직접 바꿀 수 있는지.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum InstallKind {
+    SelfReplace,
+    /// 패키지(.deb)처럼 직접 바꾸면 안 되는 경우. 알림만 띄운다.
+    Manual,
+}
+
+/// latest.json에서 이 플랫폼 CLI 항목을 찾는 키.
+pub fn platform_key() -> Option<&'static str> {
+    match (std::env::consts::OS, std::env::consts::ARCH) {
+        ("windows", "x86_64") => Some("cli-windows-x86_64"),
+        ("linux", "x86_64") => Some("cli-linux-x86_64"),
+        _ => None,
+    }
+}
+
+/// "0.3.2" 같은 버전을 비교한다. `-` 뒤(프리릴리스)는 무시한다.
+pub fn is_newer(candidate: &str, current: &str) -> bool {
+    fn parts(v: &str) -> Option<Vec<u64>> {
+        let core = v.trim().trim_start_matches('v').split('-').next()?;
+        core.split('.').map(|p| p.parse().ok()).collect()
+    }
+    match (parts(candidate), parts(current)) {
+        (Some(a), Some(b)) => a > b,
+        _ => false,
+    }
+}
+
+/// latest.json에서 지금보다 새 CLI가 있으면 돌려준다.
+pub fn parse_manifest(json: &str, key: &str, current: &str) -> Result<Option<Release>, String> {
+    let v: Value = serde_json::from_str(json).map_err(|e| format!("latest.json 형식 오류: {e}"))?;
+    let version = v["version"]
+        .as_str()
+        .ok_or("latest.json에 version이 없습니다")?;
+    if !is_newer(version, current) {
+        return Ok(None);
+    }
+    let p = &v["platforms"][key];
+    let (Some(url), Some(signature)) = (p["url"].as_str(), p["signature"].as_str()) else {
+        // 이 플랫폼 CLI가 없는 릴리스(예전 형식)면 알리지 않는다
+        return Ok(None);
+    };
+    Ok(Some(Release {
+        version: version.trim_start_matches('v').to_owned(),
+        url: url.to_owned(),
+        signature: signature.to_owned(),
+    }))
+}
+
+fn conf() -> Value {
+    serde_json::from_str(TAURI_CONF).expect("tauri.conf.json은 올바른 JSON이어야 합니다")
+}
+
+pub fn pubkey() -> String {
+    conf()["plugins"]["updater"]["pubkey"]
+        .as_str()
+        .expect("tauri.conf.json에 updater 공개키가 있어야 합니다")
+        .to_owned()
+}
+
+pub fn endpoint() -> String {
+    conf()["plugins"]["updater"]["endpoints"][0]
+        .as_str()
+        .expect("tauri.conf.json에 updater 주소가 있어야 합니다")
+        .to_owned()
+}
+
+/// Tauri 서명 형식(minisign 문서를 base64로 한 번 더 감싼 것)을 확인한다.
+pub fn verify(data: &[u8], signature_b64: &str, pubkey_b64: &str) -> Result<(), String> {
+    let text = |b64: &str| -> Result<String, String> {
+        let raw = STANDARD
+            .decode(b64.trim())
+            .map_err(|e| format!("base64 오류: {e}"))?;
+        String::from_utf8(raw).map_err(|e| format!("문자열 오류: {e}"))
+    };
+    let pk = minisign_verify::PublicKey::decode(&text(pubkey_b64)?)
+        .map_err(|e| format!("공개키 오류: {e}"))?;
+    let sig = minisign_verify::Signature::decode(&text(signature_b64)?)
+        .map_err(|e| format!("서명 형식 오류: {e}"))?;
+    pk.verify(data, &sig, true)
+        .map_err(|_| "서명이 맞지 않습니다".to_owned())
+}
+
+/// 패키지 관리자가 둔 파일(/usr 아래)은 건드리지 않는다.
+pub fn install_kind(exe: &Path) -> InstallKind {
+    if cfg!(unix) && exe.starts_with("/usr") {
+        InstallKind::Manual
+    } else {
+        InstallKind::SelfReplace
+    }
+}
+
+fn sibling(exe: &Path, suffix: &str) -> PathBuf {
+    let mut name = exe.file_name().unwrap_or_default().to_os_string();
+    name.push(suffix);
+    exe.with_file_name(name)
+}
+
+/// 지난 교체 때 남은 `.old`를 지운다. 실행 중이면 지워지지 않으니 오류는 무시한다.
+pub fn cleanup_old(exe: &Path) {
+    let _ = fs::remove_file(sibling(exe, ".old"));
+}
+
+/// 실행 중인 exe를 새 내용으로 바꾼다. 실행 중인 파일은 덮어쓸 수 없지만 이름은 바꿀 수 있다.
+pub fn replace_exe(exe: &Path, data: &[u8]) -> io::Result<()> {
+    let new = sibling(exe, ".new");
+    let old = sibling(exe, ".old");
+    fs::write(&new, data)?;
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        fs::set_permissions(&new, fs::Permissions::from_mode(0o755))?;
+    }
+    let _ = fs::remove_file(&old);
+    if let Err(e) = fs::rename(exe, &old) {
+        let _ = fs::remove_file(&new);
+        return Err(e);
+    }
+    if let Err(e) = fs::rename(&new, exe) {
+        let _ = fs::rename(&old, exe);
+        let _ = fs::remove_file(&new);
+        return Err(e);
+    }
+    cleanup_old(exe);
+    Ok(())
+}
+
+fn agent(timeout: Duration) -> ureq::Agent {
+    ureq::Agent::config_builder()
+        .timeout_connect(Some(Duration::from_secs(15)))
+        .timeout_global(Some(timeout))
+        .user_agent(concat!("agentree/", env!("CARGO_PKG_VERSION")))
+        .build()
+        .into()
+}
+
+fn fetch_latest(key: &str) -> Result<Option<Release>, String> {
+    let body = agent(Duration::from_secs(30))
+        .get(&endpoint())
+        .call()
+        .and_then(|mut r| r.body_mut().read_to_string())
+        .map_err(|e| format!("확인 실패: {e}"))?;
+    parse_manifest(&body, key, CURRENT)
+}
+
+fn download(url: &str) -> Result<Vec<u8>, String> {
+    agent(Duration::from_secs(10 * 60))
+        .get(url)
+        .call()
+        .and_then(|mut r| r.body_mut().with_config().limit(MAX_DOWNLOAD).read_to_vec())
+        .map_err(|e| format!("받기 실패: {e}"))
+}
+
+fn install(rel: &Release, exe: &Path) -> Result<(), String> {
+    let data = download(&rel.url)?;
+    verify(&data, &rel.signature, &pubkey())?;
+    replace_exe(exe, &data).map_err(|e| format!("교체 실패: {e}"))
+}
+
+/// 백그라운드에서 새 버전을 확인하고 설치한다.
+pub struct Updater {
+    pub kind: InstallKind,
+    exe: PathBuf,
+    tx: Sender<Msg>,
+    pub rx: Receiver<Msg>,
+}
+
+impl Updater {
+    /// 확인을 시작한다. 개발 빌드, 끈 경우, 지원하지 않는 플랫폼이면 None.
+    pub fn start() -> Option<Updater> {
+        if cfg!(debug_assertions) || std::env::var_os(OPT_OUT_ENV).is_some() {
+            return None;
+        }
+        let key = platform_key()?;
+        let exe = std::env::current_exe().ok()?;
+        cleanup_old(&exe);
+        let (tx, rx) = mpsc::channel();
+        let checker = tx.clone();
+        thread::spawn(move || {
+            let mut told: Option<String> = None;
+            loop {
+                // 네트워크 오류는 조용히 넘기고 다음 주기에 다시 본다
+                if let Ok(Some(rel)) = fetch_latest(key)
+                    && told.as_deref() != Some(rel.version.as_str())
+                {
+                    told = Some(rel.version.clone());
+                    if checker.send(Msg::Available(rel)).is_err() {
+                        return;
+                    }
+                }
+                thread::sleep(CHECK_EVERY);
+            }
+        });
+        Some(Updater {
+            kind: install_kind(&exe),
+            exe,
+            tx,
+            rx,
+        })
+    }
+
+    pub fn install(&self, rel: Release) {
+        let (tx, exe) = (self.tx.clone(), self.exe.clone());
+        thread::spawn(move || {
+            let msg = match install(&rel, &exe) {
+                Ok(()) => Msg::Installed(rel.version),
+                Err(e) => Msg::Failed(e),
+            };
+            let _ = tx.send(msg);
+        });
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    // `tauri signer generate`로 만든 시험용 키와 "agentree test binary"의 서명
+    const TEST_PUBKEY: &str = "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IEYxREM4MjM2RUM4NEZBMDIKUldRQytvVHNOb0xjOFJuNTVBVnlwMTZEbEJpYTJaMk5xdXFNN1BMZHRkeW0vUmpiRGtCNGhNSDMK";
+    const TEST_SIG: &str = "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRQytvVHNOb0xjOFhwcTYzd1g4VVgyKytJZ3BybjRMdmZkQ3FVNDcydmdybzgvRDdYalc5bkpZdk9zcnhrNmpHQXZqSWNKOGZQa1lxdzN5dzdKZ3dWcko4VjV5WjAxSXcwPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3ODE0NDY5CWZpbGU6ZGF0YS5iaW4KZW9vMGNrZ2t5a0ZtRHlzVUpYMXlUR05zUjdDbkNob2hReklQY1MxOXFCNFVzZ0kwQTBmTzRhUHMxQms4MGlNYis4bHlOSk5yWnNySjBWemNOVmlmQnc9PQo=";
+    const TEST_DATA: &[u8] = b"agentree test binary";
+
+    #[test]
+    fn compares_versions() {
+        assert!(is_newer("0.3.2", "0.3.1"));
+        assert!(is_newer("v0.10.0", "0.9.9"));
+        assert!(is_newer("1.0.0", "0.99.99"));
+        assert!(!is_newer("0.3.1", "0.3.1"));
+        assert!(!is_newer("0.3.0", "0.3.1"));
+        assert!(!is_newer("garbage", "0.3.1"));
+    }
+
+    fn manifest(version: &str) -> String {
+        format!(
+            r#"{{"version":"{version}","platforms":{{
+                "windows-x86_64":{{"url":"https://x/setup.exe","signature":"s0"}},
+                "cli-windows-x86_64":{{"url":"https://x/agentree.exe","signature":"s1"}}}}}}"#
+        )
+    }
+
+    #[test]
+    fn picks_cli_entry_only_when_newer() {
+        let rel = parse_manifest(&manifest("0.4.0"), "cli-windows-x86_64", "0.3.1")
+            .unwrap()
+            .unwrap();
+        assert_eq!(rel.version, "0.4.0");
+        assert_eq!(rel.url, "https://x/agentree.exe");
+        assert_eq!(rel.signature, "s1");
+        assert_eq!(
+            parse_manifest(&manifest("0.3.1"), "cli-windows-x86_64", "0.3.1"),
+            Ok(None)
+        );
+        // 이 플랫폼 CLI 항목이 없으면 알리지 않는다
+        assert_eq!(
+            parse_manifest(&manifest("0.4.0"), "cli-linux-x86_64", "0.3.1"),
+            Ok(None)
+        );
+        assert!(parse_manifest("not json", "k", "0.3.1").is_err());
+    }
+
+    #[test]
+    fn verifies_tauri_signatures() {
+        assert_eq!(verify(TEST_DATA, TEST_SIG, TEST_PUBKEY), Ok(()));
+        assert!(verify(b"tampered", TEST_SIG, TEST_PUBKEY).is_err());
+        // 앱 공개키와 다른 키로 서명된 파일은 거부한다
+        assert!(verify(TEST_DATA, TEST_SIG, &pubkey()).is_err());
+    }
+
+    #[test]
+    fn reads_pubkey_and_endpoint_from_app_config() {
+        assert!(!pubkey().is_empty());
+        assert!(endpoint().ends_with("/latest.json"));
+    }
+
+    #[test]
+    fn replaces_file_and_cleans_old() {
+        let dir = std::env::temp_dir().join(format!("agentree-update-{}", std::process::id()));
+        fs::create_dir_all(&dir).unwrap();
+        let exe = dir.join("agentree.exe");
+        fs::write(&exe, b"old").unwrap();
+        replace_exe(&exe, b"new").unwrap();
+        assert_eq!(fs::read(&exe).unwrap(), b"new");
+        assert!(!sibling(&exe, ".old").exists());
+        assert!(!sibling(&exe, ".new").exists());
+        fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn package_installs_are_manual() {
+        if cfg!(unix) {
+            assert_eq!(
+                install_kind(Path::new("/usr/bin/agentree")),
+                InstallKind::Manual
+            );
+        }
+        assert_eq!(
+            install_kind(Path::new("/home/u/.local/bin/agentree")),
+            InstallKind::SelfReplace
+        );
+    }
+}
