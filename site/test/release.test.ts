@@ -1,5 +1,12 @@
 import { describe, expect, it, vi } from "vitest";
-import { KIND_INFO, fetchLatestRelease, primaryDownload, toLatestRelease, type GithubRelease } from "../lib/release";
+import {
+  KIND_INFO,
+  cardFiles,
+  fetchLatestRelease,
+  primaryDownload,
+  toLatestRelease,
+  type GithubRelease,
+} from "../lib/release";
 
 const asset = (name: string, size = 1) => ({ name, size, browser_download_url: `https://example.com/${name}` });
 
@@ -84,5 +91,22 @@ describe("fetchLatestRelease", () => {
 describe("KIND_INFO", () => {
   it(".deb 설치 안내에 파일 이름이 들어간다", () => {
     expect(KIND_INFO["linux-deb"].install("Agentree_0.3.2_amd64.deb")).toContain("./Agentree_0.3.2_amd64.deb");
+  });
+});
+
+describe("cardFiles", () => {
+  it("카드마다 들어갈 파일을 나눈다", () => {
+    const f = cardFiles(toLatestRelease(RELEASE));
+    expect(f.windows?.name).toBe("Agentree_0.3.2_x64-setup.exe");
+    expect(f.deb?.name).toBe("Agentree_0.3.2_amd64.deb");
+    expect(f.appImage?.name).toBe("Agentree_0.3.2_amd64.AppImage");
+    expect(f.cli.map((d) => d.name)).toEqual([
+      "agentree-0.3.2-x86_64-windows.zip",
+      "agentree-0.3.2-x86_64-linux.tar.gz",
+    ]);
+  });
+
+  it("Release를 못 읽으면 모두 비어 있다", () => {
+    expect(cardFiles(null)).toEqual({ windows: null, deb: null, appImage: null, cli: [] });
   });
 });

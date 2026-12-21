@@ -1,6 +1,6 @@
 import Image from "next/image";
 import { DownloadButton } from "../components/DownloadButton";
-import { DownloadTable } from "../components/DownloadTable";
+import { DownloadCards } from "../components/DownloadCards";
 import { TreeDemo } from "../components/TreeDemo";
 import { formatDate } from "../lib/format";
 import { REPO_URL, RELEASES_URL, fetchLatestRelease } from "../lib/release";
@@ -116,7 +116,7 @@ agentree <폴더>    # 다른 폴더`}</code>
           설치 파일 하나로 데스크톱 앱과 <code>agentree</code> 명령이 함께 설치됩니다. 앱과 TUI는 새 버전을 확인해 서명을
           검증한 뒤 업데이트합니다.
         </p>
-        <DownloadTable release={release} />
+        <DownloadCards release={release} />
       </section>
 
       <section id="start" className="block">

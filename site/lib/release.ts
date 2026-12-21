@@ -115,3 +115,21 @@ export function primaryDownload(release: LatestRelease | null, platform: Platfor
   const kind: AssetKind | null = platform === "windows" ? "windows-setup" : platform === "linux" ? "linux-deb" : null;
   return kind ? (release.downloads.find((d) => d.kind === kind) ?? null) : null;
 }
+
+/** 다운로드 카드에 들어갈 파일. 없는 파일은 null. */
+export interface CardFiles {
+  windows: Download | null;
+  deb: Download | null;
+  appImage: Download | null;
+  cli: Download[];
+}
+
+export function cardFiles(release: LatestRelease | null): CardFiles {
+  const pick = (kind: AssetKind) => release?.downloads.find((d) => d.kind === kind) ?? null;
+  return {
+    windows: pick("windows-setup"),
+    deb: pick("linux-deb"),
+    appImage: pick("linux-appimage"),
+    cli: release?.downloads.filter((d) => d.kind === "cli-windows" || d.kind === "cli-linux") ?? [],
+  };
+}
