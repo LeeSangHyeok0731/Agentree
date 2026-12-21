@@ -48,7 +48,6 @@ export function DownloadCards({ release }: { release: LatestRelease | null }) {
   }, []);
 
   const f = cardFiles(release);
-  const debName = f.deb?.name ?? "Agentree_<버전>_amd64.deb";
   const mine = (p: Platform) => (platform === p ? " mine" : "");
   const badge = (p: Platform) => platform === p && <span className="badge">내 컴퓨터</span>;
 
@@ -60,7 +59,7 @@ export function DownloadCards({ release }: { release: LatestRelease | null }) {
             <h3>Windows</h3>
             {badge("windows")}
           </header>
-          <p className="os-note">Windows 10 이상, 64비트</p>
+          <p className="os-note">64비트 Windows</p>
           <FileButton file={f.windows} label="설치 파일 받기" />
           <ol className="os-steps">
             <li>
@@ -86,8 +85,16 @@ export function DownloadCards({ release }: { release: LatestRelease | null }) {
           <FileButton file={f.deb} label=".deb 받기" />
           <ol className="os-steps">
             <li>
-              받은 폴더에서 설치합니다.
-              <CopyLine text={KIND_INFO["linux-deb"].install(debName)} />
+              {f.deb ? (
+                <>
+                  파일을 받은 폴더에서 아래 명령으로 설치합니다.
+                  <CopyLine text={KIND_INFO["linux-deb"].install(f.deb.name)} />
+                </>
+              ) : (
+                <>
+                  받은 .deb 파일이 있는 폴더에서 <code>sudo apt install ./파일이름.deb</code>로 설치합니다.
+                </>
+              )}
             </li>
             <li>
               Claude Code를 쓰는 폴더에서 <code>agentree</code>를 실행합니다.
@@ -113,7 +120,7 @@ export function DownloadCards({ release }: { release: LatestRelease | null }) {
         </article>
       </div>
 
-      {f.cli.length > 0 && (
+      {f.cli.length > 0 ? (
         <details className="cli-only">
           <summary>터미널(TUI)만 쓰기</summary>
           <p>
@@ -128,6 +135,10 @@ export function DownloadCards({ release }: { release: LatestRelease | null }) {
             ))}
           </ul>
         </details>
+      ) : (
+        <p className="os-alt">
+          터미널(TUI)만 쓰려면 <a href={RELEASES_URL}>GitHub Releases</a>에서 압축 파일을 받으세요.
+        </p>
       )}
     </>
   );

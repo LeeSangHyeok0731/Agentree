@@ -21,9 +21,11 @@ export function DownloadButton({ release }: { release: LatestRelease | null }) {
       <a className="btn primary" href={main ? main.url : all}>
         {main ? (main.kind === "windows-setup" ? "Windows 설치 파일 받기" : "Linux .deb 받기") : "다운로드"}
       </a>
-      <a className="btn" href={all}>
-        {main ? "다른 OS · 터미널용만" : "모든 파일 보기"}
-      </a>
+      {main && (
+        <a className="btn" href={all}>
+          다른 OS용 파일 보기
+        </a>
+      )}
       <p className="cta-meta">
         {main
           ? `${main.name} · ${formatBytes(main.size)}`

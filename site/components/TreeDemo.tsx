@@ -93,7 +93,8 @@ export function TreeDemo() {
   }, []);
 
   const onKey = (e: KeyboardEvent) => {
-    if (e.key !== "v" && e.key !== "V") return;
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    if (e.key !== "v" && e.key !== "V" && e.code !== "KeyV") return;
     e.preventDefault();
     setView((v) => VIEWS[(VIEWS.findIndex(([k]) => k === v) + 1) % VIEWS.length][0]);
   };
@@ -106,8 +107,11 @@ export function TreeDemo() {
           {VIEWS.map(([k, name]) => (
             <button
               key={k}
+              id={`demo-tab-${k}`}
               type="button"
               role="tab"
+              aria-controls="demo-panel"
+              tabIndex={view === k ? 0 : -1}
               aria-selected={view === k}
               className={view === k ? "on" : ""}
               onClick={() => setView(k)}
@@ -117,7 +121,7 @@ export function TreeDemo() {
           ))}
         </div>
       </div>
-      <div className="demo-body" role="tabpanel">
+      <div className="demo-body" role="tabpanel" id="demo-panel" aria-labelledby={`demo-tab-${view}`}>
         {view === "tree" && <Tree step={step} />}
         {view === "timeline" && <Timeline step={step} />}
         {view === "summary" && <Summary step={step} />}

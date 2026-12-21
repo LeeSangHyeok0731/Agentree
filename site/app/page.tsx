@@ -70,7 +70,7 @@ const FAQ: { q: ReactNode; a: ReactNode }[] = [
     a: (
       <p>
         아니요. Agentree는 Claude Code가 이 컴퓨터에 남기는 <code>~/.claude</code> 아래 기록을 읽기만 하고, 바꾸거나 어디로
-        보내지 않습니다. 인터넷에 접속하는 건 GitHub에서 새 버전을 확인할 때뿐입니다.
+        보내지 않습니다. 인터넷에 접속하는 건 GitHub에서 새 버전을 확인하고 내려받을 때뿐입니다.
       </p>
     ),
   },
@@ -85,7 +85,7 @@ const FAQ: { q: ReactNode; a: ReactNode }[] = [
         </p>
         <p>
           .deb로 설치했다면 자동으로 바뀌지 않으니 새 .deb를 받아 다시 설치하세요. TUI의 확인을 끄려면 환경 변수{" "}
-          <code>AGENTREE_NO_UPDATE=1</code>을 설정합니다.
+          <code>AGENTREE_NO_UPDATE=1</code>을 설정합니다. 0.2.0 이하를 쓰고 있다면 한 번은 새 버전을 직접 설치해야 합니다.
         </p>
       </>
     ),
@@ -148,7 +148,7 @@ export default async function Home() {
               <div>
                 <span className="dim">~/work/my-app</span>
                 {"\n> 로그인 기능 추가해 줘\n\n"}
-                <span className="dim">  서브에이전트 2개 실행 중…</span>
+                <span className="dim">  …작업 중</span>
               </div>
               <div>
                 <span className="ok">●</span> <span className="model opus">[opus]</span>로그인 기능{"\n"}
@@ -161,7 +161,7 @@ export default async function Home() {
             <h3>claude 옆에 띄워 두기</h3>
             <p>
               터미널을 둘로 나눠 한쪽에서 <code>claude</code>로 일을 시키고, 다른 쪽에 <code>agentree</code>를 띄워 둡니다.
-              Claude가 Explore 에이전트 셋을 동시에 띄우면 세 줄이 생기고, 끝나는 대로 ●가 ✓로 바뀝니다.
+              Claude가 서브에이전트를 띄우면 그만큼 줄이 생기고, 하나씩 끝날 때마다 ●가 ✓로 바뀝니다.
             </p>
           </article>
 
@@ -186,7 +186,7 @@ export default async function Home() {
             <h3>다른 일 하면서 작은 창으로 보기</h3>
             <p>
               긴 작업을 맡겨 두고 에디터나 브라우저로 넘어갈 때는 데스크톱 앱이 편합니다. <kbd>t</kbd>를 누르면 창이 항상
-              위에 떠 있으니, 화면 구석에 작게 두고 ●가 모두 ✓로 바뀌었는지만 보면 됩니다.
+              위에 떠 있으니, 화면 구석에 작게 두고 서브에이전트가 모두 ✓로 바뀌었는지만 보면 됩니다.
             </p>
           </article>
 
@@ -212,7 +212,7 @@ export default async function Home() {
             </div>
             <h3>끝나고 돌아보기</h3>
             <p>
-              작업이 끝나면 <kbd>v</kbd>로 타임라인을 엽니다. 몇 개가 동시에 돌았는지, 어느 에이전트가 오래 걸렸는지 막대
+              작업이 끝나면 <kbd>v</kbd>로 타임라인을 엽니다. Claude Code를 이미 닫았다면 <kbd>a</kbd>로 지난 세션까지 보이게 한 뒤 엽니다. 몇 개가 동시에 돌았는지, 어느 에이전트가 오래 걸렸는지 막대
               길이로 보입니다. 궁금한 줄에서 <kbd>Enter</kbd>를 누르면 그 에이전트가 받은 지시와 답, 도구 호출을 순서대로
               읽을 수 있습니다.
             </p>
@@ -252,7 +252,7 @@ export default async function Home() {
                 <b>✓</b>완료. 결과가 돌아왔습니다.
               </li>
               <li>
-                <b>○</b>종료. Esc로 멈췄거나 세션이 끝났습니다.
+                <b>○</b>종료. 서브에이전트는 Esc로 멈췄거나 세션이 끝난 것, 세션은 Claude Code를 닫은 것입니다.
               </li>
               <li>
                 <b>?</b>알 수 없음, 또는 부모를 찾지 못함
@@ -292,7 +292,7 @@ export default async function Home() {
         </p>
         <DownloadCards release={release} />
         <p className="update-note">
-          설치한 뒤에는 앱과 TUI가 새 버전을 알려 줍니다. 업데이트 파일은 서명을 확인한 다음에만 설치합니다.
+          설치한 뒤에는 앱과 TUI가 새 버전을 알려 줍니다. 업데이트 파일은 서명을 확인한 다음에만 설치합니다. .deb로 설치했다면 새 .deb를 직접 받아 설치하세요.
         </p>
       </section>
 
