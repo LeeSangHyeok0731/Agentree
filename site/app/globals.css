@@ -164,7 +164,7 @@ main { max-width: 1120px; margin: 0 auto; padding: 0 24px; }
 .pg-msg.claude .pg-who { color: var(--opus); }
 .pg-msg.tool { color: var(--dim); }
 .pg-help { padding: 6px 14px; border-top: 1px solid var(--border); color: var(--dim); font-size: 12px; white-space: pre; overflow: hidden; }
-.pg-hint { position: absolute; right: 12px; top: 44px; padding: 3px 10px; border: 1px solid var(--line); border-radius: 999px; background: var(--bg); color: var(--dim); font-size: 12px; pointer-events: none; }
+.pg-hint { position: absolute; right: 12px; bottom: 40px; padding: 3px 10px; border: 1px solid var(--line); border-radius: 999px; background: var(--bg); color: var(--dim); font-size: 12px; pointer-events: none; }
 .pg-screen:focus .pg-hint { display: none; }
 .pg-keys { margin: 0; }
 .pg-keys tr { transition: background-color 0.3s; }
