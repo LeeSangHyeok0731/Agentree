@@ -97,7 +97,7 @@ export default async function Home() {
             <pre>
               <code>{`agentree           # 이 폴더의 실행 중인 세션
 agentree --all     # 지난 세션까지 모두
-agentree <폴더>     # 다른 폴더`}</code>
+agentree <폴더>    # 다른 폴더`}</code>
             </pre>
           </div>
           <div className="card">
@@ -145,7 +145,7 @@ agentree <폴더>     # 다른 폴더`}</code>
       <section className="block">
         <h2>안전하게 만들었습니다</h2>
         <ul className="plain">
-          <li>Claude Code가 이 컴퓨터에 남기는 기록(~/.claude)을 읽기만 합니다. 아무것도 바꾸거나 외부로 보내지 않습니다.</li>
+          <li>Claude Code가 이 컴퓨터에 남기는 기록(~/.claude)을 읽기만 합니다. 기록을 바꾸거나 외부로 보내지 않고, 인터넷에는 새 버전을 확인할 때만 GitHub에 접속합니다.</li>
           <li>업데이트 파일은 서명을 확인한 뒤에만 설치합니다.</li>
           <li>Anthropic이 만든 공식 도구가 아닙니다.</li>
         </ul>

@@ -96,6 +96,7 @@ export async function fetchLatestRelease(
         Accept: "application/vnd.github+json",
         ...(token ? { Authorization: `Bearer ${token}` } : {}),
       },
+      signal: AbortSignal.timeout(15000),
     });
     if (!res.ok) {
       console.warn(`최신 Release를 읽지 못했습니다: HTTP ${res.status}`);

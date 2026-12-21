@@ -9,11 +9,14 @@ const STILL_STEP = 5;
 
 /** 실제 TUI처럼 생긴 트리. 서브에이전트가 생기고 끝나는 모습을 반복한다. */
 export function TreeDemo() {
-  const [step, setStep] = useState(STILL_STEP);
+  // 서버와 첫 클라이언트 렌더가 같도록 0으로 시작하고, 움직임 줄이기 설정이면 effect에서 전체 트리로 바꾼다.
+  const [step, setStep] = useState(0);
 
   useEffect(() => {
-    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-    setStep(0);
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      setStep(STILL_STEP);
+      return;
+    }
     const t = setInterval(() => setStep((s) => (s + 1) % DEMO_STEPS), STEP_MS);
     return () => clearInterval(t);
   }, []);
