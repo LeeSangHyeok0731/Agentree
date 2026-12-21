@@ -2,22 +2,11 @@ import Image from "next/image";
 import type { ReactNode } from "react";
 import { DownloadButton } from "../components/DownloadButton";
 import { DownloadCards } from "../components/DownloadCards";
+import { Playground } from "../components/Playground";
 import { TreeDemo } from "../components/TreeDemo";
 import { formatDate } from "../lib/format";
 import { REPO_URL, RELEASES_URL, fetchLatestRelease } from "../lib/release";
 import logo from "./logo.png";
-
-const KEYS: [string, string][] = [
-  ["↑ ↓", "이동"],
-  ["← →", "접기 / 펼치기"],
-  ["a", "실행 중인 것만 / 전체"],
-  ["v", "트리 → 타임라인 → 요약"],
-  ["Enter", "대화 보기 (Esc로 닫기)"],
-  ["o", "폴더 고르기 (데스크톱)"],
-  ["t", "항상 위 (데스크톱)"],
-  ["c / u", "업데이트 확인 / 설치 (TUI)"],
-  ["q", "종료"],
-];
 
 const FAQ: { q: ReactNode; a: ReactNode }[] = [
   {
@@ -114,6 +103,7 @@ export default async function Home() {
         </a>
         <nav>
           <a href="#use">쓰는 법</a>
+          <a href="#try">해 보기</a>
           <a href="#faq">질문</a>
           <a href="#download">다운로드</a>
           <a href={REPO_URL}>GitHub</a>
@@ -296,21 +286,14 @@ export default async function Home() {
         </p>
       </section>
 
-      <section className="block">
-        <h2>키</h2>
-        <p>TUI와 데스크톱 앱이 같은 키를 씁니다. 앱에서는 줄을 클릭해 고르고, 더블클릭해 접거나 펼칠 수도 있습니다.</p>
-        <table className="keys">
-          <tbody>
-            {KEYS.map(([k, v]) => (
-              <tr key={k}>
-                <td>
-                  <kbd>{k}</kbd>
-                </td>
-                <td>{v}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+      <section id="try" className="block">
+        <h2>직접 해 보기</h2>
+        <p>
+          아래 화면은 실제 TUI와 같은 키로 움직입니다. 화면을 클릭한 뒤 화살표로 줄을 고르고, Enter로 그 에이전트의 대화를
+          열어 보세요. 오른쪽 표의 키를 눌러도 됩니다. 줄을 클릭하면 고르고, 더블클릭하면 접히거나 펼쳐집니다(데스크톱 앱도
+          같습니다).
+        </p>
+        <Playground />
       </section>
 
       <section id="faq" className="block">
