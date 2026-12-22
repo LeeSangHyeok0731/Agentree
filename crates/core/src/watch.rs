@@ -1,5 +1,6 @@
 use std::path::{Path, PathBuf};
 use std::sync::mpsc::{self, Receiver, RecvTimeoutError, Sender};
+use std::sync::{Arc, Mutex, Weak};
 use std::thread;
 use std::time::{Duration, Instant};
 
@@ -30,8 +31,9 @@ pub enum WatchError {
 }
 
 /// 살아 있는 동안 감시가 계속된다. drop하면 감시 스레드도 끝난다.
+/// 감시 스레드는 약한 참조만 들고 있어서, 이것이 drop되면 파일 감시도 닫힌다.
 pub struct Watcher {
-    _fs: notify::RecommendedWatcher,
+    _fs: Arc<Mutex<notify::RecommendedWatcher>>,
 }
 
 /// `~/.claude/projects`를 기준으로 project_dir의 세션을 감시한다.
@@ -52,11 +54,15 @@ pub fn start_with_root(
 
     // 감시를 먼저 등록한 뒤 초기 스캔을 한다. 그 사이에 쓰인 파일도 이벤트로 다시 들어오고,
     // touch는 바이트 오프셋 덕분에 같은 내용을 두 번 읽어도 안전하다.
+    // 기록 폴더를 이미 알면 그 폴더만 감시해서, 다른 프로젝트의 쓰기에 깨지 않게 한다.
+    // 모르면 루트 전체를 감시하다가, 찾는 순간 그 폴더로 좁힌다.
     let (fs_tx, fs_rx) = mpsc::channel::<notify::Result<notify::Event>>();
     let mut fs = notify::recommended_watcher(fs_tx)?;
-    fs.watch(root, RecursiveMode::Recursive)?;
+    let log_dir = locate::find_log_dir(root, &project_dir);
+    fs.watch(log_dir.as_deref().unwrap_or(root), RecursiveMode::Recursive)?;
+    let fs = Arc::new(Mutex::new(fs));
 
-    let store = locate::find_log_dir(root, &project_dir).map(|dir| {
+    let store = log_dir.map(|dir| {
         let mut s = Store::new(dir);
         s.scan();
         s
@@ -73,7 +79,8 @@ pub fn start_with_root(
         target: locate::normalize_path(&project_dir.to_string_lossy()),
     };
     let initial = snapshot.clone();
-    thread::spawn(move || worker(fs_rx, tx, store, initial, ctx));
+    let weak = Arc::downgrade(&fs);
+    thread::spawn(move || worker(fs_rx, tx, store, initial, ctx, weak));
     Ok((Watcher { _fs: fs }, snapshot, rx))
 }
 
@@ -90,6 +97,7 @@ fn worker(
     mut store: Option<Store>,
     mut last: Snapshot,
     ctx: Context,
+    fs: Weak<Mutex<notify::RecommendedWatcher>>,
 ) {
     let mut pending: Vec<PathBuf> = Vec::new();
     let mut rescan = false;
@@ -127,8 +135,12 @@ fn worker(
         }
 
         let paths = std::mem::take(&mut pending);
+        let had_store = store.is_some();
         let changed = process_batch(&mut store, paths, rescan, &ctx);
         rescan = false;
+        if !had_store && let Some(s) = store.as_ref() {
+            narrow_watch(&fs, &ctx.root, s.log_dir());
+        }
 
         // 관련 파일이 바뀌었거나 시간 기반 상태 갱신 시점일 때만 다시 계산한다
         if !changed && !tick_due {
@@ -143,6 +155,16 @@ fn worker(
             }
         }
         last = next;
+    }
+}
+
+/// 루트 전체 감시를 기록 폴더 감시로 바꾼다. 빈틈이 없도록 새 감시를 먼저 건다.
+/// 실패하면 루트 감시를 그대로 둔다(느릴 뿐 틀리지는 않는다).
+fn narrow_watch(fs: &Weak<Mutex<notify::RecommendedWatcher>>, root: &Path, log_dir: &Path) {
+    let Some(fs) = fs.upgrade() else { return };
+    let mut fs = fs.lock().unwrap_or_else(|e| e.into_inner());
+    if fs.watch(log_dir, RecursiveMode::Recursive).is_ok() {
+        let _ = fs.unwatch(root);
     }
 }
 
@@ -342,10 +364,25 @@ mod tests {
         assert!(snap.sessions.is_empty());
 
         let cwd = fx.cwd();
-        fx.append_session("s", &[assistant(&cwd, 0, "claude-opus-5-5", "m1", None)]);
+        fx.append_session(
+            "s",
+            &[assistant(&cwd, 0, "claude-opus-5-5", "m1", Some("t1"))],
+        );
         wait_for(
             &rx,
             |e| matches!(e, Event::NodeAdded { parent: None, node } if node.id == "s"),
+        );
+
+        // 감시를 기록 폴더로 좁힌 뒤에도 그 안의 변경은 계속 들어온다
+        fx.append_subagent(
+            "s",
+            "a1",
+            &[assistant(&cwd, 1, "claude-haiku-5-5", "m2", None)],
+        );
+        fx.write_meta("s", "a1", &meta("t1", None, false, false));
+        wait_for(
+            &rx,
+            |e| matches!(e, Event::NodeAdded { node, .. } if node.id == "a1"),
         );
     }
 }
