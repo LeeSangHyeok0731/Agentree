@@ -162,7 +162,7 @@ fn worker(
 /// 실패하면 루트 감시를 그대로 둔다(느릴 뿐 틀리지는 않는다).
 fn narrow_watch(fs: &Weak<Mutex<notify::RecommendedWatcher>>, root: &Path, log_dir: &Path) {
     let Some(fs) = fs.upgrade() else { return };
-    let mut fs = fs.lock().unwrap_or_else(|e| e.into_inner());
+    let mut fs = fs.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
     if fs.watch(log_dir, RecursiveMode::Recursive).is_ok() {
         let _ = fs.unwatch(root);
     }
@@ -254,7 +254,7 @@ mod tests {
             let left = deadline.saturating_duration_since(Instant::now());
             match rx.recv_timeout(left) {
                 Ok(e) if pred(&e) => return e,
-                Ok(_) => continue,
+                Ok(_) => {}
                 Err(e) => panic!("기다리던 이벤트가 오지 않음: {e:?}"),
             }
         }

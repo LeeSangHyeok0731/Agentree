@@ -1,4 +1,4 @@
-#![allow(dead_code)]
+#![allow(dead_code, reason = "모듈마다 필요한 도구만 골라 쓴다")]
 //! 테스트용 가짜 기록 생성 도구. 실제 사용자 기록은 쓰지 않는다.
 use std::io::Write;
 use std::path::{Path, PathBuf};

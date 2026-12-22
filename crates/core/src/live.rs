@@ -77,13 +77,19 @@ pub fn process_alive(pid: u32, proc_start: Option<u64>) -> bool {
             return false;
         }
         let mut code = 0u32;
-        let running = GetExitCodeProcess(h, &mut code) != 0 && code == STILL_ACTIVE as u32;
+        let running = GetExitCodeProcess(h, &raw mut code) != 0 && code == STILL_ACTIVE as u32;
         let zero = || FILETIME {
             dwLowDateTime: 0,
             dwHighDateTime: 0,
         };
         let (mut created, mut exited, mut kernel, mut user) = (zero(), zero(), zero(), zero());
-        let times = GetProcessTimes(h, &mut created, &mut exited, &mut kernel, &mut user) != 0;
+        let times = GetProcessTimes(
+            h,
+            &raw mut created,
+            &raw mut exited,
+            &raw mut kernel,
+            &raw mut user,
+        ) != 0;
         CloseHandle(h);
         if !running {
             return false;

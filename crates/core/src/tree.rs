@@ -140,7 +140,7 @@ fn build_subtree(ctx: &Ctx, parent_id: &str, placed: &mut HashSet<String>) -> Ve
 
 fn fill_from_transcript(n: &mut Node, t: &Transcript) {
     n.model = t.model().map(str::to_owned);
-    n.model_history = t.model_history.clone();
+    n.model_history.clone_from(&t.model_history);
     n.started_at = t.started_at;
     n.last_active_at = t.last_active_at;
     n.tokens = t.tokens;
@@ -178,8 +178,8 @@ fn subagent_node(id: &str, sub: &SubagentState, orphan: bool, ctx: &Ctx) -> Node
         fill_from_transcript(&mut n, &log.transcript);
     }
     if let Some(m) = &sub.meta {
-        n.agent_type = m.agent_type.clone();
-        n.description = m.description.clone();
+        n.agent_type.clone_from(&m.agent_type);
+        n.description.clone_from(&m.description);
         if let Some(model) = &m.model {
             n.model = Some(model.clone());
         }
@@ -208,7 +208,7 @@ fn subagent_status(
     let answered = meta
         .and_then(|m| m.tool_use_id.as_deref())
         .is_some_and(|id| results.contains(id));
-    let background = meta.is_some_and(|m| m.is_background());
+    let background = meta.is_some_and(super::meta::SubagentMeta::is_background);
     if answered && !background {
         return Status::Done;
     }

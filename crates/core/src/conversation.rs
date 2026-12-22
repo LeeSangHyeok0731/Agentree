@@ -177,7 +177,7 @@ fn parse(v: &Value, tool_names: &mut HashMap<String, String>, out: &mut Vec<Entr
                     for b in blocks {
                         match b.get("type").and_then(Value::as_str) {
                             Some("text") => {
-                                user_text(b.get("text").and_then(Value::as_str).unwrap_or(""), out)
+                                user_text(b.get("text").and_then(Value::as_str).unwrap_or(""), out);
                             }
                             Some("tool_result") => {
                                 let id = b.get("tool_use_id").and_then(Value::as_str).unwrap_or("");

@@ -768,7 +768,7 @@ mod tests {
         assert!(app.rows().iter().all(|r| !r.collapsed));
     }
 
-    fn with_status(mut n: Node, s: agentree_core::Status) -> Node {
+    fn with_status(mut n: Node, s: Status) -> Node {
         n.status = s;
         n
     }
@@ -851,7 +851,7 @@ mod tests {
         app.handle_key(Key::Down);
         assert_eq!(selected(&app), "a2");
         let mut done = Node::new("a2", NodeKind::Subagent);
-        done.status = agentree_core::Status::Done;
+        done.status = Status::Done;
         app.apply(&Event::NodeUpdated { node: done }, Instant::now());
         // s1 가지 전체가 비활성이 되므로 s2만 남는다
         assert_eq!(ids(&app), ["s2"]);
@@ -863,7 +863,7 @@ mod tests {
         let app = mixed(true);
         assert_eq!(selected(&app), "s1");
         let mut only_ended = Node::new("x", NodeKind::Session);
-        only_ended.status = agentree_core::Status::Ended;
+        only_ended.status = Status::Ended;
         let empty = App::new(
             "p",
             Snapshot {

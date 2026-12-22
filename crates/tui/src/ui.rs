@@ -77,7 +77,6 @@ const UPDATE_ERROR_CHARS: usize = 40;
 pub fn update_notice(state: &UpdateState, now: Instant) -> Option<String> {
     let recent = |t: &Instant| now.saturating_duration_since(*t) < UPDATE_RESULT_FOR;
     Some(match state {
-        UpdateState::Idle => return None,
         UpdateState::Checking => "업데이트 확인 중… ".to_owned(),
         UpdateState::UpToDate(t) if recent(t) => {
             format!("최신 버전입니다 (v{}) ", crate::update::CURRENT)
@@ -85,7 +84,7 @@ pub fn update_notice(state: &UpdateState, now: Instant) -> Option<String> {
         UpdateState::Disabled(t) if recent(t) => {
             "이 빌드에서는 업데이트를 확인하지 않습니다 ".to_owned()
         }
-        UpdateState::UpToDate(_) | UpdateState::Disabled(_) => return None,
+        UpdateState::Idle | UpdateState::UpToDate(_) | UpdateState::Disabled(_) => return None,
         UpdateState::CheckFailed(e) => format!("확인 실패: {} · c 다시 확인 ", shorten(e)),
         UpdateState::Available(r) => format!("새 버전 v{} · u 업데이트 ", r.version),
         UpdateState::Manual(v) => format!("새 버전 v{v} · Release에서 받아 설치하세요 "),
@@ -619,7 +618,11 @@ mod tests {
         (0..h)
             .map(|y| {
                 (0..w)
-                    .map(|x| buf.cell((x, y)).map(|c| c.symbol()).unwrap_or(""))
+                    .map(|x| {
+                        buf.cell((x, y))
+                            .map(ratatui::buffer::Cell::symbol)
+                            .unwrap_or("")
+                    })
                     .collect()
             })
             .collect()

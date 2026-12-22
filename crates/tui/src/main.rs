@@ -61,7 +61,7 @@ fn main() -> ExitCode {
             match serde_json::to_string(&ev) {
                 Ok(line) => {
                     if writeln!(stdout, "{line}")
-                        .and_then(|_| stdout.flush())
+                        .and_then(|()| stdout.flush())
                         .is_err()
                     {
                         break;

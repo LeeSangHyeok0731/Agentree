@@ -21,7 +21,7 @@ use serde_json::Value;
 pub const CURRENT: &str = env!("CARGO_PKG_VERSION");
 /// 앱 설정을 그대로 읽어 공개키와 주소를 한곳에서만 관리한다.
 const TAURI_CONF: &str = include_str!("../../desktop/tauri.conf.json");
-const CHECK_EVERY: Duration = Duration::from_secs(6 * 60 * 60);
+const CHECK_EVERY: Duration = Duration::from_hours(6);
 const MAX_DOWNLOAD: u64 = 128 * 1024 * 1024;
 /// 이 환경 변수가 있으면 새 버전을 확인하지 않는다.
 pub const OPT_OUT_ENV: &str = "AGENTREE_NO_UPDATE";
@@ -98,10 +98,18 @@ pub fn parse_manifest(json: &str, key: &str, current: &str) -> Result<Option<Rel
     }))
 }
 
+#[expect(
+    clippy::expect_used,
+    reason = "컴파일할 때 넣은 설정이라 테스트로 확인된다"
+)]
 fn conf() -> Value {
     serde_json::from_str(TAURI_CONF).expect("tauri.conf.json은 올바른 JSON이어야 합니다")
 }
 
+#[expect(
+    clippy::expect_used,
+    reason = "컴파일할 때 넣은 설정이라 테스트로 확인된다"
+)]
 pub fn pubkey() -> String {
     conf()["plugins"]["updater"]["pubkey"]
         .as_str()
@@ -109,6 +117,10 @@ pub fn pubkey() -> String {
         .to_owned()
 }
 
+#[expect(
+    clippy::expect_used,
+    reason = "컴파일할 때 넣은 설정이라 테스트로 확인된다"
+)]
 pub fn endpoint() -> String {
     conf()["plugins"]["updater"]["endpoints"][0]
         .as_str()
@@ -239,7 +251,7 @@ fn fetch_latest(key: &str) -> Result<Option<Release>, String> {
 }
 
 fn download(url: &str) -> Result<Vec<u8>, String> {
-    agent(Duration::from_secs(10 * 60))
+    agent(Duration::from_mins(10))
         .get(url)
         .call()
         .and_then(|mut r| r.body_mut().with_config().limit(MAX_DOWNLOAD).read_to_vec())

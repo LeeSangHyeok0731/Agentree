@@ -35,7 +35,9 @@ impl Current {
 type Shared = Mutex<Current>;
 
 fn lock(state: &Shared) -> std::sync::MutexGuard<'_, Current> {
-    state.lock().unwrap_or_else(|e| e.into_inner())
+    state
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
 }
 
 #[tauri::command]
@@ -66,7 +68,7 @@ fn open(app: &AppHandle, path: &Path) -> Result<(), String> {
         cur.generation += 1;
         cur.seq += 1;
         cur._watcher = Some(watcher); // 이전 Watcher는 여기서 drop되어 감시를 멈춘다
-        cur.project = project.clone();
+        cur.project.clone_from(&project);
         cur.snapshot = snapshot;
         let _ = app.emit("tree", cur.full());
         cur.generation
@@ -99,6 +101,7 @@ fn open(app: &AppHandle, path: &Path) -> Result<(), String> {
     Ok(())
 }
 
+#[expect(clippy::expect_used, reason = "창을 띄우지 못하면 더 할 일이 없다")]
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let env = std::env::var_os("AGENTREE_DIR").map(PathBuf::from);

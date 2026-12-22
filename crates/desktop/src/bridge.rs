@@ -33,7 +33,7 @@ pub fn drain_batch(rx: &Receiver<Event>, window: Duration) -> Option<Vec<Event>>
         let left = deadline.saturating_duration_since(Instant::now());
         match rx.recv_timeout(left) {
             Ok(ev) => events.push(ev),
-            Err(RecvTimeoutError::Timeout) | Err(RecvTimeoutError::Disconnected) => break,
+            Err(RecvTimeoutError::Timeout | RecvTimeoutError::Disconnected) => break,
         }
     }
     Some(events)

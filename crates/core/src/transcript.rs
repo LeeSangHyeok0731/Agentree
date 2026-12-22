@@ -132,6 +132,10 @@ mod tests {
     use super::*;
     use chrono::TimeZone;
 
+    #[expect(
+        clippy::unnecessary_wraps,
+        reason = "Option 필드에 바로 넣으려고 감싼다"
+    )]
     fn at(min: u32) -> Option<DateTime<Utc>> {
         Some(Utc.with_ymd_and_hms(2026, 12, 3, 10, min, 0).unwrap())
     }

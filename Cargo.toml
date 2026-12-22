@@ -1,3 +1,36 @@
 [workspace]
 resolver = "2"
 members = ["crates/*"]
+
+# CI는 경고를 모두 오류로 다룬다(-D warnings). 로컬에서는 경고로만 보인다.
+[workspace.lints.clippy]
+pedantic = { level = "warn", priority = -1 }
+# 사용자 기록은 형식이 제각각이라, 패닉 대신 오류로 처리하게 강제한다 (테스트는 clippy.toml에서 예외)
+unwrap_used = "warn"
+expect_used = "warn"
+panic = "warn"
+todo = "warn"
+unimplemented = "warn"
+dbg_macro = "warn"
+undocumented_unsafe_blocks = "warn"
+allow_attributes_without_reason = "warn"
+# pedantic 중 이 코드에서는 잡음이 더 큰 것
+cast_possible_truncation = "allow"
+cast_precision_loss = "allow"
+cast_sign_loss = "allow"
+doc_markdown = "allow"
+format_collect = "allow"
+format_push_string = "allow"
+implicit_hasher = "allow"
+map_unwrap_or = "allow"
+missing_errors_doc = "allow"
+missing_panics_doc = "allow"
+must_use_candidate = "allow"
+needless_pass_by_value = "allow"
+return_self_not_must_use = "allow"
+struct_excessive_bools = "allow"
+too_many_lines = "allow"
+used_underscore_binding = "allow"
+
+[workspace.lints.rust]
+unused_qualifications = "warn"
