@@ -348,7 +348,9 @@ impl App {
                     return;
                 }
                 self.update = match kind {
-                    update::InstallKind::SelfReplace => UpdateState::Available(rel),
+                    update::InstallKind::SelfReplace | update::InstallKind::AppInstaller => {
+                        UpdateState::Available(rel)
+                    }
                     update::InstallKind::Manual => UpdateState::Manual(rel.version),
                 };
             }

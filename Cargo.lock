@@ -48,6 +48,7 @@ dependencies = [
  "minisign-verify",
  "ratatui",
  "serde_json",
+ "tempfile",
  "unicode-width",
  "ureq",
 ]

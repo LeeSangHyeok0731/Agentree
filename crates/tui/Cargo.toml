@@ -16,3 +16,6 @@ ureq = "3"
 [[bin]]
 name = "agentree"
 path = "src/main.rs"
+
+[dev-dependencies]
+tempfile = "3.27.0"

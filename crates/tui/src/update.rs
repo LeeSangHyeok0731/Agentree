@@ -3,6 +3,9 @@
 //! 데스크톱 앱과 같은 `latest.json`을 읽는다. CLI용 항목은 `cli-<os>-<arch>` 키에 있고,
 //! 앱 업데이트와 같은 키로 서명된 실행 파일 하나를 가리킨다. 받은 파일은 서명을 확인한 뒤
 //! 실행 중인 exe를 `.old`로 비켜 두고 그 자리에 넣는다 (설치 훅과 같은 방식).
+//!
+//! 데스크톱 앱과 함께 설치된 CLI(Windows의 `<설치 폴더>\bin\agentree.exe`)는 CLI만 바꾸면
+//! 앱이 옛 버전으로 남는다. 그때는 앱 업데이트와 같은 설치 파일을 받아 실행해서 둘 다 바꾼다.
 
 use std::fs;
 use std::io;
@@ -42,19 +45,22 @@ pub enum Msg {
     Failed(String),
 }
 
-/// 이 실행 파일을 직접 바꿀 수 있는지.
+/// 이 실행 파일을 어떻게 업데이트하는지.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum InstallKind {
     SelfReplace,
+    /// 데스크톱 앱과 함께 설치됐다. 앱 설치 파일을 실행해 앱과 CLI를 같이 바꾼다.
+    AppInstaller,
     /// 패키지(.deb)처럼 직접 바꾸면 안 되는 경우. 알림만 띄운다.
     Manual,
 }
 
-/// latest.json에서 이 플랫폼 CLI 항목을 찾는 키.
-pub fn platform_key() -> Option<&'static str> {
-    match (std::env::consts::OS, std::env::consts::ARCH) {
-        ("windows", "x86_64") => Some("cli-windows-x86_64"),
-        ("linux", "x86_64") => Some("cli-linux-x86_64"),
+/// latest.json에서 받을 파일 항목의 키. 앱과 함께 설치됐으면 앱 설치 파일 항목을 쓴다.
+pub fn platform_key(kind: InstallKind) -> Option<&'static str> {
+    match (std::env::consts::OS, std::env::consts::ARCH, kind) {
+        ("windows", "x86_64", InstallKind::AppInstaller) => Some("windows-x86_64"),
+        ("windows", "x86_64", _) => Some("cli-windows-x86_64"),
+        ("linux", "x86_64", _) => Some("cli-linux-x86_64"),
         _ => None,
     }
 }
@@ -71,7 +77,7 @@ pub fn is_newer(candidate: &str, current: &str) -> bool {
     }
 }
 
-/// latest.json에서 지금보다 새 CLI가 있으면 돌려준다.
+/// latest.json에서 지금보다 새 버전의 `key` 항목이 있으면 돌려준다.
 pub fn parse_manifest(json: &str, key: &str, current: &str) -> Result<Option<Release>, String> {
     let v: Value = serde_json::from_str(json).map_err(|e| format!("latest.json 형식 오류: {e}"))?;
     let version = v["version"]
@@ -126,13 +132,31 @@ pub fn verify(data: &[u8], signature_b64: &str, pubkey_b64: &str) -> Result<(), 
         .map_err(|_| "서명이 맞지 않습니다".to_owned())
 }
 
+/// 데스크톱 설치 폴더에 있는 앱 실행 파일 이름 (설치 훅이 CLI를 그 아래 `bin`에 둔다).
+const DESKTOP_EXE: &str = "agentree-desktop.exe";
+
 /// 패키지 관리자가 둔 파일(/usr 아래)은 건드리지 않는다.
+/// Windows에서 앱 설치 폴더의 `bin` 안이면 앱 설치 파일로 같이 바꾼다.
 pub fn install_kind(exe: &Path) -> InstallKind {
     if cfg!(unix) && exe.starts_with("/usr") {
         InstallKind::Manual
+    } else if cfg!(windows) && installed_with_app(exe) {
+        InstallKind::AppInstaller
     } else {
         InstallKind::SelfReplace
     }
+}
+
+/// exe가 `<설치 폴더>\bin\`에 있고 설치 폴더에 앱 실행 파일이 있는지.
+fn installed_with_app(exe: &Path) -> bool {
+    let Some(bin) = exe.parent() else {
+        return false;
+    };
+    bin.file_name()
+        .is_some_and(|n| n.eq_ignore_ascii_case("bin"))
+        && bin
+            .parent()
+            .is_some_and(|dir| dir.join(DESKTOP_EXE).is_file())
 }
 
 fn sibling(exe: &Path, suffix: &str) -> PathBuf {
@@ -196,10 +220,31 @@ fn download(url: &str) -> Result<Vec<u8>, String> {
         .map_err(|e| format!("받기 실패: {e}"))
 }
 
-fn install(rel: &Release, exe: &Path) -> Result<(), String> {
+fn install(rel: &Release, exe: &Path, kind: InstallKind) -> Result<(), String> {
     let data = download(&rel.url)?;
     verify(&data, &rel.signature, &pubkey())?;
-    replace_exe(exe, &data).map_err(|e| format!("교체 실패: {e}"))
+    match kind {
+        InstallKind::AppInstaller => run_app_installer(&data, &rel.version),
+        _ => replace_exe(exe, &data).map_err(|e| format!("교체 실패: {e}")),
+    }
+}
+
+/// 앱 설치 파일을 앱 업데이터와 같은 인자(`/P` 진행 창만, `/UPDATE`)로 실행하고 끝날 때까지 기다린다.
+/// 설치 훅이 실행 중인 CLI를 `.old`로 비켜 두고 새 CLI를 넣는다.
+fn run_app_installer(data: &[u8], version: &str) -> Result<(), String> {
+    let dir = std::env::temp_dir().join("agentree-update");
+    fs::create_dir_all(&dir).map_err(|e| format!("임시 폴더를 만들지 못했습니다: {e}"))?;
+    let setup = dir.join(format!("Agentree_{version}_x64-setup.exe"));
+    fs::write(&setup, data).map_err(|e| format!("설치 파일을 저장하지 못했습니다: {e}"))?;
+    let status = std::process::Command::new(&setup)
+        .args(["/P", "/UPDATE"])
+        .status();
+    let _ = fs::remove_file(&setup);
+    match status {
+        Ok(s) if s.success() => Ok(()),
+        Ok(s) => Err(format!("설치 파일이 실패했습니다 ({s})")),
+        Err(e) => Err(format!("설치 파일을 실행하지 못했습니다: {e}")),
+    }
 }
 
 /// 백그라운드에서 새 버전을 확인하고 설치한다.
@@ -217,8 +262,9 @@ impl Updater {
         if cfg!(debug_assertions) || std::env::var_os(OPT_OUT_ENV).is_some() {
             return None;
         }
-        let key = platform_key()?;
         let exe = std::env::current_exe().ok()?;
+        let kind = install_kind(&exe);
+        let key = platform_key(kind)?;
         cleanup_old(&exe);
         let (tx, rx) = mpsc::channel();
         let (trigger, triggered) = mpsc::channel::<()>();
@@ -252,7 +298,7 @@ impl Updater {
             }
         });
         Some(Updater {
-            kind: install_kind(&exe),
+            kind,
             exe,
             tx,
             rx,
@@ -266,9 +312,9 @@ impl Updater {
     }
 
     pub fn install(&self, rel: Release) {
-        let (tx, exe) = (self.tx.clone(), self.exe.clone());
+        let (tx, exe, kind) = (self.tx.clone(), self.exe.clone(), self.kind);
         thread::spawn(move || {
-            let msg = match install(&rel, &exe) {
+            let msg = match install(&rel, &exe, kind) {
                 Ok(()) => Msg::Installed(rel.version),
                 Err(e) => Msg::Failed(e),
             };
@@ -322,6 +368,37 @@ mod tests {
             Ok(None)
         );
         assert!(parse_manifest("not json", "k", "0.3.1").is_err());
+    }
+
+    #[test]
+    fn app_installer_uses_the_desktop_setup_entry() {
+        let rel = parse_manifest(&manifest("0.4.0"), "windows-x86_64", "0.3.1")
+            .unwrap()
+            .unwrap();
+        assert_eq!(rel.url, "https://x/setup.exe");
+        if cfg!(windows) {
+            assert_eq!(
+                platform_key(InstallKind::AppInstaller),
+                Some("windows-x86_64")
+            );
+            assert_eq!(
+                platform_key(InstallKind::SelfReplace),
+                Some("cli-windows-x86_64")
+            );
+        }
+    }
+
+    #[test]
+    fn detects_cli_installed_with_the_app() {
+        let tmp = tempfile::tempdir().unwrap();
+        let bin = tmp.path().join("bin");
+        fs::create_dir_all(&bin).unwrap();
+        let exe = bin.join("agentree.exe");
+        assert!(!installed_with_app(&exe));
+        fs::write(tmp.path().join(DESKTOP_EXE), "").unwrap();
+        assert!(installed_with_app(&exe));
+        // bin 폴더가 아니면 따로 받은 CLI다
+        assert!(!installed_with_app(&tmp.path().join("agentree.exe")));
     }
 
     #[test]
