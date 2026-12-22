@@ -1,6 +1,6 @@
 use serde::Deserialize;
 
-/// subagents/agent-<id>.meta.json 의 필요한 필드. 모르는 필드는 무시한다.
+/// `subagents/agent-<id>.meta.json` 의 필요한 필드. 모르는 필드는 무시한다.
 #[derive(Debug, Clone, Default, PartialEq, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
 pub struct SubagentMeta {
