@@ -6,10 +6,17 @@ on:
     tags: ["v*"]
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
+  # 검사를 통과한 커밋만 설치 파일로 만든다
+  ci:
+    uses: ./.github/workflows/ci.yml
+
   build:
+    needs: ci
+    permissions:
+      contents: write # 초안 Release에 파일을 올린다
     name: build (${{ matrix.os }})
     strategy:
       fail-fast: false
@@ -25,7 +32,9 @@ jobs:
       run:
         shell: bash
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
 
       - name: 태그와 앱 버전이 같은지 확인
         run: |
@@ -44,14 +53,15 @@ jobs:
           sudo apt-get $APT update
           sudo apt-get $APT install -y --no-install-recommends libwebkit2gtk-4.1-dev libxdo-dev libssl-dev libayatana-appindicator3-dev librsvg2-dev patchelf
 
-      - uses: dtolnay/rust-toolchain@stable
-      - uses: Swatinem/rust-cache@v2
+      - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
+        with:
+          toolchain: stable
 
-      - uses: actions/setup-node@v4
+      # 배포 파일에는 캐시를 쓰지 않는다. 오염된 캐시가 서명된 설치 파일에 섞이지 않게 한다.
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
         with:
           node-version: 22
-          cache: npm
-          cache-dependency-path: desktop-ui/package-lock.json
+          package-manager-cache: false
 
       # 앱을 빌드하고, beforeBundleCommand로 CLI도 함께 빌드해 설치 파일에 넣는다
       # 업데이트 파일(.sig) 서명에 쓰는 키. 공개키는 tauri.conf.json에 있다.
@@ -91,7 +101,7 @@ jobs:
           (cd desktop-ui && npx tauri signer sign "../$bin")
           test -s "$bin.sig"
 
-      - uses: softprops/action-gh-release@v2
+      - uses: softprops/action-gh-release@3bb12739c298aeb8a4eeaf626c5b8d85266b0e65 # v2.6.2
         with:
           draft: true
           name: Agentree ${{ github.ref_name }}
@@ -102,7 +112,7 @@ jobs:
             dist/*
 
       # 자동 업데이트용 서명. latest.json을 만드는 job이 읽는다.
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: sig-${{ matrix.platform }}
           if-no-files-found: error
@@ -115,10 +125,12 @@ jobs:
   # 초안을 공개해야 업데이트가 나간다.
   latest-json:
     needs: build
+    permissions:
+      contents: write # 초안 Release에 latest.json을 올린다
     runs-on: ubuntu-22.04
     timeout-minutes: 10
     steps:
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
           pattern: sig-*
           merge-multiple: true
@@ -161,7 +173,7 @@ jobs:
           console.log(fs.readFileSync("latest.json", "utf8"));
           JS
 
-      - uses: softprops/action-gh-release@v2
+      - uses: softprops/action-gh-release@3bb12739c298aeb8a4eeaf626c5b8d85266b0e65 # v2.6.2
         with:
           draft: true
           name: Agentree ${{ github.ref_name }}
