@@ -2,7 +2,8 @@ import "./style.css";
 import { nodeTitle } from "./format";
 import { conversationHtml, detailHtml, headerHtml, pickHtml, statusHtml, treeHtml, updateBarHtml } from "./render";
 import { SAMPLE_PROJECT, fakeTick, sampleConversation, sampleSnapshot } from "./sample";
-import type { Entry, Update, UpdateState } from "./types";
+import { applyEvents, classify } from "./patch";
+import type { Entry, Message, Update, UpdateState } from "./types";
 import { applyUpdate, handleKey, newView, selectedNode, toggleCollapse, type Key, type View } from "./view";
 
 const tauri = "__TAURI_INTERNALS__" in window;
@@ -301,13 +302,39 @@ async function start(): Promise<void> {
     // 이벤트 등록을 먼저 해야 get_state와의 사이에 온 갱신을 놓치지 않는다.
     const { listen } = await import("@tauri-apps/api/event");
     const { invoke } = await import("@tauri-apps/api/core");
-    let gotEvent = false;
-    await listen<Update>("tree", (e) => {
-      gotEvent = true;
-      update(e.payload);
-    });
-    const first = await invoke<Update>("get_state");
-    if (!gotEvent) update(first);
+    // 순번이 끊기면(get_state 응답 전에 patch가 오는 등) 전체 상태를 다시 받는다.
+    // 그동안 온 patch는 모아 두었다가, 순번이 이어지면 차례로 반영한다.
+    let lastSeq = -1;
+    let resyncing = false;
+    const pending = new Map<number, Message>();
+    const apply = (msg: Message): void => {
+      const step = classify(msg, lastSeq);
+      if (step.kind === "full") {
+        lastSeq = msg.seq;
+        update({ project: step.project, snapshot: step.snapshot, added: [] });
+      } else if (step.kind === "patch") {
+        lastSeq = msg.seq;
+        update({ project: step.project, snapshot: applyEvents(view.snapshot, step.events), added: step.added });
+      } else if (step.kind === "resync") {
+        pending.set(msg.seq, msg);
+        if (!resyncing) {
+          resyncing = true;
+          void invoke<Message>("get_state")
+            .then(receive)
+            .finally(() => (resyncing = false));
+        }
+      }
+    };
+    const receive = (msg: Message): void => {
+      apply(msg);
+      for (const seq of pending.keys()) if (seq <= lastSeq) pending.delete(seq);
+      for (let next = pending.get(lastSeq + 1); next; next = pending.get(lastSeq + 1)) {
+        pending.delete(next.seq);
+        apply(next);
+      }
+    };
+    await listen<Message>("tree", (e) => receive(e.payload));
+    receive(await invoke<Message>("get_state"));
     draw();
     void checkUpdate();
   } else {

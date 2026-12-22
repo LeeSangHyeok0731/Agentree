@@ -54,6 +54,17 @@ export interface Update {
   added: string[];
 }
 
+/** core model::Event. 노드는 항상 children이 비어 있다. */
+export type TreeEvent =
+  | { type: "NodeAdded"; parent: string | null; node: Node }
+  | { type: "NodeUpdated"; node: Node }
+  | { type: "ParseWarning"; count: number };
+
+/** 데스크톱이 보내는 갱신 (desktop bridge::Message). seq는 보낼 때마다 1씩 오른다. */
+export type Message =
+  | { kind: "full"; seq: number; project: string; snapshot: Snapshot }
+  | { kind: "patch"; seq: number; project: string; events: TreeEvent[]; added: string[] };
+
 /** 자동 업데이트 진행 상태. */
 export type UpdateState =
   | { kind: "none" }

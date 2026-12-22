@@ -9,14 +9,27 @@ use std::time::Duration;
 
 use agentree_core::conversation::{self, Entry};
 use agentree_core::{Snapshot, Watcher};
-use bridge::Update;
+use bridge::Message;
 use tauri::{AppHandle, Emitter, Manager, State};
 
 /// 지금 감시 중인 폴더. 폴더를 바꾸면 gen이 올라가고, 이전 감시 스레드는 스스로 멈춘다.
 struct Current {
     generation: u64,
-    update: Update,
+    /// 화면에 마지막으로 보낸 메시지의 순번
+    seq: u64,
+    project: String,
+    snapshot: Snapshot,
     _watcher: Option<Watcher>,
+}
+
+impl Current {
+    fn full(&self) -> Message {
+        Message::Full {
+            seq: self.seq,
+            project: self.project.clone(),
+            snapshot: self.snapshot.clone(),
+        }
+    }
 }
 
 type Shared = Mutex<Current>;
@@ -26,8 +39,8 @@ fn lock(state: &Shared) -> std::sync::MutexGuard<'_, Current> {
 }
 
 #[tauri::command]
-fn get_state(state: State<'_, Shared>) -> Update {
-    lock(&state).update.clone()
+fn get_state(state: State<'_, Shared>) -> Message {
+    lock(&state).full()
 }
 
 /// 화면에서 고른 폴더로 감시 대상을 바꾼다. 실패하면 이유를 문자열로 돌려준다.
@@ -51,13 +64,11 @@ fn open(app: &AppHandle, path: &Path) -> Result<(), String> {
         let state = app.state::<Shared>();
         let mut cur = lock(&state);
         cur.generation += 1;
+        cur.seq += 1;
         cur._watcher = Some(watcher); // 이전 Watcher는 여기서 drop되어 감시를 멈춘다
-        cur.update = Update {
-            snapshot: snapshot.clone(),
-            project: project.clone(),
-            added: Vec::new(),
-        };
-        let _ = app.emit("tree", cur.update.clone());
+        cur.project = project.clone();
+        cur.snapshot = snapshot;
+        let _ = app.emit("tree", cur.full());
         cur.generation
     };
     if let Ok(dir) = app.path().app_config_dir() {
@@ -65,21 +76,24 @@ fn open(app: &AppHandle, path: &Path) -> Result<(), String> {
     }
 
     let handle = app.clone();
+    // 트리 전체 대신 바뀐 이벤트만 보낸다. 화면은 같은 이벤트를 자기 사본에 반영한다.
     std::thread::spawn(move || {
-        let mut snapshot = snapshot;
-        while let Some(added) = bridge::drain_batch(&mut snapshot, &rx, Duration::from_millis(50)) {
+        while let Some(events) = bridge::drain_batch(&rx, Duration::from_millis(50)) {
             let state = handle.state::<Shared>();
             let mut cur = lock(&state);
             // 그 사이 다른 폴더를 열었으면 이 스레드의 결과는 버린다
             if cur.generation != generation {
                 break;
             }
-            cur.update = Update {
-                snapshot: snapshot.clone(),
+            let added = bridge::apply_batch(&mut cur.snapshot, &events);
+            cur.seq += 1;
+            let msg = Message::Patch {
+                seq: cur.seq,
                 project: project.clone(),
+                events,
                 added,
             };
-            let _ = handle.emit("tree", cur.update.clone());
+            let _ = handle.emit("tree", msg);
         }
     });
     Ok(())
@@ -95,11 +109,9 @@ fn main() {
         .plugin(tauri_plugin_process::init())
         .manage::<Shared>(Mutex::new(Current {
             generation: 0,
-            update: Update {
-                snapshot: Snapshot::default(),
-                project: String::new(),
-                added: Vec::new(),
-            },
+            seq: 0,
+            project: String::new(),
+            snapshot: Snapshot::default(),
             _watcher: None,
         }))
         .invoke_handler(tauri::generate_handler![
