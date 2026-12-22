@@ -165,22 +165,48 @@ fn sibling(exe: &Path, suffix: &str) -> PathBuf {
     exe.with_file_name(name)
 }
 
-/// 지난 교체 때 남은 `.old`를 지운다. 실행 중이면 지워지지 않으니 오류는 무시한다.
+/// `.old`가 아직 실행 중이라 못 지울 때 대신 쓰는 이름의 수 (`.old1`~`.old9`).
+const OLD_SLOTS: usize = 10;
+
+fn old_name(exe: &Path, slot: usize) -> PathBuf {
+    if slot == 0 {
+        sibling(exe, ".old")
+    } else {
+        sibling(exe, &format!(".old{slot}"))
+    }
+}
+
+/// 지난 교체 때 남은 `.old`, `.old1`… 을 지운다. 실행 중이면 지워지지 않으니 오류는 무시한다.
+/// (Windows에서 다시 시작한 TUI의 원래 프로세스는 자식이 끝날 때까지 옛 exe를 쥐고 있다.)
 pub fn cleanup_old(exe: &Path) {
-    let _ = fs::remove_file(sibling(exe, ".old"));
+    for slot in 0..OLD_SLOTS {
+        let _ = fs::remove_file(old_name(exe, slot));
+    }
+}
+
+/// 실행 중인 exe를 비켜 둘 이름: 비어 있거나 지울 수 있는 첫 `.old*`.
+fn free_old_name(exe: &Path) -> io::Result<PathBuf> {
+    for slot in 0..OLD_SLOTS {
+        let old = old_name(exe, slot);
+        if fs::remove_file(&old).is_ok() || !old.exists() {
+            return Ok(old);
+        }
+    }
+    Err(io::Error::other(
+        "이전 실행 파일이 모두 실행 중입니다. agentree를 모두 닫고 다시 시도하세요",
+    ))
 }
 
 /// 실행 중인 exe를 새 내용으로 바꾼다. 실행 중인 파일은 덮어쓸 수 없지만 이름은 바꿀 수 있다.
 pub fn replace_exe(exe: &Path, data: &[u8]) -> io::Result<()> {
     let new = sibling(exe, ".new");
-    let old = sibling(exe, ".old");
+    let old = free_old_name(exe)?;
     fs::write(&new, data)?;
     #[cfg(unix)]
     {
         use std::os::unix::fs::PermissionsExt;
         fs::set_permissions(&new, fs::Permissions::from_mode(0o755))?;
     }
-    let _ = fs::remove_file(&old);
     if let Err(e) = fs::rename(exe, &old) {
         let _ = fs::remove_file(&new);
         return Err(e);
@@ -426,6 +452,30 @@ mod tests {
         assert!(!sibling(&exe, ".old").exists());
         assert!(!sibling(&exe, ".new").exists());
         fs::remove_dir_all(&dir).unwrap();
+    }
+
+    /// 실행 중인 exe처럼 지울 수 없게 연 `.old`가 있어도 다음 이름으로 비켜 두고 바꾼다.
+    #[cfg(windows)]
+    #[test]
+    fn replaces_even_when_old_is_locked() {
+        use std::os::windows::fs::OpenOptionsExt;
+        let tmp = tempfile::tempdir().unwrap();
+        let exe = tmp.path().join("agentree.exe");
+        fs::write(&exe, b"v2").unwrap();
+        fs::write(sibling(&exe, ".old"), b"v1").unwrap();
+        // 공유 모드 0: 열려 있는 동안 지우거나 이름을 바꿀 수 없다
+        let lock = fs::OpenOptions::new()
+            .read(true)
+            .share_mode(0)
+            .open(sibling(&exe, ".old"))
+            .unwrap();
+        replace_exe(&exe, b"v3").unwrap();
+        assert_eq!(fs::read(&exe).unwrap(), b"v3");
+        assert!(sibling(&exe, ".old").exists());
+        drop(lock);
+        cleanup_old(&exe);
+        assert!(!sibling(&exe, ".old").exists());
+        assert!(!sibling(&exe, ".old1").exists());
     }
 
     #[test]
