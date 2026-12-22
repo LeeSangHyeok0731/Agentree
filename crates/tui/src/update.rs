@@ -8,11 +8,12 @@
 //! 앱이 옛 버전으로 남는다. 그때는 앱 업데이트와 같은 설치 파일을 받아 실행해서 둘 다 바꾼다.
 
 use std::fs;
-use std::io;
+use std::io::{self, Read};
 use std::path::{Path, PathBuf};
+use std::process::{Command, Stdio};
 use std::sync::mpsc::{self, Receiver, Sender};
 use std::thread;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use base64::Engine;
 use base64::engine::general_purpose::STANDARD;
@@ -22,6 +23,8 @@ pub const CURRENT: &str = env!("CARGO_PKG_VERSION");
 /// 앱 설정을 그대로 읽어 공개키와 주소를 한곳에서만 관리한다.
 const TAURI_CONF: &str = include_str!("../../desktop/tauri.conf.json");
 const CHECK_EVERY: Duration = Duration::from_hours(6);
+/// 설치된 exe가 버전을 답할 때까지 기다리는 최대 시간.
+const VERSION_TIMEOUT: Duration = Duration::from_secs(5);
 const MAX_DOWNLOAD: u64 = 128 * 1024 * 1024;
 /// 이 환경 변수가 있으면 새 버전을 확인하지 않는다.
 pub const OPT_OUT_ENV: &str = "AGENTREE_NO_UPDATE";
@@ -41,6 +44,7 @@ pub enum Msg {
     UpToDate,
     /// 직접 확인하다 실패했다 (주기 확인의 실패는 알리지 않는다)
     CheckFailed(String),
+    /// exe 자리에 새 버전이 있다 (방금 설치했거나 이미 바뀌어 있었다). 다시 시작하면 된다
     Installed(String),
     Failed(String),
 }
@@ -146,6 +150,41 @@ pub fn verify(data: &[u8], signature_b64: &str, pubkey_b64: &str) -> Result<(), 
 
 /// 데스크톱 설치 폴더에 있는 앱 실행 파일 이름 (설치 훅이 CLI를 그 아래 `bin`에 둔다).
 const DESKTOP_EXE: &str = "agentree-desktop.exe";
+
+/// `agentree --version`이 출력하는 줄.
+pub fn version_line() -> String {
+    format!("agentree {CURRENT}")
+}
+
+fn parse_version(output: &str) -> Option<String> {
+    let version = output.lines().next()?.strip_prefix("agentree ")?;
+    Some(version.trim().to_owned())
+}
+
+/// exe 자리에 `current`보다 높은 버전이 이미 설치돼 있으면 그 버전.
+/// 데스크톱 앱이나 다른 TUI가 업데이트하면 켜져 있던 TUI만 옛 버전으로 남는다.
+fn newer_on_disk(exe: &Path, current: &str) -> Option<String> {
+    // --version을 모르는 예전 버전이 화면을 열지 않고 끝나도록 --dump를 같이 준다
+    let mut child = Command::new(exe)
+        .args(["--version", "--dump"])
+        .stdin(Stdio::null())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::null())
+        .spawn()
+        .ok()?;
+    let deadline = Instant::now() + VERSION_TIMEOUT;
+    while !matches!(child.try_wait(), Ok(Some(_))) {
+        if Instant::now() >= deadline {
+            let _ = child.kill();
+            let _ = child.wait();
+            return None;
+        }
+        thread::sleep(Duration::from_millis(20));
+    }
+    let mut output = String::new();
+    child.stdout.take()?.read_to_string(&mut output).ok()?;
+    parse_version(&output).filter(|v| is_newer(v, current))
+}
 
 /// 패키지 관리자가 둔 파일(/usr 아래)은 건드리지 않는다.
 /// Windows에서 앱 설치 폴더의 `bin` 안이면 앱 설치 파일로 같이 바꾼다.
@@ -274,9 +313,7 @@ fn run_app_installer(data: &[u8], version: &str) -> Result<(), String> {
     fs::create_dir_all(&dir).map_err(|e| format!("임시 폴더를 만들지 못했습니다: {e}"))?;
     let setup = dir.join(format!("Agentree_{version}_x64-setup.exe"));
     fs::write(&setup, data).map_err(|e| format!("설치 파일을 저장하지 못했습니다: {e}"))?;
-    let status = std::process::Command::new(&setup)
-        .args(["/P", "/UPDATE"])
-        .status();
+    let status = Command::new(&setup).args(["/P", "/UPDATE"]).status();
     let _ = fs::remove_file(&setup);
     match status {
         Ok(s) if s.success() => Ok(()),
@@ -296,21 +333,27 @@ pub struct Updater {
 
 impl Updater {
     /// 확인을 시작한다. 개발 빌드, 끈 경우, 지원하지 않는 플랫폼이면 None.
-    pub fn start() -> Option<Updater> {
+    /// `exe`는 시작할 때의 실행 파일 경로.
+    pub fn start(exe: PathBuf) -> Option<Updater> {
         if cfg!(debug_assertions) || std::env::var_os(OPT_OUT_ENV).is_some() {
             return None;
         }
-        let exe = std::env::current_exe().ok()?;
         let kind = install_kind(&exe);
         let key = platform_key(kind)?;
         cleanup_old(&exe);
         let (tx, rx) = mpsc::channel();
         let (trigger, triggered) = mpsc::channel::<()>();
         let checker = tx.clone();
+        let own_exe = exe.clone();
         thread::spawn(move || {
             let mut told: Option<String> = None;
             let mut manual = false;
             loop {
+                // c 키: 이미 새 버전으로 바뀌어 있으면 받을 것 없이 다시 시작한다
+                if manual && let Some(version) = newer_on_disk(&own_exe, CURRENT) {
+                    let _ = checker.send(Msg::Installed(version));
+                    return;
+                }
                 let msg = match fetch_latest(key) {
                     Ok(Some(rel)) => {
                         // 주기 확인은 같은 버전을 한 번만 알린다
@@ -344,7 +387,7 @@ impl Updater {
         })
     }
 
-    /// 지금 바로 확인한다. 결과는 UpToDate/Available/CheckFailed로 온다.
+    /// 지금 바로 확인한다. 결과는 Installed/UpToDate/Available/CheckFailed로 온다.
     pub fn check_now(&self) {
         let _ = self.trigger.send(());
     }
@@ -488,6 +531,44 @@ mod tests {
         cleanup_old(&exe);
         assert!(!sibling(&exe, ".old").exists());
         assert!(!sibling(&exe, ".old1").exists());
+    }
+
+    #[test]
+    fn reads_version_output() {
+        assert_eq!(parse_version("agentree 0.4.4\n"), Some("0.4.4".into()));
+        assert_eq!(parse_version("agentree 0.4.4\r\n"), Some("0.4.4".into()));
+        // --version을 모르는 예전 버전은 --dump 결과를 낸다
+        assert_eq!(parse_version("● [opus] agentree 0.4.4 (1m)\n"), None);
+        assert_eq!(parse_version(""), None);
+    }
+
+    /// `line`을 출력하고 끝나는 가짜 agentree.
+    fn fake_exe(dir: &Path, line: &str) -> PathBuf {
+        if cfg!(windows) {
+            let exe = dir.join("agentree.cmd");
+            fs::write(&exe, format!("@echo {line}\r\n")).unwrap();
+            exe
+        } else {
+            let exe = dir.join("agentree");
+            fs::write(&exe, format!("#!/bin/sh\necho '{line}'\n")).unwrap();
+            #[cfg(unix)]
+            {
+                use std::os::unix::fs::PermissionsExt;
+                fs::set_permissions(&exe, fs::Permissions::from_mode(0o755)).unwrap();
+            }
+            exe
+        }
+    }
+
+    #[test]
+    fn finds_newer_version_already_on_disk() {
+        let tmp = tempfile::tempdir().unwrap();
+        let exe = fake_exe(tmp.path(), "agentree 0.5.0");
+        assert_eq!(newer_on_disk(&exe, "0.4.9"), Some("0.5.0".into()));
+        // 같거나 낮은 버전이면 다시 시작하지 않는다
+        assert_eq!(newer_on_disk(&exe, "0.5.0"), None);
+        assert_eq!(newer_on_disk(&exe, "0.6.0"), None);
+        assert_eq!(newer_on_disk(&tmp.path().join("없는 파일"), "0.4.9"), None);
     }
 
     #[test]

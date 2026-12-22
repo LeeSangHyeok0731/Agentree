@@ -12,6 +12,10 @@ use chrono::Utc;
 
 fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
+    if args.iter().any(|a| a == "--version") {
+        println!("{}", update::version_line());
+        return ExitCode::SUCCESS;
+    }
     let events = args.iter().any(|a| a == "--events");
     let dump = args.iter().any(|a| a == "--dump");
     // 기본은 실행 중인 것만, --all이면 전체 보기로 시작
@@ -36,7 +40,9 @@ fn main() -> ExitCode {
     };
 
     if !dump && !events {
-        let updater = update::Updater::start();
+        // Linux에서는 실행 중에 파일 이름이 바뀌면 current_exe()도 바뀐 이름(.old)을 주므로 미리 읽어 둔다
+        let exe = std::env::current_exe();
+        let updater = exe.as_ref().ok().cloned().and_then(update::Updater::start);
         let mut app = app::App::new(path.display().to_string(), snapshot, !all);
         let result = run::run(&mut app, &rx, updater.as_ref());
         drop(watcher);
@@ -45,7 +51,7 @@ fn main() -> ExitCode {
             return ExitCode::from(1);
         }
         if app.restart {
-            return restart(&args);
+            return restart(exe, &args);
         }
         return ExitCode::SUCCESS;
     }
@@ -76,8 +82,8 @@ fn main() -> ExitCode {
 }
 
 /// 새 exe로 같은 인자를 주고 다시 실행한다.
-fn restart(args: &[String]) -> ExitCode {
-    let exe = match std::env::current_exe() {
+fn restart(exe: std::io::Result<PathBuf>, args: &[String]) -> ExitCode {
+    let exe = match exe {
         Ok(p) => p,
         Err(e) => {
             eprintln!("업데이트했습니다. agentree를 다시 실행하세요. ({e})");
