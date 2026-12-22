@@ -191,7 +191,7 @@ export function statusHtml(v: View, error = ""): string {
   const right = error
     ? `<span class="error" title="${esc(error)}">${esc(error)}</span>`
     : `<span>${w > 0 ? `경고 ${w}` : ""}</span>`;
-  const move = v.mode === "topdown" ? "↑↓ 부모/자식  ←→ 옆  Space 접기" : "↑↓ 이동  ←→ 접기";
+  const move = v.mode === "topdown" ? "↑↓←→ 이동  Space 접기" : "↑↓ 이동  ←→ 접기";
   return `<span>${move}  Enter 대화  a 전체/활성  v 보기  o 폴더  t 위</span>${right}`;
 }
 
