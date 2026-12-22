@@ -46,7 +46,11 @@ pub struct Entry {
 }
 
 /// 노드 id의 기록 파일: 세션은 `<id>.jsonl`, 서브에이전트는 `<세션>/subagents/agent-<id>.jsonl`.
+/// id에 경로 구분자나 `..`가 들어 있으면 기록 폴더 밖을 가리킬 수 있으므로 찾지 않는다.
 pub fn transcript_path(log_dir: &Path, id: &str) -> Option<PathBuf> {
+    if !is_safe_id(id) {
+        return None;
+    }
     let session = log_dir.join(format!("{id}.jsonl"));
     if session.is_file() {
         return Some(session);
@@ -57,6 +61,14 @@ pub fn transcript_path(log_dir: &Path, id: &str) -> Option<PathBuf> {
         .flatten()
         .map(|e| e.path().join("subagents").join(&name))
         .find(|p| p.is_file())
+}
+
+/// 세션·에이전트 id로 쓸 수 있는 글자(영숫자, `-`, `_`)만으로 이뤄졌는지.
+fn is_safe_id(id: &str) -> bool {
+    !id.is_empty()
+        && id
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_')
 }
 
 /// project_dir(Claude Code를 실행한 폴더)에서 노드 id의 기록 파일을 찾는다.
@@ -317,5 +329,17 @@ not json
             Some(d.join("s1").join("subagents").join("agent-a1.jsonl"))
         );
         assert_eq!(transcript_path(d, "zz"), None);
+    }
+
+    #[test]
+    fn rejects_ids_that_escape_the_log_dir() {
+        let tmp = tempfile::tempdir().unwrap();
+        let d = tmp.path().join("logs");
+        std::fs::create_dir_all(&d).unwrap();
+        std::fs::write(tmp.path().join("outside.jsonl"), "").unwrap();
+        assert_eq!(transcript_path(&d, "../outside"), None);
+        assert_eq!(transcript_path(&d, "a/b"), None);
+        assert_eq!(transcript_path(&d, "a\\b"), None);
+        assert_eq!(transcript_path(&d, ""), None);
     }
 }
