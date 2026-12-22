@@ -1,6 +1,7 @@
-import { activityLines, elapsedMs, formatDuration, modelColor, shortModel, statusLabel, statusSymbol } from "./format";
+import { activityLines, elapsedMs, formatDuration, modelColor, nodeTitle, shortModel, statusLabel, statusSymbol } from "./format";
 import type { Entry, Node, UpdateState } from "./types";
 import { barFraction, interval, sessionStats, timeRange, type SessionStats, type Span } from "./stats";
+import { BOX_H, BOX_W, layout, type Placed } from "./topdown";
 import { isFlashing, MODE_LABEL, rows, selectedNode, selectedSession, visibleForest, type Row, type View } from "./view";
 
 export function esc(s: string): string {
@@ -33,14 +34,18 @@ function trackHtml(r: Row, range: Span | null, now: number): string {
   return `<span class="track">${bar}</span>`;
 }
 
+/** 새 노드 강조. 다시 그려도 이어지도록 지난 시간만큼 앞당긴다. */
+function flashHtml(v: View, id: string, now: number): string {
+  if (!isFlashing(v, id, now)) return "";
+  return `<span class="flash" style="animation-delay:${-Math.max(0, now - (v.flash.get(id) ?? now))}ms"></span>`;
+}
+
 function rowHtml(r: Row, v: View, now: number, range: Span | null = null): string {
   const n = r.v.node;
   const short = shortOf(n);
   const timeline = v.mode === "timeline";
   const cls = ["row", timeline ? "tl" : "", v.selected === n.id ? "sel" : ""].filter(Boolean).join(" ");
-  const flash = isFlashing(v, n.id, now)
-    ? `<span class="flash" style="animation-delay:${-Math.max(0, now - (v.flash.get(n.id) ?? now))}ms"></span>`
-    : "";
+  const flash = flashHtml(v, n.id, now);
   // 접힘 표시는 제목보다 앞에 두어 긴 제목에 밀려 잘리지 않게 한다
   const more = r.v.collapsed ? ` <span class="more">▸${r.v.hidden}</span>` : "";
   // 세션은 제목, 서브에이전트는 "역할 — 설명" (--dump와 같은 모양)
@@ -75,6 +80,7 @@ export function treeHtml(v: View, now: number): string {
         : "실행 중인 세션이 없습니다. a 키를 누르면 전체 세션을 봅니다.";
     return `<div class="empty">${msg}</div>`;
   }
+  if (v.mode === "topdown") return topdownHtml(v, now);
   let range: Span | null = null;
   const body = list
     .map((r) => {
@@ -84,6 +90,30 @@ export function treeHtml(v: View, now: number): string {
     .join("");
   const session = v.mode === "summary" ? selectedSession(v) : null;
   return (session ? summaryHtml(sessionStats(session, now)) : "") + body;
+}
+
+function boxHtml(b: Placed, v: View, now: number): string {
+  const n = b.v.node;
+  const short = shortOf(n);
+  const name = n.kind === "Session" ? (n.title ?? "세션") : (n.description ?? n.agent_type ?? "서브에이전트");
+  const more = b.v.collapsed ? ` <span class="more">▸${b.v.hidden}</span>` : "";
+  return (
+    `<div class="box${v.selected === n.id ? " sel" : ""}" data-id="${esc(n.id)}" title="${esc(nodeTitle(n))}" ` +
+    `style="left:${b.x}px;top:${b.y}px;width:${BOX_W}px;height:${BOX_H}px">${flashHtml(v, n.id, now)}` +
+    `<div class="who"><span class="${statusClass(n)}">${esc(statusSymbol(n))}</span> ` +
+    `<span style="color:${modelColor(short)}">${esc(short)}</span>${more}</div>` +
+    `<div class="name">${esc(name)}</div></div>`
+  );
+}
+
+/** 나무 보기: 세션을 맨 위에 두고 상자와 선으로 아래로 펼친다. */
+function topdownHtml(v: View, now: number): string {
+  const l = layout(visibleForest(v));
+  return (
+    `<div class="topdown" style="width:${l.width}px;height:${l.height}px">` +
+    `<svg width="${l.width}" height="${l.height}"><path d="${l.lines.join("")}"/></svg>` +
+    `${l.boxes.map((b) => boxHtml(b, v, now)).join("")}</div>`
+  );
 }
 
 /** 요약 블록: 에이전트 수·동시 최대·깊이, 모델별 막대, 상태별 수. */
@@ -161,7 +191,8 @@ export function statusHtml(v: View, error = ""): string {
   const right = error
     ? `<span class="error" title="${esc(error)}">${esc(error)}</span>`
     : `<span>${w > 0 ? `경고 ${w}` : ""}</span>`;
-  return `<span>↑↓ 이동  ←→ 접기  Enter 대화  a 전체/활성  v 보기  o 폴더  t 위</span>${right}`;
+  const move = v.mode === "topdown" ? "↑↓ 부모/자식  ←→ 옆  Space 접기" : "↑↓ 이동  ←→ 접기";
+  return `<span>${move}  Enter 대화  a 전체/활성  v 보기  o 폴더  t 위</span>${right}`;
 }
 
 /** 도구 결과는 이 줄 수까지만 보여준다 (TUI와 같음). */

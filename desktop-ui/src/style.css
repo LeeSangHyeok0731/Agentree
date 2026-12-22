@@ -27,7 +27,17 @@ body { font: 13px ui-monospace, "Cascadia Mono", Consolas, "Malgun Gothic", mono
 .row .more, .row .desc { color: var(--dim); }
 .row .time { color: var(--dim); font-size: 12px; }
 .row.sel { background: #3a3f4b; box-shadow: inset 2px 0 0 var(--fg); }
-.row .flash { position: absolute; inset: 0; background: #e5c07b; pointer-events: none; animation: fade 1.5s linear forwards; }
+.row .flash, .box .flash { position: absolute; inset: 0; background: #e5c07b; pointer-events: none; animation: fade 1.5s linear forwards; }
+
+/* 나무: 위에서 아래로 펼치는 상자와 선 */
+.topdown { position: relative; margin: 8px 12px 12px; }
+.topdown svg { position: absolute; inset: 0; }
+.topdown path { fill: none; stroke: var(--line); shape-rendering: crispEdges; }
+.box { position: absolute; padding: 3px 8px; line-height: 18px; background: #22252a; border: 1px solid var(--line); border-radius: 5px; overflow: hidden; cursor: pointer; }
+.box:hover { background: #282b31; }
+.box .who, .box .name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.box .more { color: var(--dim); }
+.box.sel { background: #3a3f4b; border-color: var(--fg); }
 
 /* 타임라인: 이름 칸 + 막대 칸 */
 .row.tl .main { flex: 0 0 45%; }

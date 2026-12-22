@@ -3,6 +3,7 @@ import { nodeTitle } from "./format";
 import { conversationHtml, detailHtml, headerHtml, pickHtml, statusHtml, treeHtml, updateBarHtml } from "./render";
 import { SAMPLE_PROJECT, fakeTick, sampleConversation, sampleSnapshot } from "./sample";
 import { applyEvents, classify } from "./patch";
+import { inside } from "./topdown";
 import type { Entry, Message, Update, UpdateState } from "./types";
 import { applyUpdate, handleKey, newView, selectedNode, toggleCollapse, type Key, type View } from "./view";
 
@@ -25,6 +26,7 @@ let error = "";
 let onTop = false;
 let lastTree = "";
 let lastSelected: string | null = null;
+let lastMode = view.mode;
 let updState: UpdateState = { kind: "none" };
 /** check()가 돌려준 새 버전. 내려받기를 다시 시도할 때도 쓴다. */
 let pendingUpdate: import("@tauri-apps/plugin-updater").Update | null = null;
@@ -33,18 +35,36 @@ function setHtml(target: HTMLElement, html: string): void {
   if (target.innerHTML !== html) target.innerHTML = html;
 }
 
+/** 나무 보기에서 선택한 상자가 창 안에 다 보이는지. */
+function selectedInside(): boolean {
+  const box = treeEl.querySelector(".box.sel")?.getBoundingClientRect();
+  return box !== undefined && inside(box, treeEl.getBoundingClientRect());
+}
+
+/** 선택한 줄이나 상자가 보이게 스크롤한다. 상자는 양옆이 보이도록 가로 가운데로 옮긴다. */
+function revealSelected(): void {
+  if (view.mode !== "topdown") {
+    treeEl.querySelector(".row.sel")?.scrollIntoView({ block: "nearest" });
+  } else if (!selectedInside()) {
+    treeEl.querySelector(".box.sel")?.scrollIntoView({ block: "nearest", inline: "center" });
+  }
+}
+
 function draw(): void {
   const now = Date.now();
   // Tauri에서 아직 폴더를 고르지 않았으면 트리 대신 폴더 선택 안내
   const tree = tauri && project === "" ? pickHtml() : treeHtml(view, now);
+  let reveal = view.selected !== lastSelected || view.mode !== lastMode;
   if (tree !== lastTree) {
+    // 새 노드 때문에 나무가 밀려도, 보이던 선택 상자는 계속 보이게 한다
+    const wasInside = view.mode === "topdown" && selectedInside();
     treeEl.innerHTML = tree;
     lastTree = tree;
+    reveal ||= wasInside && !selectedInside();
   }
-  if (view.selected !== lastSelected) {
-    lastSelected = view.selected;
-    treeEl.querySelector(".row.sel")?.scrollIntoView({ block: "nearest" });
-  }
+  lastSelected = view.selected;
+  lastMode = view.mode;
+  if (reveal) revealSelected();
   setHtml(headerEl, headerHtml(project, view, onTop));
   setHtml(updateEl, updateBarHtml(updState));
   setHtml(detailEl, detailHtml(view, now));
@@ -215,6 +235,7 @@ const KEYS: Record<string, Key> = {
   ArrowRight: "right", l: "right",
   a: "toggleActive",
   v: "cycleView",
+  " ": "fold",
 };
 
 window.addEventListener("keydown", (e) => {
@@ -232,7 +253,8 @@ window.addEventListener("keydown", (e) => {
     e.preventDefault();
     return;
   }
-  const key = KEYS[e.key];
+  // Space는 나무 보기에서만 쓴다. 다른 보기에서는 포커스된 버튼을 누르는 기본 동작을 남긴다
+  const key = e.key === " " && view.mode !== "topdown" ? undefined : KEYS[e.key];
   if (key) {
     handleKey(view, key);
     draw();

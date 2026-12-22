@@ -93,9 +93,11 @@ describe("타임라인과 요약 보기", () => {
     warnings: 0,
   });
 
-  it("v로 트리 → 타임라인 → 요약 → 트리, 헤더 버튼에 이름", () => {
+  it("v로 트리 → 나무 → 타임라인 → 요약 → 트리, 헤더 버튼에 이름", () => {
     const v = newView(snap(), false);
     expect(headerHtml("C:/p", v, false)).toContain(">트리<");
+    handleKey(v, "cycleView");
+    expect(headerHtml("C:/p", v, false)).toContain(">나무<");
     handleKey(v, "cycleView");
     expect(v.mode).toBe("timeline");
     expect(headerHtml("C:/p", v, false)).toContain(">타임라인<");
@@ -106,7 +108,7 @@ describe("타임라인과 요약 보기", () => {
 
   it("타임라인은 세션 행에 범위를, 서브에이전트 행에 막대를 그린다", () => {
     const v = newView(snap(), false);
-    handleKey(v, "cycleView");
+    v.mode = "timeline";
     const html = treeHtml(v, Date.parse(iso(200)));
     expect(html).toContain('class="track axis"');
     expect(html).toContain("1m 40s");
@@ -118,8 +120,7 @@ describe("타임라인과 요약 보기", () => {
 
   it("요약은 선택한 세션의 통계를 트리 위에 보여준다", () => {
     const v = newView(snap(), false);
-    handleKey(v, "cycleView");
-    handleKey(v, "cycleView");
+    v.mode = "summary";
     handleKey(v, "down");
     const html = treeHtml(v, Date.parse(iso(200)));
     expect(html.startsWith('<div class="summary">')).toBe(true);

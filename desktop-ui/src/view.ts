@@ -3,12 +3,12 @@ import type { Node, Snapshot, Update } from "./types";
 /** 새로 추가된 노드를 강조하는 시간. */
 export const FLASH_MS = 1500;
 
-export type Key = "up" | "down" | "left" | "right" | "toggleActive" | "cycleView";
+export type Key = "up" | "down" | "left" | "right" | "toggleActive" | "cycleView" | "fold";
 
 /** 트리 창의 보기 방식. v 키로 차례로 바꾼다. */
-export type Mode = "tree" | "timeline" | "summary";
-const NEXT_MODE: Record<Mode, Mode> = { tree: "timeline", timeline: "summary", summary: "tree" };
-export const MODE_LABEL: Record<Mode, string> = { tree: "트리", timeline: "타임라인", summary: "요약" };
+export type Mode = "tree" | "topdown" | "timeline" | "summary";
+const NEXT_MODE: Record<Mode, Mode> = { tree: "topdown", topdown: "timeline", timeline: "summary", summary: "tree" };
+export const MODE_LABEL: Record<Mode, string> = { tree: "트리", topdown: "나무", timeline: "타임라인", summary: "요약" };
 
 export interface View {
   snapshot: Snapshot;
@@ -114,6 +114,10 @@ export function handleKey(v: View, key: Key): void {
   const found = rows.findIndex((r) => r.node.id === v.selected);
   const idx = found < 0 ? 0 : found;
   const row = rows[idx]!;
+  if (v.mode === "topdown") {
+    topdownKey(v, row, key);
+    return;
+  }
   let next: string | null | undefined;
   switch (key) {
     case "up":
@@ -136,6 +140,31 @@ export function handleKey(v: View, key: Key): void {
       }
       next = row.children[0]?.node.id;
       break;
+  }
+  if (next) v.selected = next;
+}
+
+/** 나무 보기의 키: ↑ 부모, ↓ 첫 자식, ←→ 같은 깊이의 옆 노드, Space 접기/펼치기. */
+function topdownKey(v: View, row: VNode, key: Key): void {
+  const id = row.node.id;
+  let next: string | null | undefined;
+  if (key === "fold") {
+    if (row.children.length > 0) v.collapsed.add(id);
+    else v.collapsed.delete(id);
+  } else if (key === "up") {
+    next = parentOf(v, id);
+  } else if (key === "down") {
+    next = row.children[0]?.node.id;
+  } else {
+    let level = visibleForest(v);
+    while (level.length > 0) {
+      const i = level.findIndex((n) => n.node.id === id);
+      if (i >= 0) {
+        next = level[key === "right" ? i + 1 : i - 1]?.node.id;
+        break;
+      }
+      level = level.flatMap((n) => n.children);
+    }
   }
   if (next) v.selected = next;
 }
