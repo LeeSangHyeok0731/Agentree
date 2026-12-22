@@ -206,6 +206,8 @@ export function conversationHtml(entries: Entry[] | string | null): string {
           return `<div class="hook err">⚠ 훅 ${esc(e.label)} ${esc(e.text.split("\n")[0] ?? "")}</div>`;
         case "interrupt":
           return `<div class="hook err">⏹ ${esc(e.text)}</div>`;
+        case "omitted":
+          return `<div class="omitted">… ${esc(e.text)}</div>`;
       }
     })
     .join("");

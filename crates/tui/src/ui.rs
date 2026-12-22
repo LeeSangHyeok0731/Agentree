@@ -491,6 +491,9 @@ pub fn conversation_lines(entries: &[Entry], width: usize) -> Vec<Line<'static>>
             EntryKind::Interrupt => {
                 out.push(Line::styled(format!("  ⏹ {}", e.text), red));
             }
+            EntryKind::Omitted => {
+                out.push(Line::styled(format!("  … {}", e.text), dim));
+            }
         }
     }
     out

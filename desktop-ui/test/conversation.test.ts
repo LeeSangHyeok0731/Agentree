@@ -41,6 +41,12 @@ describe("대화 보기", () => {
     expect(html).toContain("⏹ 사용자가 중단함");
   });
 
+  it("생략된 앞부분을 안내한다", () => {
+    const html = conversationHtml([e("omitted", "", "앞의 항목 3개는 생략했습니다."), e("user", "", "hi")]);
+    expect(html).toContain('class="omitted"');
+    expect(html).toContain("앞의 항목 3개는 생략했습니다.");
+  });
+
   it("긴 도구 결과는 몇 줄만 보이고 잘림을 표시한다", () => {
     const text = Array.from({ length: 20 }, (_, i) => `r${i}`).join("\n");
     const html = conversationHtml([e("tool_result", "Bash", text)]);

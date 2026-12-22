@@ -1,6 +1,8 @@
-//! 노드 하나의 대화 내용. 화면에서 열 때만 기록 파일 전체를 읽는다.
+//! 노드 하나의 대화 내용. 화면에서 열 때만 기록 파일을 한 줄씩 읽는다.
 
 use std::collections::HashMap;
+use std::fs::File;
+use std::io::{BufRead, BufReader};
 use std::path::{Path, PathBuf};
 
 use chrono::{DateTime, Utc};
@@ -16,6 +18,8 @@ pub const MAX_TEXT: usize = 4000;
 pub const MAX_RESULT: usize = 1200;
 /// 도구 입력 요약을 자르는 길이(글자).
 pub const MAX_INPUT: usize = 300;
+/// 한 번에 돌려주는 대화 항목 수. 넘으면 최근 것만 남긴다.
+pub const MAX_ENTRIES: usize = 2000;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "snake_case")]
@@ -30,6 +34,8 @@ pub enum EntryKind {
     Hook,
     /// Esc 중단
     Interrupt,
+    /// 너무 길어 앞부분을 생략했다는 안내
+    Omitted,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
@@ -79,14 +85,50 @@ pub fn find(project_dir: &Path, id: &str) -> Option<PathBuf> {
 }
 
 /// 기록 파일 전체를 대화 항목으로 읽는다. 해석할 수 없는 줄은 건너뛴다.
+/// 항목이 `MAX_ENTRIES`보다 많으면 최근 것만 남기고, 맨 앞에 생략 안내를 넣는다.
+/// 파일은 한 줄씩 읽어 기록이 커도 메모리에 통째로 올리지 않는다.
 pub fn read(path: &Path) -> std::io::Result<Vec<Entry>> {
-    let text = std::fs::read_to_string(path)?;
+    read_from(BufReader::new(File::open(path)?), MAX_ENTRIES)
+}
+
+fn read_from(mut reader: impl BufRead, max_entries: usize) -> std::io::Result<Vec<Entry>> {
     let mut tool_names: HashMap<String, String> = HashMap::new();
     let mut out = Vec::new();
-    for line in text.lines() {
-        if let Ok(v) = serde_json::from_str::<Value>(line) {
+    let mut dropped = 0usize;
+    let mut buf = Vec::new();
+    loop {
+        buf.clear();
+        if reader.read_until(b'\n', &mut buf)? == 0 {
+            break;
+        }
+        // 깨진 UTF-8이 섞여도 그 줄만 건너뛰도록 줄 단위로 해석한다
+        if let Ok(v) = serde_json::from_slice::<Value>(&buf) {
             parse(&v, &mut tool_names, &mut out);
         }
+        // 매 줄마다 앞을 지우면 느리므로 두 배가 됐을 때 한 번에 자른다
+        if out.len() > max_entries * 2 {
+            let cut = out.len() - max_entries;
+            out.drain(..cut);
+            dropped += cut;
+        }
+    }
+    if out.len() > max_entries {
+        let cut = out.len() - max_entries;
+        out.drain(..cut);
+        dropped += cut;
+    }
+    if dropped > 0 {
+        out.insert(
+            0,
+            Entry {
+                at: None,
+                kind: EntryKind::Omitted,
+                label: String::new(),
+                text: format!("앞의 항목 {dropped}개는 생략했습니다."),
+                error: false,
+                truncated: false,
+            },
+        );
     }
     Ok(out)
 }
@@ -308,6 +350,28 @@ not json
             ]
         );
         assert_eq!(es[0].at.unwrap().to_rfc3339(), "2026-12-09T01:00:00+00:00");
+    }
+
+    #[test]
+    fn keeps_only_the_latest_entries_with_a_notice() {
+        let log: String = (0..25)
+            .map(|i| format!("{{\"type\":\"user\",\"message\":{{\"content\":\"m{i}\"}}}}\n"))
+            .collect();
+        let es = read_from(log.as_bytes(), 10).unwrap();
+        assert_eq!(es.len(), 11);
+        assert_eq!(es[0].kind, EntryKind::Omitted);
+        assert_eq!(es[0].text, "앞의 항목 15개는 생략했습니다.");
+        assert_eq!(es[1].text, "m15");
+        assert_eq!(es[10].text, "m24");
+    }
+
+    #[test]
+    fn skips_only_the_line_with_broken_utf8() {
+        let mut log = b"{\"type\":\"user\",\"message\":{\"content\":\"\xff\"}}\n".to_vec();
+        log.extend_from_slice(b"{\"type\":\"user\",\"message\":{\"content\":\"ok\"}}");
+        let es = read_from(&log[..], 10).unwrap();
+        assert_eq!(es.len(), 1);
+        assert_eq!(es[0].text, "ok");
     }
 
     #[test]

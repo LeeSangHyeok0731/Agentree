@@ -18,7 +18,7 @@ export interface Activity {
 /** 대화 항목 (core conversation::Entry). */
 export interface Entry {
   at: string | null;
-  kind: "user" | "assistant" | "tool_call" | "tool_result" | "hook" | "interrupt";
+  kind: "user" | "assistant" | "tool_call" | "tool_result" | "hook" | "interrupt" | "omitted";
   label: string;
   text: string;
   error: boolean;
