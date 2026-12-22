@@ -120,6 +120,8 @@ Rust(stable)와 Node 22 이상이 필요합니다. Linux에서는 Tauri가 쓰�
 
 ```bash
 cargo test --workspace                     # Rust 테스트
+cargo clippy --workspace --all-targets     # 린트 (CI에서는 경고도 오류)
+cargo deny check                           # 의존성 보안 권고·라이선스 (cargo install cargo-deny)
 cargo run --release -p agentree-tui        # TUI 실행 (인자는 agentree와 같습니다: -- --all 등)
 
 cd desktop-ui
