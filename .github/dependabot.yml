@@ -7,6 +7,11 @@ updates:
     groups:
       cargo:
         update-types: [minor, patch]
+  # rust-toolchain.toml의 Rust 버전
+  - package-ecosystem: rust-toolchain
+    directory: /
+    schedule: { interval: weekly }
+    cooldown: { default-days: 7 }
   - package-ecosystem: npm
     directories: [/desktop-ui, /site]
     schedule: { interval: weekly }

@@ -109,7 +109,7 @@ Agentree 앱을 실행한 뒤, 창 왼쪽 위의 📁 버튼이나 `o` 키로 Cl
 
 ## 개발
 
-Rust(stable)와 Node 22 이상이 필요합니다. Linux에서는 Tauri가 쓰는 시스템 라이브러리도 설치해야 합니다: `libwebkit2gtk-4.1-dev libxdo-dev libssl-dev libayatana-appindicator3-dev librsvg2-dev`
+Rust(rustup이 `rust-toolchain.toml`의 버전을 알아서 설치합니다)와 Node 22 이상이 필요합니다. Linux에서는 Tauri가 쓰는 시스템 라이브러리도 설치해야 합니다: `libwebkit2gtk-4.1-dev libxdo-dev libssl-dev libayatana-appindicator3-dev librsvg2-dev`
 
 | 폴더 | 내용 |
 |---|---|

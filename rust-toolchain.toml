@@ -1,0 +1,5 @@
+# 로컬과 CI가 같은 버전을 쓴다. 새 버전의 린트 때문에 CI가 갑자기 깨지지 않게 고정하고, Dependabot이 올린다.
+[toolchain]
+channel = "1.100.0"
+profile = "minimal"
+components = ["clippy", "rustfmt"]
