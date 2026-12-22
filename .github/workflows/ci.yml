@@ -4,12 +4,89 @@ on:
   push:
     branches: [main]
   pull_request:
+  # 새 Rust 버전의 경고와 새 보안 권고를 코드 변경이 없어도 잡는다 (월요일 아침, 한국 시간)
+  schedule:
+    - cron: "0 0 * * 1"
+  workflow_dispatch:
+  # release.yml이 설치 파일을 만들기 전에 부른다
+  workflow_call:
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
 
 concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
+  lint:
+    name: lint
+    runs-on: ubuntu-22.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
+        with:
+          toolchain: stable
+          components: rustfmt
+      - uses: taiki-e/install-action@cb21635faa06ceaf680d847699fdb2eecaf38b39 # v2.91.6
+        with:
+          tool: cargo-machete,zizmor
+
+      - name: cargo fmt
+        run: cargo fmt --all --check
+      - name: Cargo.lock이 최신인지 확인
+        run: cargo metadata --locked --format-version 1 > /dev/null
+      - name: 버전이 모두 같은지 확인
+        run: |
+          cargo metadata --locked --no-deps --format-version 1 |
+            jq -r '.packages[] | "\(.name) \(.version)"' > versions.txt
+          jq -r '"tauri.conf.json \(.version)"' crates/desktop/tauri.conf.json >> versions.txt
+          cat versions.txt
+          if [ "$(cut -d' ' -f2 versions.txt | sort -u | wc -l)" != 1 ]; then
+            echo "::error::크레이트와 tauri.conf.json의 버전이 서로 다릅니다"
+            exit 1
+          fi
+      - name: 쓰지 않는 의존성 (cargo-machete)
+        run: cargo machete
+      - name: 워크플로 문법 (actionlint)
+        env:
+          VERSION: 1.7.12
+          SHA256: 8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8
+        run: |
+          curl -fsSL --retry 5 -o "$RUNNER_TEMP/actionlint.tar.gz" \
+            "https://github.com/rhysd/actionlint/releases/download/v${VERSION}/actionlint_${VERSION}_linux_amd64.tar.gz"
+          echo "$SHA256  $RUNNER_TEMP/actionlint.tar.gz" | sha256sum -c
+          tar -xzf "$RUNNER_TEMP/actionlint.tar.gz" -C "$RUNNER_TEMP" actionlint
+          "$RUNNER_TEMP/actionlint"
+      - name: 워크플로 보안 (zizmor)
+        run: zizmor --offline --min-severity medium .github/workflows
+
+  deps:
+    name: deps
+    runs-on: ubuntu-22.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - name: 보안 권고·라이선스·출처 (cargo-deny)
+        uses: EmbarkStudios/cargo-deny-action@bb119f768ea239e765aeaef5769558d4f21213aa # v2.1.5
+        with:
+          command: check
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
+        with:
+          node-version: 22
+      - name: npm audit
+        run: |
+          npm audit --prefix desktop-ui --audit-level=high
+          npm audit --prefix site --audit-level=high
+
   test:
     name: test (${{ matrix.os }})
     strategy:
@@ -19,7 +96,9 @@ jobs:
     runs-on: ${{ matrix.os }}
     timeout-minutes: 40
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
 
       - name: Linux 시스템 라이브러리 (Tauri)
         if: runner.os == 'Linux'
@@ -29,12 +108,13 @@ jobs:
           sudo apt-get $APT update
           sudo apt-get $APT install -y --no-install-recommends libwebkit2gtk-4.1-dev libxdo-dev libssl-dev libayatana-appindicator3-dev librsvg2-dev
 
-      - uses: dtolnay/rust-toolchain@stable
+      - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
         with:
-          components: clippy, rustfmt
-      - uses: Swatinem/rust-cache@v2
+          toolchain: stable
+          components: clippy
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
         with:
           node-version: 22
           cache: npm
@@ -48,13 +128,15 @@ jobs:
           npm test
           npm run build
 
-      - name: cargo fmt
-        if: runner.os == 'Linux'
-        run: cargo fmt --all --check
       - name: cargo clippy
-        run: cargo clippy --workspace --all-targets -- -D warnings
+        run: cargo clippy --workspace --all-targets --locked -- -D warnings
       - name: cargo test
-        run: cargo test --workspace
+        run: cargo test --workspace --locked
+      - name: cargo doc (깨진 문서 링크)
+        if: runner.os == 'Linux'
+        env:
+          RUSTDOCFLAGS: -D warnings
+        run: cargo doc --workspace --no-deps --document-private-items --locked
 
   site:
     name: site
@@ -64,8 +146,10 @@ jobs:
       run:
         working-directory: site
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
         with:
           node-version: 22
           cache: npm
