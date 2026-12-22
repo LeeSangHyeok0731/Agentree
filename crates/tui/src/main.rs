@@ -1,6 +1,7 @@
 mod app;
 mod dump;
 mod run;
+mod topdown;
 mod ui;
 mod update;
 

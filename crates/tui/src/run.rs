@@ -35,6 +35,7 @@ pub fn map_key(k: KeyEvent) -> Option<Key> {
         KeyCode::PageDown => Some(Key::PageDown),
         KeyCode::Home => Some(Key::Home),
         KeyCode::End => Some(Key::End),
+        KeyCode::Char(' ') => Some(Key::Fold),
         KeyCode::Char('a') => Some(Key::ToggleActive),
         KeyCode::Char('v') => Some(Key::CycleView),
         KeyCode::Char('u') => Some(Key::Update),
@@ -134,6 +135,7 @@ mod tests {
         assert_eq!(map_key(press(KeyCode::Char('q'))), Some(Key::Quit));
         assert_eq!(map_key(press(KeyCode::Esc)), Some(Key::Quit));
         assert_eq!(map_key(press(KeyCode::Char('a'))), Some(Key::ToggleActive));
+        assert_eq!(map_key(press(KeyCode::Char(' '))), Some(Key::Fold));
         assert_eq!(map_key(press(KeyCode::Char('u'))), Some(Key::Update));
         assert_eq!(map_key(press(KeyCode::Char('c'))), Some(Key::CheckUpdate));
         assert_eq!(

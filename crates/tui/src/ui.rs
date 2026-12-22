@@ -7,22 +7,26 @@ use agentree_core::stats::{SessionStats, bar_cells, interval, session_stats, tim
 use agentree_core::{Node, NodeKind, Status};
 use chrono::{DateTime, Local, Utc};
 use ratatui::Frame;
+use ratatui::buffer::Buffer;
 use ratatui::layout::{Constraint, Layout, Rect};
 use ratatui::style::{Color, Modifier, Style};
 use ratatui::text::{Line, Span};
-use ratatui::widgets::{Block, Paragraph, Wrap};
+use ratatui::widgets::{Block, Paragraph, Widget, Wrap};
 use unicode_width::{UnicodeWidthChar, UnicodeWidthStr};
 
 use agentree_core::conversation::{Entry, EntryKind};
 
 use crate::app::{App, Conversation, Row, UpdateState, View, scroll_offset};
 use crate::dump::EMPTY_MESSAGE;
+use crate::topdown::{self, Placed};
 
 /// 활성만 보기에서 보일 세션이 없을 때의 안내.
 pub const ACTIVE_EMPTY_MESSAGE: &str =
     "실행 중인 세션이 없습니다. a 키를 누르면 전체 세션을 봅니다.";
 const KEYS_HELP: &str =
     " ↑↓ 이동  ←→ 접기/펼치기  Enter 대화  a 전체/활성  v 보기  c 업데이트 확인  q 종료";
+const TOPDOWN_HELP: &str =
+    " ↑↓ 부모/자식  ←→ 옆  Space 접기  Enter 대화  a 전체/활성  v 보기  c 업데이트 확인  q 종료";
 /// "최신 버전입니다" 같은 확인 결과를 보여주는 시간.
 const UPDATE_RESULT_FOR: std::time::Duration = std::time::Duration::from_secs(5);
 const CONVERSATION_HELP: &str = " ↑↓ PgUp/PgDn Home/End 스크롤  Esc 닫기";
@@ -66,7 +70,12 @@ pub fn render(frame: &mut Frame, app: &App, now: DateTime<Utc>, instant: Instant
     let [help_area, right_area] =
         Layout::horizontal([Constraint::Min(0), Constraint::Length(right.width() as u16)])
             .areas(footer);
-    frame.render_widget(Paragraph::new(KEYS_HELP).style(dim), help_area);
+    let help = if app.view == View::TopDown {
+        TOPDOWN_HELP
+    } else {
+        KEYS_HELP
+    };
+    frame.render_widget(Paragraph::new(help).style(dim), help_area);
     frame.render_widget(Paragraph::new(right), right_area);
 }
 
@@ -136,6 +145,10 @@ fn render_tree(frame: &mut Frame, app: &App, now: DateTime<Utc>, instant: Instan
         return;
     }
     let selected = app.selected_index(&rows);
+    if app.view == View::TopDown {
+        render_topdown(frame, app, &rows, selected, instant, inner);
+        return;
+    }
     let height = inner.height.max(1) as usize;
     // 이전 위치를 유지하고, 선택이 창을 벗어날 때만 스크롤
     let offset = scroll_offset(app.scroll.get(), selected, rows.len(), height);
@@ -169,6 +182,202 @@ fn render_tree(frame: &mut Frame, app: &App, now: DateTime<Utc>, instant: Instan
         })
         .collect();
     frame.render_widget(Paragraph::new(lines), inner);
+}
+
+/// 상자 높이: 테두리 두 줄과 글 두 줄.
+const BOX_H: i32 = 4;
+/// 다음 깊이까지의 줄 수. 상자 사이에 연결선 한 줄이 들어간다.
+const LEVEL_H: i32 = BOX_H + 1;
+/// 상자 안 글의 최소·최대 폭.
+const BOX_TEXT: (usize, usize) = (8, 20);
+/// 글 양옆의 테두리와 여백.
+const BOX_PAD: usize = 4;
+
+/// 나무 보기: 세션을 맨 위에 두고 상자와 선으로 아래로 펼친다.
+fn render_topdown(
+    frame: &mut Frame,
+    app: &App,
+    rows: &[Row],
+    selected: usize,
+    instant: Instant,
+    area: Rect,
+) {
+    let labels: Vec<[Line; 2]> = rows.iter().map(box_lines).collect();
+    let mut index = std::collections::HashMap::new();
+    let mut nodes = Vec::with_capacity(rows.len());
+    for (i, (row, label)) in rows.iter().zip(&labels).enumerate() {
+        let text = label[0].width().max(label[1].width());
+        let width = text.clamp(BOX_TEXT.0, BOX_TEXT.1) + BOX_PAD;
+        let parent = row.parent.and_then(|p| index.get(p).copied());
+        nodes.push((parent, width as u16));
+        index.insert(row.node.id.as_str(), i);
+    }
+    let sizes: Vec<_> = nodes.iter().map(|&(p, w)| (p, i32::from(w))).collect();
+    let tree = topdown::layout(&sizes);
+
+    let top = |b: &Placed| i32::try_from(b.level).unwrap_or(i32::MAX / LEVEL_H) * LEVEL_H;
+    let sel = tree.boxes[selected];
+    let (view_w, view_h) = (i32::from(area.width), i32::from(area.height));
+    let bottom = tree.boxes.iter().map(|b| top(b) + BOX_H).max().unwrap_or(0);
+    let (x, y) = app.topdown_scroll.get();
+    let x = topdown::reveal(x, (sel.left(), sel.right()), tree.width, view_w, true);
+    let y = topdown::reveal(y, (top(&sel), top(&sel) + BOX_H), bottom, view_h, false);
+    app.topdown_scroll.set((x, y));
+
+    let buf = frame.buffer_mut();
+    let line = Style::new().fg(Color::DarkGray);
+    for (i, b) in tree.boxes.iter().enumerate() {
+        let (left, box_top) = (b.left() - x, top(b) - y);
+        let kids = &tree.children[i];
+        // 상자는 작은 버퍼에 그린 뒤 화면에 걸친 칸만 옮긴다
+        if left < view_w && left + b.width > 0 && box_top < view_h && box_top + BOX_H > 0 {
+            let look = Look {
+                selected: i == selected,
+                flashing: app.is_flashing(&rows[i].node.id, instant),
+                up: rows[i].parent.is_some(),
+                down: !kids.is_empty(),
+            };
+            let cells = draw_box(&labels[i], nodes[i].1, look);
+            blit(&cells, buf, area, left, box_top);
+        }
+        // 자식들로 갈라지는 연결선 한 줄
+        let (Some(&first), Some(&last)) = (kids.first(), kids.last()) else {
+            continue;
+        };
+        let row_y = box_top + BOX_H;
+        if row_y < 0 || row_y >= view_h {
+            continue;
+        }
+        let (from, to) = (tree.boxes[first].center, tree.boxes[last].center);
+        let mut turns = kids.iter().map(|&k| tree.boxes[k].center).peekable();
+        for cx in from..=to {
+            let down = turns.next_if_eq(&cx).is_some();
+            if cx < x || cx >= x + view_w {
+                continue;
+            }
+            let symbol = match (cx == b.center, down, cx > from, cx < to) {
+                (true, true, true, true) => "┼",
+                (true, false, _, _) => "┴",
+                (true, true, _, _) => "│",
+                (false, true, true, true) => "┬",
+                (false, true, false, _) => "┌",
+                (false, true, true, false) => "┐",
+                (false, false, _, _) => "─",
+            };
+            buf.set_string(
+                area.x + (cx - x) as u16,
+                area.y + row_y as u16,
+                symbol,
+                line,
+            );
+        }
+    }
+}
+
+/// 상자의 상태와 연결선이 닿는 쪽.
+#[derive(Clone, Copy)]
+struct Look {
+    selected: bool,
+    flashing: bool,
+    up: bool,
+    down: bool,
+}
+
+/// 상자 안의 두 줄: 상태·모델·접힘 표시, 그리고 제목이나 설명.
+fn box_lines(row: &Row) -> [Line<'static>; 2] {
+    let n = row.node;
+    let model = n.model.as_deref().map_or("?", short_model).to_owned();
+    let color = model_color(&model);
+    let mut head = vec![
+        Span::styled(status_symbol(n).to_string(), status_style(n)),
+        Span::raw(" "),
+        Span::styled(model, Style::new().fg(color)),
+    ];
+    if row.collapsed {
+        head.push(Span::styled(
+            format!(" ▸{}", row.hidden),
+            Style::new().fg(Color::DarkGray),
+        ));
+    }
+    let name = match n.kind {
+        NodeKind::Session => n.title.as_deref().unwrap_or("세션"),
+        NodeKind::Subagent => n
+            .description
+            .as_deref()
+            .or(n.agent_type.as_deref())
+            .unwrap_or("서브에이전트"),
+    };
+    [Line::from(head), Line::raw(ellipsize(name, BOX_TEXT.1))]
+}
+
+/// 폭을 넘으면 잘라 `…`를 붙인다. 줄바꿈 같은 제어 문자는 공백으로 바꾼다.
+fn ellipsize(text: &str, width: usize) -> String {
+    let text: String = text
+        .chars()
+        .map(|c| if c.is_control() { ' ' } else { c })
+        .collect();
+    if text.width() <= width {
+        return text;
+    }
+    let mut out = String::new();
+    let mut used = 1; // …
+    for ch in text.chars() {
+        used += ch.width().unwrap_or(0);
+        if used > width {
+            break;
+        }
+        out.push(ch);
+    }
+    out.push('…');
+    out
+}
+
+fn draw_box(label: &[Line<'static>; 2], width: u16, look: Look) -> Buffer {
+    let area = Rect::new(0, 0, width, BOX_H as u16);
+    let mut buf = Buffer::empty(area);
+    let border = if look.selected {
+        Style::new()
+    } else {
+        Style::new().fg(Color::DarkGray)
+    };
+    Block::bordered()
+        .border_style(border)
+        .render(area, &mut buf);
+    if look.up {
+        buf.set_string(width / 2, 0, "┴", border);
+    }
+    if look.down {
+        buf.set_string(width / 2, area.height - 1, "┬", border);
+    }
+    for (y, line) in (1..).zip(label) {
+        buf.set_line(2, y, line, width.saturating_sub(BOX_PAD as u16));
+    }
+    if let Some(style) = highlight_style(look.selected, look.flashing) {
+        buf.set_style(area, style);
+    }
+    buf
+}
+
+/// `src`를 화면의 (left, top)에 옮긴다. 화면 밖 칸은 버리고, 경계에 걸린 두 칸짜리 글자는 공백으로 둔다.
+fn blit(src: &Buffer, dst: &mut Buffer, area: Rect, left: i32, top: i32) {
+    let (view_w, view_h) = (i32::from(area.width), i32::from(area.height));
+    for sy in 0..src.area.height {
+        let y = top + i32::from(sy);
+        if y < 0 || y >= view_h {
+            continue;
+        }
+        for sx in 0..src.area.width {
+            let x = left + i32::from(sx);
+            if x < 0 || x >= view_w {
+                continue;
+            }
+            let mut cell = src[(sx, sy)].clone();
+            if x + i32::from(cell.symbol().width() as u16) > view_w {
+                cell.set_symbol(" ");
+            }
+            dst[(area.x + x as u16, area.y + y as u16)] = cell;
+        }
+    }
 }
 
 /// 타임라인 한 줄: 이름 칸(폭의 45%, 최대 40칸) + 막대 칸.
@@ -325,19 +534,23 @@ fn label_spans(row: &Row, compact: bool) -> Vec<Span<'static>> {
 }
 
 fn highlight(line: Line<'static>, selected: bool, flashing: bool) -> Line<'static> {
-    if selected && flashing {
+    match highlight_style(selected, flashing) {
+        Some(style) => line.style(style),
+        None => line,
+    }
+}
+
+fn highlight_style(selected: bool, flashing: bool) -> Option<Style> {
+    match (selected, flashing) {
         // 선택(반전)과 새 노드(노랑+굵게)를 함께 보이게
-        line.style(
+        (true, true) => Some(
             Style::new()
                 .fg(Color::Yellow)
                 .add_modifier(Modifier::REVERSED | Modifier::BOLD),
-        )
-    } else if selected {
-        line.style(Style::new().add_modifier(Modifier::REVERSED))
-    } else if flashing {
-        line.style(Style::new().bg(Color::Yellow).fg(Color::Black))
-    } else {
-        line
+        ),
+        (true, false) => Some(Style::new().add_modifier(Modifier::REVERSED)),
+        (false, true) => Some(Style::new().bg(Color::Yellow).fg(Color::Black)),
+        (false, false) => None,
     }
 }
 
@@ -727,9 +940,11 @@ mod tests {
     }
 
     #[test]
-    fn v_cycles_tree_timeline_summary_in_title() {
+    fn v_cycles_all_views_in_title() {
         let mut app = sample(0);
         assert!(squash(&draw(&app, 80, 12)).contains("세션·전체·트리"));
+        app.handle_key(Key::CycleView);
+        assert!(squash(&draw(&app, 80, 12)).contains("세션·전체·나무"));
         app.handle_key(Key::CycleView);
         assert!(squash(&draw(&app, 80, 12)).contains("세션·전체·타임라인"));
         app.handle_key(Key::CycleView);
@@ -742,7 +957,7 @@ mod tests {
     #[test]
     fn timeline_draws_bars_and_session_span() {
         let mut app = sample(0);
-        app.handle_key(Key::CycleView);
+        app.view = View::Timeline;
         let screen = draw(&app, 100, 12);
         let all = squash(&screen);
         // 범위는 서브에이전트 시작(t0) ~ 실행 중인 a2의 지금(t0+2m)
@@ -756,8 +971,7 @@ mod tests {
     #[test]
     fn summary_shows_stats_of_selected_session_above_tree() {
         let mut app = sample(0);
-        app.handle_key(Key::CycleView);
-        app.handle_key(Key::CycleView);
+        app.view = View::Summary;
         app.handle_key(Key::Down); // 서브에이전트를 골라도 그 세션의 통계
         let screen = draw(&app, 80, 14);
         let all = squash(&screen);
@@ -765,6 +979,102 @@ mod tests {
         assert!(all.contains("haiku██"), "{screen:#?}");
         assert!(all.contains("●1✓1"), "{screen:#?}");
         assert!(all.contains("└─●[haiku]"));
+    }
+
+    /// 세션 아래에 자식 셋, 가운데 자식 아래에 하나.
+    fn family() -> App {
+        let mut app = sample(0);
+        let s = &mut app.snapshot.sessions[0];
+        s.children[0].children.clear();
+        s.children.push(sub("b", "claude-opus-5-5", Status::Done));
+        s.children.push(sub("c", "claude-opus-5-5", Status::Done));
+        s.children[1]
+            .children
+            .push(sub("d", "claude-haiku-5-5", Status::Running));
+        app.view = View::TopDown;
+        app
+    }
+
+    #[test]
+    fn topdown_draws_boxes_joined_to_their_parent() {
+        let screen = draw(&family(), 100, 20);
+        // 왼쪽 테두리 뒤부터 나무 창의 글자만 본다
+        let pane: Vec<String> = screen[2..16]
+            .iter()
+            .map(|l| l.chars().skip(1).take(45).collect::<String>())
+            .map(|l| l.trim_end().to_owned())
+            .collect();
+        let want = [
+            "               ┌───────────┐",
+            "               │ ● sonnet  │",
+            "               │ 설 계  회 의  │",
+            "               └─────┬─────┘",
+            "      ┌──────────────┼──────────────┐",
+        ];
+        assert_eq!(pane[..5], want, "{pane:#?}");
+        assert_eq!(pane[5].matches('┴').count(), 3, "{pane:#?}");
+        assert_eq!(pane[8].matches('┬').count(), 1, "{pane:#?}");
+        assert_eq!(pane[9].trim(), "│", "{pane:#?}");
+        assert!(
+            squash(&pane[11..13]).contains("●haiku││문서조회"),
+            "{pane:#?}"
+        );
+    }
+
+    #[test]
+    fn topdown_scrolls_to_the_selected_box() {
+        let mut app = family();
+        app.handle_key(Key::Down);
+        // 창이 상자 하나 남짓이라 옮길 때마다 스크롤해야 한다
+        for id in ["a1", "b", "c"] {
+            assert_eq!(app.selected_node().unwrap().id, id);
+            assert_eq!(reversed_rows(&app, 40, 9).len(), 4, "{id}");
+            let screen = draw(&app, 40, 9);
+            assert!(squash(&screen).contains("문서조회"), "{screen:#?}");
+            app.handle_key(Key::Right);
+        }
+        app.handle_key(Key::Up);
+        assert_eq!(reversed_rows(&app, 40, 9), [2, 3, 4, 5]);
+    }
+
+    #[test]
+    fn topdown_folds_and_shortens() {
+        let mut app = family();
+        app.snapshot.sessions[0].title =
+            Some("아주 긴 제목이라서\n상자에 다 들어가지 않는다".into());
+        app.handle_key(Key::Fold);
+        let all = squash(&draw(&app, 100, 12));
+        assert!(all.contains("●sonnet▸4"), "{all}");
+        assert!(all.contains("아주긴제목이라서…"), "{all}");
+        assert!(!all.contains("✓opus"), "{all}");
+        assert!(all.contains("Space접기"), "{all}");
+    }
+
+    #[test]
+    fn topdown_survives_any_window_size() {
+        let mut app = family();
+        for _ in 0..2 {
+            app.handle_key(Key::Down);
+            for w in 0..60 {
+                for h in 0..14 {
+                    draw(&app, w, h);
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn wide_letters_cut_by_the_edge_become_blank() {
+        let mut src = Buffer::empty(Rect::new(0, 0, 4, 1));
+        src.set_string(0, 0, "가나", Style::new());
+        let area = Rect::new(0, 0, 3, 1);
+        let mut dst = Buffer::empty(area);
+        blit(&src, &mut dst, area, 0, 0);
+        assert_eq!(dst[(0, 0)].symbol(), "가");
+        assert_eq!(dst[(2, 0)].symbol(), " ");
+        blit(&src, &mut dst, area, -1, 0);
+        assert_eq!(dst[(0, 0)].symbol(), " ");
+        assert_eq!(dst[(1, 0)].symbol(), "나");
     }
 
     #[test]

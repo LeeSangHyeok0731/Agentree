@@ -22,6 +22,8 @@ pub enum Key {
     ForceQuit,
     ToggleActive,
     CycleView,
+    /// Space: 나무 보기에서 접기/펼치기
+    Fold,
     /// Enter: 선택한 노드의 대화 열기
     Open,
     PageUp,
@@ -73,6 +75,8 @@ pub struct Conversation {
 pub enum View {
     #[default]
     Tree,
+    /// 세션을 맨 위에 두고 아래로 갈라지는 나무
+    TopDown,
     Timeline,
     Summary,
 }
@@ -80,7 +84,8 @@ pub enum View {
 impl View {
     pub fn next(self) -> View {
         match self {
-            View::Tree => View::Timeline,
+            View::Tree => View::TopDown,
+            View::TopDown => View::Timeline,
             View::Timeline => View::Summary,
             View::Summary => View::Tree,
         }
@@ -89,6 +94,7 @@ impl View {
     pub fn label(self) -> &'static str {
         match self {
             View::Tree => "트리",
+            View::TopDown => "나무",
             View::Timeline => "타임라인",
             View::Summary => "요약",
         }
@@ -120,6 +126,8 @@ pub struct App {
     flash: HashMap<String, Instant>,
     /// 트리 창의 이전 스크롤 위치 (render가 &App만 받으므로 Cell)
     pub scroll: Cell<usize>,
+    /// 나무 보기의 이전 스크롤 위치 (가로, 세로)
+    pub topdown_scroll: Cell<(i32, i32)>,
     pub conversation: Option<Conversation>,
     /// Enter로 대화를 열어 달라는 노드 id. 실행 루프가 파일을 읽고 show_conversation을 부른다.
     pub open_request: Option<String>,
@@ -145,6 +153,7 @@ impl App {
             collapsed: HashSet::new(),
             flash: HashMap::new(),
             scroll: Cell::new(0),
+            topdown_scroll: Cell::new((0, 0)),
             conversation: None,
             open_request: None,
             update: UpdateState::Idle,
@@ -311,6 +320,28 @@ impl App {
             .get(idx + 1)
             .filter(|r| r.parent == Some(row.node.id.as_str()))
             .map(|r| r.node.id.clone());
+        if self.view == View::TopDown {
+            let next = match key {
+                Key::Up => row.parent.map(str::to_owned),
+                Key::Down => first_child,
+                Key::Left | Key::Right => beside(&rows, idx, key == Key::Right),
+                Key::Fold => {
+                    let (id, open) = (row.node.id.clone(), first_child.is_some());
+                    drop(rows);
+                    if open {
+                        self.collapsed.insert(id);
+                    } else {
+                        self.collapsed.remove(&id);
+                    }
+                    return;
+                }
+                _ => None,
+            };
+            if next.is_some() {
+                self.selected = next;
+            }
+            return;
+        }
         let next = match key {
             Key::Up => idx.checked_sub(1).map(|i| rows[i].node.id.clone()),
             Key::Down => rows.get(idx + 1).map(|r| r.node.id.clone()),
@@ -436,6 +467,24 @@ impl App {
             .get(id)
             .is_some_and(|t| now.saturating_duration_since(*t) < FLASH)
     }
+}
+
+/// 같은 깊이에서 바로 옆에 있는 노드. 전위 순회에서 같은 깊이끼리는 왼쪽부터 나온다.
+fn beside(rows: &[Row], idx: usize, right: bool) -> Option<String> {
+    let mut depth: Vec<usize> = Vec::with_capacity(rows.len());
+    let mut index: HashMap<&str, usize> = HashMap::new();
+    for (i, r) in rows.iter().enumerate() {
+        let parent = r.parent.and_then(|p| index.get(p));
+        depth.push(parent.map_or(0, |&p| depth[p] + 1));
+        index.insert(&r.node.id, i);
+    }
+    let same = |i: &usize| depth[*i] == depth[idx];
+    let found = if right {
+        (idx + 1..rows.len()).find(same)
+    } else {
+        (0..idx).rev().find(same)
+    };
+    found.map(|i| rows[i].node.id.clone())
 }
 
 /// 실행 중이거나 실행 중인 자손이 있는 노드.
@@ -669,6 +718,59 @@ mod tests {
         assert_eq!(app.update, UpdateState::Manual("0.4.0".into()));
         app.handle_key(Key::Update);
         assert_eq!(app.install_request, None);
+    }
+
+    #[test]
+    fn topdown_keys_follow_the_picture() {
+        let mut app = mixed(false);
+        app.handle_key(Key::Fold); // 다른 보기에서는 아무 일도 없다
+        assert_eq!(ids(&app).len(), 7);
+        app.handle_key(Key::CycleView);
+        assert_eq!(app.view, View::TopDown);
+
+        app.handle_key(Key::Up); // 부모 없음
+        assert_eq!(selected(&app), "s1");
+        app.handle_key(Key::Down);
+        assert_eq!(selected(&app), "a1");
+        app.handle_key(Key::Right); // 사이에 a2가 있어도 같은 깊이로
+        assert_eq!(selected(&app), "a3");
+        app.handle_key(Key::Right); // 다른 세션의 같은 깊이
+        assert_eq!(selected(&app), "b1");
+        app.handle_key(Key::Right);
+        assert_eq!(selected(&app), "b1");
+        app.handle_key(Key::Up);
+        assert_eq!(selected(&app), "s3");
+        app.handle_key(Key::Left);
+        assert_eq!(selected(&app), "s2");
+        app.handle_key(Key::Down); // 자식 없음
+        assert_eq!(selected(&app), "s2");
+        app.handle_key(Key::Left);
+        assert_eq!(selected(&app), "s1");
+
+        app.handle_key(Key::Fold);
+        assert_eq!(ids(&app), ["s1", "s2", "s3", "b1"]);
+        app.handle_key(Key::Down); // 접혀 있으면 내려가지 않는다
+        assert_eq!(selected(&app), "s1");
+        app.handle_key(Key::Fold);
+        assert_eq!(ids(&app).len(), 7);
+    }
+
+    #[test]
+    fn topdown_fold_ignores_children_hidden_by_filter() {
+        use agentree_core::Status::*;
+        let d = with_status(node("d", NodeKind::Subagent, vec![]), Done);
+        let s = with_status(node("s", NodeKind::Session, vec![d]), Running);
+        let mut app = App::new(
+            "p",
+            Snapshot {
+                sessions: vec![s],
+                warnings: 0,
+            },
+            true,
+        );
+        app.handle_key(Key::CycleView);
+        app.handle_key(Key::Fold);
+        assert!(app.rows().iter().all(|r| !r.collapsed));
     }
 
     #[test]
