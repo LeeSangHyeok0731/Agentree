@@ -49,13 +49,12 @@ jobs:
         if: runner.os == 'Linux'
         run: |
           # 미러가 멈추는 경우가 있어 재시도와 타임아웃을 건다
-          APT='-o Acquire::Retries=5 -o Acquire::http::Timeout=30'
-          sudo apt-get $APT update
-          sudo apt-get $APT install -y --no-install-recommends libwebkit2gtk-4.1-dev libxdo-dev libssl-dev libayatana-appindicator3-dev librsvg2-dev patchelf
+          APT=(-o Acquire::Retries=5 -o Acquire::http::Timeout=30)
+          sudo apt-get "${APT[@]}" update
+          sudo apt-get "${APT[@]}" install -y --no-install-recommends libwebkit2gtk-4.1-dev libxdo-dev libssl-dev libayatana-appindicator3-dev librsvg2-dev patchelf
 
-      - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
-        with:
-          toolchain: stable
+      - name: Rust 설치 (rust-toolchain.toml)
+        run: rustup toolchain install
 
       # 배포 파일에는 캐시를 쓰지 않는다. 오염된 캐시가 서명된 설치 파일에 섞이지 않게 한다.
       - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
