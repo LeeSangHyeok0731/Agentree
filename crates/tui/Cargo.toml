@@ -1,10 +1,10 @@
 [package]
 name = "agentree-tui"
-version = "0.4.0"
+version = "0.4.1"
 edition = "2024"
 
 [dependencies]
-agentree-core = { version = "0.4.0", path = "../core" }
+agentree-core = { version = "0.4.1", path = "../core" }
 base64 = "0.23"
 chrono = "0.4.45"
 minisign-verify = "0.3"
