@@ -27,6 +27,18 @@ describe("PiP 본문", () => {
     expect(h).not.toContain("지난 세션");
   });
 
+  it("끝난 부모라도 실행 중인 자식이 있으면 두 줄 다 남는다", () => {
+    const h = html([
+      n("s", { kind: "Session" }, [n("p", { description: "끝난 부모", status: "Done" }, [n("c", { description: "도는 자식" })])]),
+    ]);
+    expect(h).toContain("끝난 부모");
+    expect(h).toContain("도는 자식");
+  });
+
+  it("설명도 역할도 없는 서브에이전트는 '서브에이전트'로 쓴다", () => {
+    expect(html([n("s", { kind: "Session" }, [n("a")])])).toContain("서브에이전트");
+  });
+
   it("설명이 없으면 역할을, 세션 제목이 없으면 '세션'을 쓴다", () => {
     const h = html([n("s", { kind: "Session" }, [n("a", { agent_type: "Explore" })])]);
     expect(h).toContain("세션");
@@ -41,10 +53,13 @@ describe("PiP 본문", () => {
   it("입력을 기다리는 줄만 표시하고 경과 시간을 보여준다", () => {
     const at = "2026-12-24T00:00:00Z";
     const h = html(
-      [n("w", { kind: "Session", waiting: true, started_at: at }), n("s", { kind: "Session" })],
+      [n("w", { kind: "Session", title: "기다림", waiting: true, started_at: at }), n("s", { kind: "Session", title: "작업 중" })],
       Date.parse(at) + 65_000,
     );
     expect(h.match(/pip-row waiting/g)).toHaveLength(1);
+    const waiting = h.split('<div class="pip-row').filter((row) => row.startsWith(" waiting"));
+    expect(waiting[0]).toContain("기다림");
+    expect(waiting[0]).not.toContain("작업 중");
     expect(h).toContain("1m 05s");
   });
 
@@ -74,5 +89,7 @@ describe("PiP 자리", () => {
     expect(onScreen({ x: -280, y: 10, width: 320, height: 180 }, screens)).toBe(true);
     expect(onScreen({ x: -300, y: 10, width: 320, height: 180 }, screens)).toBe(false);
     expect(onScreen({ x: 5000, y: 10, width: 320, height: 180 }, screens)).toBe(false);
+    expect(onScreen({ x: 10, y: 1040, width: 320, height: 180 }, screens)).toBe(true);
+    expect(onScreen({ x: 10, y: 1080, width: 320, height: 180 }, screens)).toBe(false);
   });
 });
