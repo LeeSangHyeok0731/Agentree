@@ -9,6 +9,7 @@ use chrono::{DateTime, Utc};
 use serde::Serialize;
 use serde_json::Value;
 
+use crate::display::format_tokens;
 use crate::locate;
 use crate::prompt;
 use crate::tail::Position;
@@ -36,6 +37,8 @@ pub enum EntryKind {
     Hook,
     /// Esc 중단
     Interrupt,
+    /// 컨텍스트를 압축한 자리
+    Compact,
     /// 너무 길어 앞부분을 생략했다는 안내
     Omitted,
 }
@@ -217,8 +220,11 @@ fn parse(v: &Value, tool_names: &mut HashMap<String, String>, out: &mut Vec<Entr
     };
     match v.get("type").and_then(Value::as_str) {
         Some("user") => {
-            // isMeta는 Claude Code가 끼워 넣은 안내문이다
-            if v.get("isMeta").and_then(Value::as_bool) == Some(true) {
+            // isMeta는 Claude Code가 끼워 넣은 안내문, isCompactSummary는 압축하며 만든 요약문이다
+            if ["isMeta", "isCompactSummary"]
+                .iter()
+                .any(|k| v.get(*k).and_then(Value::as_bool) == Some(true))
+            {
                 return;
             }
             let user_text = |t: &str, out: &mut Vec<Entry>| {
@@ -287,6 +293,21 @@ fn parse(v: &Value, tool_names: &mut HashMap<String, String>, out: &mut Vec<Entr
                     _ => {}
                 }
             }
+        }
+        Some("system") => {
+            if v.get("subtype").and_then(Value::as_str) != Some("compact_boundary") {
+                return;
+            }
+            let size = |k: &str| {
+                v.pointer(&format!("/compactMetadata/{k}"))
+                    .and_then(Value::as_u64)
+                    .map(format_tokens)
+            };
+            let text = match (size("preTokens"), size("postTokens")) {
+                (Some(pre), Some(post)) => format!("컨텍스트 압축 {pre} → {post}"),
+                _ => "컨텍스트 압축".to_owned(),
+            };
+            out.push(entry(EntryKind::Compact, "", &text, MAX_TEXT, false));
         }
         Some("attachment") => {
             let Some(a) = v.get("attachment") else { return };
@@ -432,6 +453,22 @@ not json
         let es = Reader::open(&p).unwrap().entries();
         let texts: Vec<&str> = es.iter().map(|e| e.text.as_str()).collect();
         assert_eq!(texts, ["오류 로그\n\n이거 고쳐줘", "<div>가 왜 안 보여?"]);
+    }
+
+    #[test]
+    fn marks_compaction_and_hides_its_summary() {
+        let tmp = tempfile::tempdir().unwrap();
+        let p = tmp.path().join("s.jsonl");
+        let log = r#"{"type":"system","subtype":"turn_duration","durationMs":5}
+{"type":"system","subtype":"compact_boundary","content":"Conversation compacted","compactMetadata":{"preTokens":367150,"postTokens":70667}}
+{"type":"user","isCompactSummary":true,"message":{"content":"This session is being continued"}}
+{"type":"system","subtype":"compact_boundary"}
+"#;
+        std::fs::write(&p, log).unwrap();
+        let es = Reader::open(&p).unwrap().entries();
+        assert!(es.iter().all(|e| e.kind == EntryKind::Compact));
+        let texts: Vec<&str> = es.iter().map(|e| e.text.as_str()).collect();
+        assert_eq!(texts, ["컨텍스트 압축 367.1k → 70.7k", "컨텍스트 압축"]);
     }
 
     #[test]

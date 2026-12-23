@@ -2,8 +2,8 @@ use std::collections::HashMap;
 use std::time::Instant;
 
 use agentree_core::display::{
-    activity_sections, elapsed, format_duration, format_tokens, plain, project_name, short_model,
-    status_label, status_symbol, token_line, versioned_model,
+    PR_ROWS, activity_sections, elapsed, format_cost, format_duration, format_tokens, plain,
+    project_name, short_model, status_label, status_symbol, token_line, versioned_model,
 };
 use agentree_core::stats::{
     SessionStats, bar_cells, interval, session_stats, time_range, total_tokens,
@@ -777,6 +777,10 @@ pub fn conversation_lines(entries: &[Entry], width: usize) -> Vec<TextLine> {
             EntryKind::Interrupt => {
                 out.push(whole(Line::styled(format!("  ⏹ {}", e.text), red)));
             }
+            EntryKind::Compact => {
+                out.push(whole(Line::raw("")));
+                out.push(whole(Line::styled(format!("── {} ──", e.text), dim)));
+            }
             EntryKind::Omitted => {
                 out.push(whole(Line::styled(format!("  … {}", e.text), dim)));
             }
@@ -881,6 +885,12 @@ pub fn detail_lines(n: &Node, now: DateTime<Utc>, width: usize) -> Vec<Line<'sta
     }
     lines.push(field("상태", &status));
     lines.push(field("시간", &time));
+    if let Some(c) = &n.cost {
+        lines.push(field("비용", &format_cost(c)));
+    }
+    for url in n.prs.iter().rev().take(PR_ROWS) {
+        lines.push(field("PR", &ellipsize_start(url, value_w)));
+    }
 
     // 하위 서브에이전트까지 더한 값은 자식이 있을 때만 옆 칸에 둔다
     let own = n.tokens;
@@ -964,7 +974,7 @@ fn squeeze(mut lines: Vec<Line<'static>>, height: usize) -> Vec<Line<'static>> {
 mod tests {
     use super::*;
     use crate::app::Key;
-    use agentree_core::Snapshot;
+    use agentree_core::{Cost, Snapshot};
     use chrono::{Duration, TimeZone};
     use ratatui::Terminal;
     use ratatui::backend::TestBackend;
@@ -1400,6 +1410,30 @@ mod tests {
         assert!(all.contains("설명문서조회"));
         assert!(all.contains("상태완료"));
         assert!(all.contains("시간1m43s"));
+    }
+
+    #[test]
+    fn detail_shows_cost_and_recent_prs() {
+        let mut s = Node::new("s", NodeKind::Session);
+        s.cost = Some(Cost {
+            usd: 11.857,
+            partial: true,
+        });
+        s.prs = (1..=4).map(|i| format!("https://x/pull/{i}")).collect();
+        let lines: Vec<String> = detail_lines(&s, Utc::now(), 40)
+            .iter()
+            .map(ToString::to_string)
+            .collect();
+        assert!(lines.contains(&"비용  $11.86 이상".to_owned()));
+        let prs: Vec<&String> = lines.iter().filter(|l| l.starts_with("PR")).collect();
+        assert_eq!(
+            prs,
+            [
+                "PR    https://x/pull/4",
+                "PR    https://x/pull/3",
+                "PR    https://x/pull/2"
+            ]
+        );
     }
 
     #[test]
