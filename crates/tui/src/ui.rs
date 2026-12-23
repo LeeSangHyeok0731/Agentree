@@ -911,6 +911,12 @@ pub fn detail_lines(n: &Node, now: DateTime<Utc>, width: usize) -> Vec<Line<'sta
             let label = Span::styled(format!("  {label}"), dim);
             lines.push(row(label, "", &numbers, Style::new()));
         }
+        if let Some(size) = n.context {
+            // 노드마다 따로인 값이라 합계 칸은 비운다
+            let label = Span::styled("  컨텍스트", dim);
+            let numbers = columns(format_tokens(size), String::new());
+            lines.push(row(label, "", &numbers, Style::new()));
+        }
     }
     for s in activity_sections(&n.activity) {
         lines.push(Line::raw(""));
@@ -1055,6 +1061,13 @@ mod tests {
         assert!(find("토큰").ends_with("     자신     합계"));
         assert!(find("  출력").ends_with("     1.5k     2.0k"));
         assert!(!texts(&s.children[0]).concat().contains("합계"));
+        assert!(!lines.concat().contains("컨텍스트"));
+        s.context = Some(312_400);
+        let with_context = texts(&s);
+        let line = with_context.iter().find(|l| l.starts_with("  컨텍스트"));
+        // 합계 칸은 비어 있다
+        assert!(line.unwrap().ends_with("   312.4k         "));
+        s.context = None;
 
         // 값이 아무리 길어도 줄 수는 그대로고 폭을 넘지 않는다
         let count = lines.len();
