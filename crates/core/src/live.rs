@@ -6,6 +6,7 @@
 
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
+use std::time::SystemTime;
 
 use serde::Deserialize;
 
@@ -58,9 +59,13 @@ pub fn live_sessions() -> Option<Live> {
     read_live(&default_sessions_dir()?, process_alive)
 }
 
-/// `dir`의 `*.json`을 읽어, `alive(pid, 생성 시각)`이 참인 세션 id를 모은다.
+/// `dir`의 `*.json`을 읽어, `alive(pid, 생성 시각, 파일을 마지막으로 쓴 시각)`이 참인
+/// 세션 id를 모은다.
 /// 읽거나 해석할 수 없는 파일은 건너뛴다.
-pub fn read_live(dir: &Path, alive: impl Fn(u32, Option<u64>) -> bool) -> Option<Live> {
+pub fn read_live(
+    dir: &Path,
+    alive: impl Fn(u32, Option<u64>, Option<SystemTime>) -> bool,
+) -> Option<Live> {
     let entries = std::fs::read_dir(dir).ok()?;
     let mut out = Live::new();
     for entry in entries.flatten() {
@@ -77,7 +82,9 @@ pub fn read_live(dir: &Path, alive: impl Fn(u32, Option<u64>) -> bool) -> Option
         if rec.session_id.is_empty() {
             continue;
         }
-        if alive(rec.pid, rec.proc_start.as_ref().and_then(as_u64)) {
+        let written = entry.metadata().and_then(|m| m.modified()).ok();
+        let started = rec.proc_start.as_ref().and_then(as_u64);
+        if alive(rec.pid, started, written) {
             let turn = Turn::parse(rec.status.as_ref().and_then(|s| s.as_str()));
             out.entry(rec.session_id)
                 .and_modify(|t| *t = turn.min(*t))
@@ -97,7 +104,7 @@ fn as_u64(v: &serde_json::Value) -> Option<u64> {
 
 /// pid 프로세스가 살아 있는지. 생성 시각(Windows FILETIME)이 주어지면 그것도 맞아야 한다.
 #[cfg(windows)]
-pub fn process_alive(pid: u32, proc_start: Option<u64>) -> bool {
+pub fn process_alive(pid: u32, proc_start: Option<u64>, _written: Option<SystemTime>) -> bool {
     use windows_sys::Win32::Foundation::{CloseHandle, FILETIME, STILL_ACTIVE};
     use windows_sys::Win32::System::Threading::{
         GetExitCodeProcess, GetProcessTimes, OpenProcess, PROCESS_QUERY_LIMITED_INFORMATION,
@@ -137,15 +144,61 @@ pub fn process_alive(pid: u32, proc_start: Option<u64>) -> bool {
     }
 }
 
-/// pid 프로세스가 살아 있는지. unix의 procStart 형식은 확인하지 않는다.
+/// pid 프로세스가 살아 있는지. unix의 procStart 형식은 알 수 없어 쓰지 않는다. 대신
+/// Linux에서는 세션 파일을 마지막으로 쓴 뒤에 시작한 프로세스를 pid가 재사용된 것으로 본다.
 #[cfg(unix)]
-pub fn process_alive(pid: u32, _proc_start: Option<u64>) -> bool {
+pub fn process_alive(pid: u32, _proc_start: Option<u64>, written: Option<SystemTime>) -> bool {
     let Ok(pid) = libc::pid_t::try_from(pid) else {
         return false;
     };
     // SAFETY: 신호 0은 아무것도 보내지 않고 존재 여부만 확인한다.
     let r = unsafe { libc::kill(pid, 0) };
-    r == 0 || std::io::Error::last_os_error().raw_os_error() == Some(libc::EPERM)
+    if r != 0 && std::io::Error::last_os_error().raw_os_error() != Some(libc::EPERM) {
+        return false;
+    }
+    #[cfg(target_os = "linux")]
+    if let (Some(written), Some(started)) = (written, linux_start(pid)) {
+        return !reused(started, written);
+    }
+    let _ = written;
+    true
+}
+
+/// 시계 보정이나 반올림 때문에 시작 시각이 조금 늦게 계산돼도 재사용으로 보지 않는 여유.
+#[cfg(any(target_os = "linux", test))]
+const START_SLACK: std::time::Duration = std::time::Duration::from_secs(5);
+
+/// 파일을 쓴 프로세스라면 쓰기 전에 시작했어야 한다.
+#[cfg(any(target_os = "linux", test))]
+fn reused(started: SystemTime, written: SystemTime) -> bool {
+    started
+        .duration_since(written)
+        .is_ok_and(|late| late > START_SLACK)
+}
+
+#[cfg(target_os = "linux")]
+fn linux_start(pid: libc::pid_t) -> Option<SystemTime> {
+    let stat = std::fs::read_to_string(format!("/proc/{pid}/stat")).ok()?;
+    let boot = std::fs::read_to_string("/proc/stat").ok()?;
+    // SAFETY: 상수 하나를 묻는 호출로, 메모리를 건드리지 않는다.
+    let hz = u64::try_from(unsafe { libc::sysconf(libc::_SC_CLK_TCK) }).ok()?;
+    start_time(&stat, &boot, hz)
+}
+
+/// `/proc/<pid>/stat`의 22번째 값(부팅 뒤 지난 틱)과 `/proc/stat`의 `btime`으로 시작 시각을 구한다.
+#[cfg(any(target_os = "linux", test))]
+fn start_time(pid_stat: &str, stat: &str, hz: u64) -> Option<SystemTime> {
+    // 두 번째 값인 이름에는 공백과 괄호가 들어갈 수 있어 마지막 `)` 뒤(3번째 값)부터 센다
+    let (_, rest) = pid_stat.rsplit_once(')')?;
+    let ticks: u64 = rest.split_whitespace().nth(22 - 3)?.parse().ok()?;
+    let boot: u64 = stat
+        .lines()
+        .find_map(|l| l.strip_prefix("btime "))?
+        .trim()
+        .parse()
+        .ok()?;
+    let secs = boot.checked_add(ticks.checked_div(hz)?)?;
+    SystemTime::UNIX_EPOCH.checked_add(std::time::Duration::from_secs(secs))
 }
 
 #[cfg(test)]
@@ -159,7 +212,7 @@ mod tests {
     #[test]
     fn missing_dir_is_unknown() {
         let tmp = tempfile::tempdir().unwrap();
-        assert_eq!(read_live(&tmp.path().join("nope"), |_, _| true), None);
+        assert_eq!(read_live(&tmp.path().join("nope"), |_, _, _| true), None);
     }
 
     #[test]
@@ -179,7 +232,8 @@ mod tests {
         write(d, "3.json", "{ broken");
         write(d, "4.json", r#"{"pid":4,"sessionId":""}"#);
         write(d, "1.abc.key", "not json");
-        let live = read_live(d, |pid, start| {
+        let live = read_live(d, |pid, start, written| {
+            assert!(written.is_some());
             if pid == 1 {
                 assert_eq!(start, Some(123));
             }
@@ -209,7 +263,7 @@ mod tests {
                 &format!(r#"{{"pid":{pid},"sessionId":"{id}","status":{status}}}"#),
             );
         }
-        let live = read_live(d, |_, _| true).unwrap();
+        let live = read_live(d, |_, _, _| true).unwrap();
         for (id, want) in [
             ("busy", Turn::Busy),
             ("idle", Turn::Idle),
@@ -224,13 +278,40 @@ mod tests {
 
     #[test]
     fn this_process_is_alive() {
-        assert!(process_alive(std::process::id(), None));
+        assert!(process_alive(
+            std::process::id(),
+            None,
+            Some(SystemTime::now())
+        ));
     }
 
     #[cfg(windows)]
     #[test]
     fn wrong_start_time_means_reused_pid() {
-        assert!(!process_alive(std::process::id(), Some(1)));
+        assert!(!process_alive(std::process::id(), Some(1), None));
+    }
+
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn process_started_after_the_file_means_reused_pid() {
+        let old = SystemTime::now() - std::time::Duration::from_secs(24 * 3600);
+        assert!(!process_alive(std::process::id(), None, Some(old)));
+    }
+
+    #[test]
+    fn reads_start_time_from_proc() {
+        let secs = |s| SystemTime::UNIX_EPOCH + std::time::Duration::from_secs(s);
+        let pid_stat = "42 (a) b (c)) S 1 42 42 0 -1 4194304 1 0 0 0 0 0 0 0 20 0 1 0 12345 0 0";
+        let stat = "cpu  1 2 3\nbtime 1000\nprocesses 9\n";
+        let started = start_time(pid_stat, stat, 100).unwrap();
+        assert_eq!(started, secs(1123));
+        assert_eq!(start_time("깨짐", stat, 100), None);
+        assert_eq!(start_time(pid_stat, "cpu 1\n", 100), None);
+        assert_eq!(start_time(pid_stat, stat, 0), None);
+        // 파일을 쓴 뒤 5초 넘게 지나 시작했을 때만 재사용으로 본다
+        assert!(!reused(started, secs(2000)));
+        assert!(!reused(started, secs(1120)));
+        assert!(reused(started, secs(1100)));
     }
 
     #[test]
@@ -245,6 +326,6 @@ mod tests {
             .unwrap();
         let pid = child.id();
         child.wait().unwrap();
-        assert!(!process_alive(pid, None));
+        assert!(!process_alive(pid, None, None));
     }
 }
