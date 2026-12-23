@@ -409,7 +409,8 @@ const KEYS: Record<string, Key> = {
 window.addEventListener("keydown", (e) => {
   if (pip) {
     if (e.ctrlKey || e.metaKey || e.altKey) return;
-    if (e.key === "t" || e.key === "Escape") void togglePip();
+    // 길게 눌러 반복되는 키로는 창을 거듭 바꾸지 않는다
+    if (!e.repeat && (e.key === "t" || e.key === "Escape")) void togglePip();
     // 아래에 가려진 화면이 키를 받지 않게 한다
     e.preventDefault();
     return;
@@ -434,11 +435,12 @@ window.addEventListener("keydown", (e) => {
   } else if (e.key === "p") {
     void toggleAll();
   } else if (e.key === "t") {
-    void togglePip();
+    if (!e.repeat) void togglePip();
   } else if (e.key === "n") {
     toggleNotify();
   } else if (e.key === "q" || e.key === "Escape") {
-    if (!tauri) return;
+    // PiP에서 나올 때 누른 Esc가 이어져 앱이 닫히면 안 된다
+    if (!tauri || e.repeat) return;
     void closeWindow();
   } else {
     return;
@@ -516,7 +518,10 @@ pipEl.addEventListener("mousemove", (e) => {
     pressed = null;
   } else if (Math.hypot(e.clientX - pressed.x, e.clientY - pressed.y) > 3) {
     pressed = null;
-    if (tauri) void import("./pipWindow").then((w) => w.dragWindow());
+    if (tauri) void import("./pipWindow")
+      .then((w) => w.dragWindow())
+      // 끌기에 실패하면 창이 안 움직일 뿐이라 따로 알리지 않는다
+      .catch(() => {});
   }
 });
 pipEl.addEventListener("dblclick", (e) => {
