@@ -131,6 +131,8 @@ body { font: 13px ui-monospace, "Cascadia Mono", Consolas, "Malgun Gothic", mono
 #pip { position: absolute; inset: 0; background: var(--bg); border: 1px solid var(--border); z-index: 20; cursor: default; user-select: none; -webkit-user-select: none; }
 #pip[hidden] { display: none; }
 #pip-body { height: 100%; overflow: auto; scrollbar-width: none; padding: 4px 0; }
+/* 줄은 매초 다시 그려진다. 누르는 중에 바뀌어도 더블클릭이 살도록 마우스는 #pip-body가 받는다 */
+.pip-row, .pip-empty { pointer-events: none; }
 .pip-row { display: flex; gap: 12px; padding: 0 10px; line-height: 20px; white-space: pre; }
 .pip-row .main { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .pip-row .prefix { color: var(--line); }
