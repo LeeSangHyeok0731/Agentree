@@ -79,16 +79,29 @@ struct All {
 impl All {
     /// 아직 보지 않는 폴더의 감시를 시작한다. 실패한 폴더는 다음에 다시 시도한다.
     fn add_new(&mut self, projects: &[String]) -> Vec<(String, Snapshot, Receiver<Event>)> {
+        let new: Vec<&String> = projects
+            .iter()
+            .filter(|p| !self.watchers.contains_key(&locate::normalize_path(p)))
+            .collect();
+        // 기록이 많으면 읽는 데 오래 걸리므로 폴더마다 동시에 읽는다
+        let root = &self.root;
+        let started: Vec<_> = thread::scope(|scope| {
+            let jobs: Vec<_> = new
+                .iter()
+                .map(|p| scope.spawn(move || start_with_root(root, Path::new(p))))
+                .collect();
+            jobs.into_iter().map(|j| j.join().ok()).collect()
+        });
         let mut out = Vec::new();
-        for project in projects {
+        for (project, result) in new.into_iter().zip(started) {
+            let Some(Ok((watcher, mut snap, events))) = result else {
+                continue;
+            };
             let key = locate::normalize_path(project);
+            // 표기만 다른 같은 폴더
             if self.watchers.contains_key(&key) {
                 continue;
             }
-            let Ok((watcher, mut snap, events)) = start_with_root(&self.root, Path::new(project))
-            else {
-                continue;
-            };
             self.watchers.insert(key, watcher);
             for s in &mut snap.sessions {
                 s.project = Some(project.clone());
