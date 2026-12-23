@@ -54,6 +54,7 @@ body { font: 13px ui-monospace, "Cascadia Mono", Consolas, "Malgun Gothic", mono
 .summary .tokens { white-space: normal; }
 
 .st-running { color: #98c379; font-weight: bold; }
+.st-waiting { color: #e5c07b; font-weight: bold; }
 .st-done { color: #61afef; }
 .st-ended { color: var(--dim); }
 .st-unknown { color: #e5c07b; }

@@ -65,7 +65,7 @@ export function sampleSnapshot(): Snapshot {
         status: "Ended",
         children: [mk("b-1", { agent_type: "general-purpose", description: "정리 작업", status: "Ended", orphan: true })],
       }),
-      mk("sample-c", { kind: "Session", title: "샘플 세션 C", model: "claude-haiku-4-5", status: "Running", started_at: iso(8) }),
+      mk("sample-c", { kind: "Session", title: "샘플 세션 C", model: "claude-haiku-4-5", status: "Running", waiting: true, started_at: iso(8) }),
     ],
   };
 }

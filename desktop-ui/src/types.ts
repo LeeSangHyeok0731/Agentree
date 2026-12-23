@@ -42,6 +42,8 @@ export interface Node {
   agent_type: string | null;
   description: string | null;
   status: Status;
+  /** 실행 중인 세션이 사용자의 입력을 기다리는지 */
+  waiting?: boolean;
   started_at: string | null;
   last_active_at: string | null;
   orphan: boolean;

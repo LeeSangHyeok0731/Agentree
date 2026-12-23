@@ -183,6 +183,14 @@ export function applyUpdate(v: View, u: Update, now: number): void {
   fixSelection(v);
 }
 
+/** 작업하다가 입력을 기다리기 시작한 세션이 있는지. */
+export function startedWaiting(prev: Snapshot, next: Snapshot): boolean {
+  return next.sessions.some((s) => {
+    const old = prev.sessions.find((o) => o.id === s.id);
+    return s.waiting === true && old?.status === "Running" && !old.waiting;
+  });
+}
+
 export function isFlashing(v: View, id: string, now: number): boolean {
   const t = v.flash.get(id);
   return t !== undefined && Math.max(0, now - t) < FLASH_MS;

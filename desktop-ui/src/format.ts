@@ -6,9 +6,10 @@ export function shortModel(m: string): string {
   return s.split("-").find((p) => /\p{L}/u.test(p)) ?? s;
 }
 
-/** ● 실행 중, ✓ 완료, ○ 종료, ? 알 수 없음 또는 부모 불명 */
+/** ● 실행 중, ◐ 입력 대기, ✓ 완료, ○ 종료, ? 알 수 없음 또는 부모 불명 */
 export function statusSymbol(n: Node): string {
   if (n.orphan) return "?";
+  if (n.waiting) return "◐";
   switch (n.status) {
     case "Running":
       return "●";
@@ -23,6 +24,7 @@ export function statusSymbol(n: Node): string {
 
 /** 상세 패널용 상태 이름. */
 export function statusLabel(n: Node): string {
+  if (n.waiting) return "입력 대기";
   switch (n.status) {
     case "Running":
       return "실행 중";

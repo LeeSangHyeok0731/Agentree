@@ -5,7 +5,7 @@ import { SAMPLE_PROJECT, fakeTick, sampleConversation, sampleSnapshot } from "./
 import { applyEvents, classify } from "./patch";
 import { inside } from "./topdown";
 import type { Entry, Message, Update, UpdateState } from "./types";
-import { applyUpdate, handleKey, newView, selectedNode, toggleCollapse, type Key, type View } from "./view";
+import { applyUpdate, handleKey, newView, selectedNode, startedWaiting, toggleCollapse, type Key, type View } from "./view";
 
 const tauri = "__TAURI_INTERNALS__" in window;
 const el = (id: string) => document.getElementById(id)!;
@@ -24,6 +24,9 @@ let view: View = newView({ sessions: [], warnings: 0 }, !new URLSearchParams(loc
 let project = "";
 let error = "";
 let onTop = false;
+const NOTIFY_KEY = "notify";
+/** 입력 대기 알림. 켜고 끈 것을 기억한다. */
+let notify = localStorage.getItem(NOTIFY_KEY) === "1";
 let lastTree = "";
 let lastSelected: string | null = null;
 let lastMode = view.mode;
@@ -65,7 +68,7 @@ function draw(): void {
   lastSelected = view.selected;
   lastMode = view.mode;
   if (reveal) revealSelected();
-  setHtml(headerEl, headerHtml(project, view, onTop));
+  setHtml(headerEl, headerHtml(project, view, onTop, notify));
   setHtml(updateEl, updateBarHtml(updState));
   setHtml(detailEl, detailHtml(view, now));
   setHtml(statusEl, statusHtml(view, error));
@@ -79,6 +82,7 @@ function update(u: Update): void {
     view = newView(u.snapshot, view.activeOnly);
     view.mode = mode;
   } else {
+    if (notify && startedWaiting(view.snapshot, u.snapshot)) void requestAttention();
     applyUpdate(view, u, Date.now());
   }
   draw();
@@ -222,6 +226,19 @@ async function toggleTop(): Promise<void> {
   draw();
 }
 
+function toggleNotify(): void {
+  notify = !notify;
+  localStorage.setItem(NOTIFY_KEY, notify ? "1" : "0");
+  draw();
+}
+
+/** 창을 볼 때까지 작업 표시줄 아이콘을 깜빡인다. 이미 보고 있으면 아무 일도 없다. */
+async function requestAttention(): Promise<void> {
+  if (!tauri) return;
+  const { getCurrentWindow, UserAttentionType } = await import("@tauri-apps/api/window");
+  await getCurrentWindow().requestUserAttention(UserAttentionType.Critical);
+}
+
 async function closeWindow(): Promise<void> {
   if (!tauri) return;
   const { getCurrentWindow } = await import("@tauri-apps/api/window");
@@ -262,6 +279,8 @@ window.addEventListener("keydown", (e) => {
     void pickFolder();
   } else if (e.key === "t") {
     void toggleTop();
+  } else if (e.key === "n") {
+    toggleNotify();
   } else if (e.key === "q" || e.key === "Escape") {
     if (!tauri) return;
     void closeWindow();
@@ -312,6 +331,8 @@ headerEl.addEventListener("click", (e) => {
     void pickFolder();
   } else if (id === "btn-top") {
     void toggleTop();
+  } else if (id === "btn-notify") {
+    toggleNotify();
   } else if (id === "btn-check") {
     void checkUpdate(true);
   }
