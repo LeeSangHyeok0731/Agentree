@@ -2,8 +2,11 @@ use std::time::Instant;
 
 use agentree_core::display::{
     activity_lines, elapsed, format_duration, plain, short_model, status_label, status_symbol,
+    token_line,
 };
-use agentree_core::stats::{SessionStats, bar_cells, interval, session_stats, time_range};
+use agentree_core::stats::{
+    SessionStats, bar_cells, interval, session_stats, time_range, total_tokens,
+};
 use agentree_core::{Node, NodeKind, Status};
 use chrono::{DateTime, Local, Utc};
 use ratatui::Frame;
@@ -482,6 +485,11 @@ fn summary_lines(st: &SessionStats, width: usize) -> Vec<Line<'static>> {
         }
     }
     lines.push(Line::from(status));
+    if let Some(v) = token_line(&st.tokens) {
+        for l in wrap(&format!("토큰 {v}"), width.max(1)) {
+            lines.push(Line::styled(l, dim));
+        }
+    }
     lines
 }
 
@@ -767,6 +775,15 @@ pub fn detail_lines(n: &Node, now: DateTime<Utc>) -> Vec<Line<'static>> {
     }
     lines.push(field("상태", status));
     lines.push(field("시간", time));
+    if let Some(v) = token_line(&n.tokens) {
+        lines.push(field("토큰", v));
+    }
+    // 하위 서브에이전트까지 더한 값
+    if !n.children.is_empty()
+        && let Some(v) = token_line(&total_tokens(n))
+    {
+        lines.push(field("합계", v));
+    }
     for (label, value) in activity_lines(&n.activity) {
         lines.push(field(label, value));
     }
@@ -851,6 +868,37 @@ mod tests {
             error,
             truncated: false,
         }
+    }
+
+    #[test]
+    fn tokens_show_own_and_subtree_totals() {
+        let mut s = Node::new("s", NodeKind::Session);
+        let texts = |n: &Node| -> Vec<String> {
+            detail_lines(n, Utc::now())
+                .iter()
+                .map(ToString::to_string)
+                .collect()
+        };
+        // 쓴 것이 없으면 줄이 없다
+        assert!(!texts(&s).iter().any(|l| l.starts_with("토큰")));
+        s.tokens.output = 1_500;
+        let mut a = Node::new("a", NodeKind::Subagent);
+        a.tokens.output = 500;
+        s.children.push(a);
+        let lines = texts(&s);
+        let find = |label: &str| lines.iter().find(|l| l.starts_with(label)).unwrap();
+        assert!(find("토큰").contains("출력 1.5k"));
+        assert!(find("합계").contains("출력 2.0k"));
+        assert!(!texts(&s.children[0]).iter().any(|l| l.starts_with("합계")));
+
+        // 요약은 좁아도 잘리지 않게 줄을 나눈다
+        let summary: Vec<String> = summary_lines(&session_stats(&s, Utc::now()), 20)
+            .iter()
+            .skip(3)
+            .map(ToString::to_string)
+            .collect();
+        assert!(summary.len() > 1);
+        assert!(summary.concat().contains("캐시 쓰기 0"));
     }
 
     #[test]
