@@ -202,7 +202,7 @@ export function statusHtml(v: View, error = ""): string {
     ? `<span class="error" title="${esc(error)}">${esc(error)}</span>`
     : `<span>${w > 0 ? `경고 ${w}` : ""}</span>`;
   const move = v.mode === "topdown" ? "↑↓←→ 이동  Space 접기" : "↑↓ 이동  ←→ 접기";
-  return `<span>${move}  Enter 대화  a 전체/활성  v 보기  o 폴더  t 위  n 알림</span>${right}`;
+  return `<span>${move}  Enter 대화  a 전체/활성  v 보기  o 폴더  t 위</span>${right}`;
 }
 
 /** 도구 결과는 이 줄 수까지만 보여준다 (TUI와 같음). */
