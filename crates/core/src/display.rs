@@ -12,6 +12,15 @@ pub fn short_model(model: &str) -> &str {
         .unwrap_or(m)
 }
 
+/// "claude-haiku-4-5-20251001" → "haiku-4-5". 버전은 남기고 날짜는 뗀다.
+pub fn versioned_model(model: &str) -> &str {
+    let m = model.strip_prefix("claude-").unwrap_or(model);
+    match m.rsplit_once('-') {
+        Some((head, date)) if date.len() == 8 && date.bytes().all(|b| b.is_ascii_digit()) => head,
+        _ => m,
+    }
+}
+
 /// ● 실행 중, ◐ 입력 대기, ✓ 완료, ○ 종료, ? 알 수 없음 또는 부모 불명
 pub fn status_symbol(node: &Node) -> char {
     if node.orphan {
@@ -265,6 +274,14 @@ mod tests {
         assert_eq!(short_model("claude-haiku-5-5"), "haiku");
         assert_eq!(short_model("sonnet"), "sonnet");
         assert_eq!(short_model("claude-3-5-sonnet-20241022"), "sonnet");
+    }
+
+    #[test]
+    fn versioned_model_names() {
+        assert_eq!(versioned_model("claude-opus-5-5"), "opus-5-5");
+        assert_eq!(versioned_model("claude-haiku-4-5-20251001"), "haiku-4-5");
+        assert_eq!(versioned_model("claude-3-5-sonnet-20241022"), "3-5-sonnet");
+        assert_eq!(versioned_model("sonnet"), "sonnet");
     }
 
     #[test]

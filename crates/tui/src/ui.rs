@@ -3,7 +3,7 @@ use std::time::Instant;
 
 use agentree_core::display::{
     activity_sections, elapsed, format_duration, format_tokens, plain, project_name, short_model,
-    status_label, status_symbol, token_line,
+    status_label, status_symbol, token_line, versioned_model,
 };
 use agentree_core::stats::{
     SessionStats, bar_cells, interval, session_stats, time_range, total_tokens,
@@ -869,7 +869,7 @@ pub fn detail_lines(n: &Node, now: DateTime<Utc>, width: usize) -> Vec<Line<'sta
             }
             lines.push(field("모델", &model));
             if n.model_history.len() > 1 {
-                let hist: Vec<&str> = n.model_history.iter().map(|m| short_model(m)).collect();
+                let hist: Vec<&str> = n.model_history.iter().map(|m| versioned_model(m)).collect();
                 lines.push(field("이력", &ellipsize_start(&hist.join(" → "), value_w)));
             }
         }
@@ -1233,7 +1233,7 @@ mod tests {
         assert!(all.contains("└─●[haiku]"));
         // 세션이 선택되어 있으므로 세션 상세
         assert!(all.contains("제목설계회의"));
-        assert!(all.contains("이력opus→sonnet"));
+        assert!(all.contains("이력opus-5-5→sonnet-5-5"));
         assert!(all.contains("상태실행중"));
         assert!(all.contains("↑↓이동"));
         assert!(!all.contains("경고"));
