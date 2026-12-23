@@ -5,6 +5,7 @@ mod settings;
 
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::Duration;
 
 use agentree_core::conversation::{self, Change, Entry, Reader};
@@ -37,6 +38,10 @@ impl Current {
 
 type Shared = Mutex<Current>;
 
+/// 폴더를 열어 달라는 요청의 번호. 읽는 동안 새 요청이 오면 먼저 온 요청은 버린다.
+#[derive(Default)]
+struct OpenRequests(AtomicU64);
+
 /// 화면에 열려 있는 대화.
 struct Opened {
     project: String,
@@ -58,7 +63,8 @@ fn get_state(state: State<'_, Shared>) -> Message {
 }
 
 /// 화면에서 고른 폴더로 감시 대상을 바꾼다. 실패하면 이유를 문자열로 돌려준다.
-#[tauri::command]
+/// 기록이 많으면 읽는 데 걸리므로 메인 스레드 밖에서 돈다.
+#[tauri::command(async)]
 fn open_project(app: AppHandle, path: String) -> Result<(), String> {
     open(&app, Some(Path::new(&path)))
 }
@@ -130,6 +136,8 @@ fn close_conversation(state: State<'_, Conversation>) {
 
 /// 폴더 하나를, None이면 켜져 있는 모든 폴더를 감시한다.
 fn open(app: &AppHandle, path: Option<&Path>) -> Result<(), String> {
+    let requests = app.state::<OpenRequests>();
+    let request = requests.0.fetch_add(1, Ordering::SeqCst) + 1;
     let (watcher, snapshot, rx) = match path {
         Some(p) => agentree_core::start(p),
         None => agentree_core::start_all(),
@@ -139,6 +147,9 @@ fn open(app: &AppHandle, path: Option<&Path>) -> Result<(), String> {
     let generation = {
         let state = app.state::<Shared>();
         let mut cur = lock(&state);
+        if requests.0.load(Ordering::SeqCst) != request {
+            return Ok(());
+        }
         cur.generation += 1;
         cur.seq += 1;
         cur._watcher = Some(watcher); // 이전 Watcher는 여기서 drop되어 감시를 멈춘다
@@ -195,6 +206,7 @@ fn main() {
             _watcher: None,
         }))
         .manage::<Conversation>(Mutex::new(None))
+        .manage(OpenRequests::default())
         .invoke_handler(tauri::generate_handler![
             get_state,
             open_project,
