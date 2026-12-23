@@ -1,5 +1,8 @@
+use std::fmt;
+
 use chrono::{DateTime, Utc};
-use serde_json::Value;
+use serde::de::{DeserializeSeed, Deserializer, Error, IgnoredAny, MapAccess, SeqAccess, Visitor};
+use serde_json::{Map, Value};
 
 use crate::model::TokenUsage;
 
@@ -34,8 +37,129 @@ pub struct LineFacts {
     pub hook: Option<(String, HookOutcome)>,
 }
 
+/// jsonl 한 줄에서 지금 읽는 자리. 기록의 대부분은 도구 결과와 파일 내용이라, 쓰는 값만
+/// `Value`로 만들고 나머지는 메모리에 올리지 않고 건너뛴다.
+#[derive(Clone, Copy)]
+enum Part {
+    Line,
+    Message,
+    Usage,
+    /// `message.content`: 문자열이거나 블록의 배열
+    Content,
+    Input,
+    Attachment,
+    /// 더 들어갈 것이 없는 값
+    Leaf,
+}
+
+impl Part {
+    /// 이 자리의 객체에서 `key`의 값을 쓰면 그 값의 자리.
+    fn child(self, key: &str) -> Option<Part> {
+        match (self, key) {
+            (Part::Line, "message") => Some(Part::Message),
+            (Part::Line, "attachment") => Some(Part::Attachment),
+            (Part::Message, "usage") => Some(Part::Usage),
+            (Part::Message, "content") => Some(Part::Content),
+            (Part::Content, "input") => Some(Part::Input),
+            (Part::Line, "type" | "timestamp" | "cwd" | "aiTitle")
+            | (Part::Message, "model" | "id")
+            | (
+                Part::Usage,
+                "input_tokens"
+                | "output_tokens"
+                | "cache_read_input_tokens"
+                | "cache_creation_input_tokens",
+            )
+            | (Part::Content, "type" | "name" | "id" | "tool_use_id" | "text")
+            | (Part::Input, "skill")
+            | (Part::Attachment, "type" | "hookEvent") => Some(Part::Leaf),
+            _ => None,
+        }
+    }
+}
+
+impl<'de> DeserializeSeed<'de> for Part {
+    type Value = Value;
+
+    fn deserialize<D: Deserializer<'de>>(self, d: D) -> Result<Value, D::Error> {
+        d.deserialize_any(self)
+    }
+}
+
+impl<'de> Visitor<'de> for Part {
+    type Value = Value;
+
+    fn expecting(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str("JSON 값")
+    }
+
+    fn visit_bool<E: Error>(self, v: bool) -> Result<Value, E> {
+        Ok(v.into())
+    }
+
+    fn visit_i64<E: Error>(self, v: i64) -> Result<Value, E> {
+        Ok(v.into())
+    }
+
+    fn visit_u64<E: Error>(self, v: u64) -> Result<Value, E> {
+        Ok(v.into())
+    }
+
+    fn visit_f64<E: Error>(self, v: f64) -> Result<Value, E> {
+        Ok(v.into())
+    }
+
+    fn visit_str<E: Error>(self, v: &str) -> Result<Value, E> {
+        Ok(v.into())
+    }
+
+    fn visit_string<E: Error>(self, v: String) -> Result<Value, E> {
+        Ok(v.into())
+    }
+
+    fn visit_unit<E: Error>(self) -> Result<Value, E> {
+        Ok(Value::Null)
+    }
+
+    fn visit_seq<A: SeqAccess<'de>>(self, mut seq: A) -> Result<Value, A::Error> {
+        // 배열을 쓰는 자리는 content뿐이다
+        if !matches!(self, Part::Content) {
+            while seq.next_element::<IgnoredAny>()?.is_some() {}
+            return Ok(Value::Array(Vec::new()));
+        }
+        let mut out = Vec::new();
+        while let Some(v) = seq.next_element_seed(self)? {
+            out.push(v);
+        }
+        Ok(Value::Array(out))
+    }
+
+    fn visit_map<A: MapAccess<'de>>(self, mut map: A) -> Result<Value, A::Error> {
+        let mut out = Map::new();
+        while let Some(key) = map.next_key::<String>()? {
+            if let Some(part) = self.child(&key) {
+                out.insert(key, map.next_value_seed(part)?);
+            } else {
+                map.next_value::<IgnoredAny>()?;
+            }
+        }
+        Ok(Value::Object(out))
+    }
+}
+
+/// 쓰는 값만 담은 `Value`. 올바른 JSON 하나가 아니면 None.
+fn read_used(line: &str) -> Option<Value> {
+    let mut d = serde_json::Deserializer::from_str(line);
+    let v = Part::Line.deserialize(&mut d).ok()?;
+    d.end().ok()?;
+    Some(v)
+}
+
 pub fn parse_line(line: &str) -> Option<LineFacts> {
-    let v: Value = serde_json::from_str(line).ok()?;
+    facts(&read_used(line)?)
+}
+
+fn facts(v: &Value) -> Option<LineFacts> {
     if !v.is_object() {
         return None;
     }
@@ -45,14 +169,14 @@ pub fn parse_line(line: &str) -> Option<LineFacts> {
             .and_then(Value::as_str)
             .and_then(|s| DateTime::parse_from_rfc3339(s).ok())
             .map(|d| d.with_timezone(&Utc)),
-        cwd: str_field(&v, "cwd"),
+        cwd: str_field(v, "cwd"),
         ..LineFacts::default()
     };
     match v.get("type").and_then(Value::as_str) {
-        Some("ai-title") => f.ai_title = str_field(&v, "aiTitle"),
-        Some("assistant") => parse_assistant(&v, &mut f),
-        Some("user") => parse_user(&v, &mut f),
-        Some("attachment") => parse_hook(&v, &mut f),
+        Some("ai-title") => f.ai_title = str_field(v, "aiTitle"),
+        Some("assistant") => parse_assistant(v, &mut f),
+        Some("user") => parse_user(v, &mut f),
+        Some("attachment") => parse_hook(v, &mut f),
         _ => {}
     }
     Some(f)
@@ -150,6 +274,37 @@ fn parse_user(v: &Value, f: &mut LineFacts) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn skipping_unused_values_gives_the_same_facts() {
+        let lines = [
+            r#"{"type":"assistant","cwd":"/p","timestamp":"2026-12-03T03:08:43Z","extra":{"a":[1,{"b":null}]},"message":{"id":"m","model":"claude-x","content":[{"type":"text","text":"hi"},{"type":"tool_use","id":"t","name":"Agent","input":{"prompt":"p","text":"q"}},{"type":"tool_use","id":"s","name":"Skill","input":{"skill":"k","args":[1]}}],"usage":{"input_tokens":3,"output_tokens":4,"server_tool_use":{"x":1}}}}"#,
+            r#"{"type":"user","message":{"content":"질문\n둘째 줄"}}"#,
+            r#"{"type":"user","toolUseResult":{"content":"big"},"message":{"content":[{"type":"tool_result","tool_use_id":"t","content":[{"type":"text","text":"안 씀"}]},{"type":"text","text":"씀"}]}}"#,
+            r#"{"type":"attachment","attachment":{"type":"hook_success","hookEvent":"Stop","stdout":"x"}}"#,
+            r#"{"type":"ai-title","aiTitle":"제목"}"#,
+            // 자리마다 다른 형식이 와도 오류가 아니라 값이 없는 것으로 본다
+            r#"{"type":1,"cwd":["x"],"timestamp":{},"message":[{"content":"x"}]}"#,
+            r#"{"type":"assistant","message":{"id":-1,"model":1.5,"usage":[1],"content":{"type":"text"}}}"#,
+            r#"{"type":"user","message":{"content":[1,"x",null,true,[{"type":"text","text":"x"}]]}}"#,
+            "[]",
+            "\"x\"",
+            "{",
+            "{} {}",
+            "",
+        ];
+        for line in lines {
+            let whole = serde_json::from_str::<Value>(line).ok();
+            assert_eq!(parse_line(line), whole.as_ref().and_then(facts), "{line}");
+        }
+        // 비교가 헛돌지 않는지: 실제로 값을 뽑고, 쓰지 않는 값은 버린다
+        let f = parse_line(lines[0]).unwrap();
+        assert_eq!(
+            (f.agent_calls, f.skills),
+            (vec!["t".into()], vec!["k".into()])
+        );
+        assert!(!read_used(lines[2]).unwrap().to_string().contains("안 씀"));
+    }
 
     #[test]
     fn assistant_line_gives_model_usage_and_agent_calls() {
