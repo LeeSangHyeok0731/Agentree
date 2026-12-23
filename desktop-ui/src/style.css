@@ -62,7 +62,19 @@ body { font: 13px ui-monospace, "Cascadia Mono", Consolas, "Malgun Gothic", mono
 @keyframes fade { from { opacity: 0.45; } to { opacity: 0; } }
 
 #detail { min-height: 130px; max-height: 45vh; flex-shrink: 0; overflow: auto; padding: 8px 10px; border-top: 1px solid var(--border); line-height: 1.6; }
-#detail .label { color: var(--dim); margin-right: 8px; }
+#detail .fact { display: flex; gap: 8px; }
+#detail .label { color: var(--dim); flex-shrink: 0; }
+#detail .value, #detail .name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* 경로처럼 끝이 중요한 값은 앞을 자른다 */
+#detail .value.tail { direction: rtl; text-align: left; }
+#detail .tables { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 8px 24px; margin-top: 8px; }
+#detail .table { min-width: 0; }
+#detail .tr { display: flex; gap: 8px; }
+#detail .tr .name { flex: 1; }
+#detail .tr .num { flex-shrink: 0; min-width: 52px; text-align: right; font-variant-numeric: tabular-nums; }
+#detail .tr .bad { flex-shrink: 0; color: #e06c75; }
+#detail .tr.head .name { font-weight: bold; }
+#detail .tr.head .num { color: var(--dim); }
 
 #status { display: flex; justify-content: space-between; padding: 4px 10px; color: var(--dim); border-top: 1px solid var(--border); font-size: 12px; }
 #header button.folder { border-color: transparent; color: var(--fg); font-weight: bold; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: left; padding-left: 0; }

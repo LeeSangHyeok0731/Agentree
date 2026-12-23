@@ -84,38 +84,53 @@ export function tokenLine(t: TokenUsage | undefined): string | null {
   return `입력 ${f(t.input)} · 출력 ${f(t.output)} · 캐시 읽기 ${f(t.cache_read)} · 캐시 쓰기 ${f(t.cache_creation)}`;
 }
 
-function counts(m: Record<string, number>): string {
-  return Object.entries(m)
-    .sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0))
-    .map(([k, n]) => `${k} ${n}`)
-    .join(" · ");
+/** 묶음 하나에 보여주는 줄 수 (core SECTION_ROWS). */
+export const SECTION_ROWS = 5;
+
+export interface SectionRow {
+  name: string;
+  /** 훅의 "실패 1, 차단 2". 없으면 빈 문자열 */
+  bad: string;
+  count: number;
 }
 
-/** 상세 패널의 활동 줄들. core display::activity_lines와 같은 규칙. */
-export function activityLines(a: Activity | undefined): [string, string][] {
+export interface Section {
+  label: string;
+  total: number;
+  rows: SectionRow[];
+}
+
+/** 상세 패널의 활동 묶음들. core display::activity_sections와 같은 규칙. */
+export function activitySections(a: Activity | undefined): Section[] {
   if (!a) return [];
-  const out: [string, string][] = [];
-  if (Object.keys(a.tools).length) out.push(["도구", counts(a.tools)]);
-  for (const server of Object.keys(a.mcp).sort()) {
-    out.push(["MCP", `${server}: ${counts(a.mcp[server]!)}`]);
-  }
-  if (Object.keys(a.skills).length) out.push(["스킬", counts(a.skills)]);
-  const total = (h: HookCount) => h.ok + h.failed + h.blocked;
-  const hooks = Object.entries(a.hooks).sort(
-    (x, y) => total(y[1]) - total(x[1]) || (x[0] < y[0] ? -1 : x[0] > y[0] ? 1 : 0),
+  const counts = (m: Record<string, number>) => Object.entries(m).map(([name, count]) => ({ name, bad: "", count }));
+  const mcp = Object.entries(a.mcp).flatMap(([server, tools]) =>
+    counts(tools).map((r) => ({ ...r, name: `${server} · ${r.name}` })),
   );
-  if (hooks.length) {
-    const text = hooks
-      .map(([event, h]) => {
-        const bad: string[] = [];
-        if (h.failed > 0) bad.push(`실패 ${h.failed}`);
-        if (h.blocked > 0) bad.push(`차단 ${h.blocked}`);
-        return `${event} ${total(h)}` + (bad.length ? ` (${bad.join(", ")})` : "");
-      })
-      .join(" · ");
-    out.push(["훅", text]);
+  const hooks = Object.entries(a.hooks).map(([name, h]) => ({
+    name,
+    bad: [h.failed > 0 ? `실패 ${h.failed}` : "", h.blocked > 0 ? `차단 ${h.blocked}` : ""].filter(Boolean).join(", "),
+    count: h.ok + h.failed + h.blocked,
+  }));
+  const all: [string, SectionRow[]][] = [["도구", counts(a.tools)], ["MCP", mcp], ["스킬", counts(a.skills)], ["훅", hooks]];
+  return all.filter(([, rows]) => rows.length > 0).map(([label, rows]) => section(label, rows));
+}
+
+function section(label: string, rows: SectionRow[]): Section {
+  const sum = (list: SectionRow[]) => list.reduce((n, r) => n + r.count, 0);
+  // 실패나 차단이 있는 훅은 묶여 숨지 않게 앞에 둔다
+  rows.sort(
+    (x, y) =>
+      Number(x.bad === "") - Number(y.bad === "") ||
+      y.count - x.count ||
+      (x.name < y.name ? -1 : x.name > y.name ? 1 : 0),
+  );
+  const total = sum(rows);
+  if (rows.length > SECTION_ROWS) {
+    const rest = rows.splice(SECTION_ROWS - 1);
+    rows.push({ name: `그 밖 ${rest.length}종`, bad: "", count: sum(rest) });
   }
-  return out;
+  return { label, total, rows };
 }
 
 /** 세션이 속한 폴더의 이름. 여러 폴더를 함께 볼 때만 있다 (core project_name과 같음). */

@@ -1,4 +1,4 @@
-import { activityLines, elapsedMs, formatDuration, modelColor, nodeTitle, projectName, shortModel, statusLabel, statusSymbol, tokenLine } from "./format";
+import { activitySections, elapsedMs, formatDuration, formatTokens, modelColor, nodeTitle, projectName, shortModel, statusLabel, statusSymbol, tokenLine, type Section } from "./format";
 import { ALL_PROJECTS, type Entry, type Node, type UpdateState } from "./types";
 import { barFraction, interval, sessionStats, timeRange, totalTokens, type SessionStats, type Span } from "./stats";
 import { BOX_H, BOX_W, layout, type Placed } from "./topdown";
@@ -146,33 +146,58 @@ export function summaryHtml(st: SessionStats): string {
   );
 }
 
+/** 표 한 줄: 이름은 왼쪽(길면 자름), 숫자는 오른쪽 끝. */
+function tableRow(name: string, numbers: string[], cls = "", bad = ""): string {
+  return (
+    `<div class="tr ${cls}"><span class="name" title="${esc(name)}">${esc(name)}</span>` +
+    (bad ? `<span class="bad">${esc(bad)}</span>` : "") +
+    `${numbers.map((x) => `<span class="num">${esc(x)}</span>`).join("")}</div>`
+  );
+}
+
+function sectionTable(s: Section): string {
+  const rows = s.rows.map((r) => tableRow(r.name, [String(r.count)], "", r.bad)).join("");
+  return `<div class="table">${tableRow(s.label, [String(s.total)], "head")}${rows}</div>`;
+}
+
+/** 토큰 표. 하위 서브에이전트까지 더한 합계는 자식이 있을 때만 옆 칸에 둔다. */
+function tokenTable(n: Node): string {
+  const all = totalTokens(n);
+  if (tokenLine(all) === null) return "";
+  const own = n.tokens;
+  const withTotal = n.children.length > 0;
+  const rows = ([["입력", "input"], ["출력", "output"], ["캐시 읽기", "cache_read"], ["캐시 쓰기", "cache_creation"]] as const)
+    .map(([label, k]) => {
+      const mine = formatTokens(own?.[k] ?? 0);
+      return tableRow(label, withTotal ? [mine, formatTokens(all[k])] : [mine]);
+    })
+    .join("");
+  return `<div class="table">${tableRow("토큰", withTotal ? ["자신", "합계"] : [], "head")}${rows}</div>`;
+}
+
 export function detailHtml(v: View, now: number): string {
   const n = selectedNode(v);
   if (!n) return "";
-  const row = (label: string, value: string) =>
-    `<div><span class="label">${label}</span>${esc(value)}</div>`;
+  const row = (label: string, value: string, cls = "") =>
+    `<div class="fact"><span class="label">${label}</span><span class="value ${cls}" title="${esc(value)}">` +
+    `<bdi>${esc(value)}</bdi></span></div>`;
   const dash = (s: string | null) => s ?? "-";
   const model = n.model ?? "알 수 없음";
   const rows: string[] = [];
   if (n.kind === "Session") {
     rows.push(row("제목", dash(n.title)));
-    if (n.project) rows.push(row("폴더", n.project));
+    if (n.project) rows.push(row("폴더", n.project, "tail"));
     rows.push(row("모델", model));
     if (n.model_history.length > 1) {
-      rows.push(row("이력", n.model_history.map(shortModel).join(" → ")));
+      rows.push(row("이력", n.model_history.map(shortModel).join(" → "), "tail"));
     }
   } else {
-    rows.push(row("모델", model), row("역할", dash(n.agent_type)), row("설명", dash(n.description)));
+    rows.push(row("설명", dash(n.description)), row("역할", dash(n.agent_type)), row("모델", model));
   }
   rows.push(row("상태", statusLabel(n) + (n.orphan ? " · 부모 불명" : "")));
   const ms = elapsedMs(n, now);
   rows.push(row("시간", ms === null ? "-" : formatDuration(ms)));
-  const own = tokenLine(n.tokens);
-  if (own) rows.push(row("토큰", own));
-  // 하위 서브에이전트까지 더한 값
-  const total = n.children.length ? tokenLine(totalTokens(n)) : null;
-  if (total) rows.push(row("합계", total));
-  for (const [label, value] of activityLines(n.activity)) rows.push(row(label, value));
+  rows.push(`<div class="tables">${tokenTable(n)}${activitySections(n.activity).map(sectionTable).join("")}</div>`);
   rows.push(`<button id="btn-conv" class="conv">대화 보기 (Enter)</button>`);
   return rows.join("");
 }

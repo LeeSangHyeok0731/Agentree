@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
+  SECTION_ROWS,
+  activitySections,
   elapsedMs,
   formatDuration,
   formatTokens,
@@ -92,24 +94,28 @@ describe("modelColor", () => {
   });
 });
 
-describe("activityLines (core activity_lines와 같은 규칙)", () => {
-  it("많은 순으로 정렬하고 빈 항목은 뺀다", async () => {
-    const { activityLines } = await import("../src/format");
-    expect(activityLines(undefined)).toEqual([]);
-    expect(activityLines({ tools: {}, mcp: {}, skills: {}, hooks: {} })).toEqual([]);
-    expect(
-      activityLines({
-        tools: { Read: 5, Bash: 12, Edit: 5 },
-        mcp: { figma: { get: 1 } },
-        skills: { "superpowers:brainstorming": 1 },
-        hooks: { SubagentStart: { ok: 1, failed: 0, blocked: 0 }, PostToolUse: { ok: 18, failed: 1, blocked: 1 } },
-      }),
-    ).toEqual([
-      ["도구", "Bash 12 · Edit 5 · Read 5"],
-      ["MCP", "figma: get 1"],
-      ["스킬", "superpowers:brainstorming 1"],
-      ["훅", "PostToolUse 20 (실패 1, 차단 1) · SubagentStart 1"],
+describe("activitySections (core activity_sections와 같은 규칙)", () => {
+  const row = (name: string, count: number, bad = "") => ({ name, bad, count });
+  const hooks = { SubagentStart: { ok: 1, failed: 0, blocked: 0 }, PostToolUse: { ok: 18, failed: 1, blocked: 1 } };
+
+  it("많은 순으로 정렬하고 빈 항목은 뺀다", () => {
+    expect(activitySections(undefined)).toEqual([]);
+    expect(activitySections({ tools: {}, mcp: {}, skills: {}, hooks: {} })).toEqual([]);
+    const tools = { Read: 5, Bash: 12, Edit: 5 };
+    expect(activitySections({ tools, mcp: { figma: { get: 1 } }, skills: { "a:b": 1 }, hooks })).toEqual([
+      { label: "도구", total: 22, rows: [row("Bash", 12), row("Edit", 5), row("Read", 5)] },
+      { label: "MCP", total: 1, rows: [row("figma · get", 1)] },
+      { label: "스킬", total: 1, rows: [row("a:b", 1)] },
+      { label: "훅", total: 21, rows: [row("PostToolUse", 20, "실패 1, 차단 1"), row("SubagentStart", 1)] },
     ]);
+  });
+
+  it("다섯 줄을 넘으면 나머지를 한 줄로 모은다", () => {
+    const tools = { Read: 5, Bash: 12, Edit: 5, Glob: 2, Grep: 2, Write: 2 };
+    const [s] = activitySections({ tools, mcp: {}, skills: {}, hooks: {} });
+    expect(s!.total).toBe(28);
+    expect(s!.rows).toHaveLength(SECTION_ROWS);
+    expect(s!.rows.slice(3)).toEqual([row("Glob", 2), row("그 밖 2종", 4)]);
   });
 });
 

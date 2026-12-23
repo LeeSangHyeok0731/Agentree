@@ -56,6 +56,28 @@ describe("모든 프로젝트 보기", () => {
   });
 });
 
+describe("상세 패널", () => {
+  const tokens = { input: 10, output: 1500, cache_read: 0, cache_creation: 0 };
+
+  it("토큰은 자신과 합계를 나란히, 자식이 없으면 자신만 보여준다", () => {
+    const child = n("a", { tokens: { ...tokens, output: 500 } });
+    const s = n("s", { kind: "Session", tokens }, [child]);
+    const v = newView({ sessions: [s], warnings: 0 }, false);
+    const nums = '<span class="num">1.5k</span><span class="num">2.0k</span>';
+    expect(detailHtml(v, 0)).toContain(nums);
+    v.selected = "a";
+    expect(detailHtml(v, 0)).toContain('<span class="num">500</span></div>');
+    expect(detailHtml(v, 0)).not.toContain("합계");
+  });
+
+  it("긴 이름은 잘려도 전체를 툴팁으로 볼 수 있고 실패한 훅을 표시한다", () => {
+    const activity = { tools: { "<t>": 3 }, mcp: {}, skills: {}, hooks: { Stop: { ok: 1, failed: 2, blocked: 0 } } };
+    const html = detailHtml(newView({ sessions: [n("s", { kind: "Session", activity })], warnings: 0 }, false), 0);
+    expect(html).toContain('title="&#60;t&#62;">&#60;t&#62;</span><span class="num">3</span>');
+    expect(html).toContain('<span class="bad">실패 2</span><span class="num">3</span>');
+  });
+});
+
 describe("텍스트 트리", () => {
   const snap = () => ({
     sessions: [
