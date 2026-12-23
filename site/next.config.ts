@@ -6,6 +6,9 @@ const config: NextConfig = {
   basePath: "/Agentree",
   images: { unoptimized: true },
   trailingSlash: true,
+  // next dev가 AGENTS.md를 만들지 않게 한다
+  agentRules: false,
+  experimental: { agentUpgrade: false },
 };
 
 export default config;
