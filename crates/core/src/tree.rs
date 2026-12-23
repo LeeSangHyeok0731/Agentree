@@ -2,6 +2,7 @@ use std::collections::{HashMap, HashSet};
 
 use chrono::{DateTime, Duration, Utc};
 
+use crate::live::{Live, Turn};
 use crate::model::{Node, NodeKind, Snapshot, Status, child_order, session_order};
 use crate::store::{Store, SubagentState};
 use crate::transcript::Transcript;
@@ -18,7 +19,7 @@ struct Ctx<'a> {
     results: HashSet<&'a str>,
     now: DateTime<Utc>,
     /// 살아 있는 Claude Code 프로세스의 세션 id. `None`이면 알 수 없어 시간으로 추정한다.
-    live: Option<&'a HashSet<String>>,
+    live: Option<&'a Live>,
 }
 
 /// 프로세스 정보 없이 마지막 기록 시각으로 실행 중을 추정해 트리를 만든다.
@@ -27,11 +28,7 @@ pub fn build(store: &Store, now: DateTime<Utc>) -> Snapshot {
 }
 
 /// `live`가 있으면 세션의 실행 중 여부를 그 목록(살아 있는 프로세스)으로 판단한다.
-pub fn build_with_live(
-    store: &Store,
-    now: DateTime<Utc>,
-    live: Option<&HashSet<String>>,
-) -> Snapshot {
+pub fn build_with_live(store: &Store, now: DateTime<Utc>, live: Option<&Live>) -> Snapshot {
     // Agent 도구 호출 id → 그 호출을 한 노드 id, 그리고 결과가 돌아온 호출 id 모음
     let mut call_owner: HashMap<&str, &str> = HashMap::new();
     let mut results: HashSet<&str> = HashSet::new();
@@ -102,11 +99,28 @@ pub fn build_with_live(
         }
     }
 
+    if let Some(live) = live {
+        for s in &mut sessions {
+            s.waiting = match live.get(&s.id) {
+                Some(Turn::Asking) => true,
+                // 백그라운드 서브에이전트가 끝나면 이어서 일하므로 아직 기다리는 것이 아니다
+                Some(Turn::Idle) => !any_running(&s.children),
+                _ => false,
+            };
+        }
+    }
+
     sessions.sort_by(session_order);
     Snapshot {
         sessions,
         warnings: store.warnings,
     }
+}
+
+fn any_running(nodes: &[Node]) -> bool {
+    nodes
+        .iter()
+        .any(|n| n.status == Status::Running || any_running(&n.children))
 }
 
 fn index<'a>(
@@ -147,17 +161,12 @@ fn fill_from_transcript(n: &mut Node, t: &Transcript) {
     n.activity = t.activity.clone();
 }
 
-fn session_node(
-    id: &str,
-    t: &Transcript,
-    now: DateTime<Utc>,
-    live: Option<&HashSet<String>>,
-) -> Node {
+fn session_node(id: &str, t: &Transcript, now: DateTime<Utc>, live: Option<&Live>) -> Node {
     let mut n = Node::new(id, NodeKind::Session);
     fill_from_transcript(&mut n, t);
     n.title = t.title();
     if let Some(live) = live {
-        n.status = if live.contains(id) {
+        n.status = if live.contains_key(id) {
             Status::Running
         } else {
             Status::Ended
@@ -187,7 +196,7 @@ fn subagent_node(id: &str, sub: &SubagentState, orphan: bool, ctx: &Ctx) -> Node
     n.orphan = orphan;
     n.status = subagent_status(sub, &ctx.results, ctx.now, n.last_active_at);
     // 세션 프로세스가 끝났으면 끝나지 않은 서브에이전트도 더는 돌 수 없다
-    if ctx.live.is_some_and(|l| !l.contains(&sub.session_id))
+    if ctx.live.is_some_and(|l| !l.contains_key(&sub.session_id))
         && matches!(n.status, Status::Running | Status::Unknown)
     {
         n.status = Status::Ended;
@@ -431,7 +440,7 @@ mod tests {
             "closed",
             &[assistant(&cwd, 59, "claude-opus-5-5", "m2", None)],
         );
-        let live = HashSet::from(["quiet".to_owned()]);
+        let live = Live::from([("quiet".to_owned(), Turn::Unknown)]);
         let snap = build_with_live(&fx.store(), at(60), Some(&live));
         let status = |id: &str| snap.sessions.iter().find(|n| n.id == id).unwrap().status;
         // 한 시간 조용해도 프로세스가 살아 있으면 실행 중, 방금 기록했어도 프로세스가 없으면 종료
@@ -477,13 +486,41 @@ mod tests {
                 .unwrap()
                 .status
         };
-        let none = HashSet::new();
+        let none = Live::new();
         let dead = build_with_live(&fx.store(), at(2), Some(&none));
         assert_eq!(status(&dead, "a-done"), Status::Done);
         assert_eq!(status(&dead, "a-run"), Status::Ended);
-        let alive = HashSet::from(["s".to_owned()]);
+        let alive = Live::from([("s".to_owned(), Turn::Unknown)]);
         let live = build_with_live(&fx.store(), at(2), Some(&alive));
         assert_eq!(status(&live, "a-run"), Status::Running);
+    }
+
+    #[test]
+    fn idle_session_waits_unless_a_subagent_is_still_running() {
+        let fx = Fixture::new();
+        let cwd = fx.cwd();
+        fx.append_session(
+            "s",
+            &[assistant(&cwd, 0, "claude-opus-5-5", "m1", Some("t-bg"))],
+        );
+        let look = |turn: Turn| {
+            let live = Live::from([("s".to_owned(), turn)]);
+            let snap = build_with_live(&fx.store(), at(2), Some(&live));
+            (snap.sessions[0].status, snap.sessions[0].waiting)
+        };
+        assert_eq!(look(Turn::Idle), (Status::Running, true));
+        assert_eq!(look(Turn::Busy), (Status::Running, false));
+        assert_eq!(look(Turn::Unknown), (Status::Running, false));
+
+        fx.append_subagent(
+            "s",
+            "a-bg",
+            &[assistant(&cwd, 1, "claude-haiku-5-5", "a1", None)],
+        );
+        fx.write_meta("s", "a-bg", &meta("t-bg", None, true, false));
+        assert_eq!(look(Turn::Idle), (Status::Running, false));
+        // 허락을 기다리는 것은 서브에이전트가 돌고 있어도 사람이 필요하다
+        assert_eq!(look(Turn::Asking), (Status::Running, true));
     }
 
     #[test]

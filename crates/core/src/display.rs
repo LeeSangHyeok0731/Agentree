@@ -12,10 +12,13 @@ pub fn short_model(model: &str) -> &str {
         .unwrap_or(m)
 }
 
-/// ● 실행 중, ✓ 완료, ○ 종료, ? 알 수 없음 또는 부모 불명
+/// ● 실행 중, ◐ 입력 대기, ✓ 완료, ○ 종료, ? 알 수 없음 또는 부모 불명
 pub fn status_symbol(node: &Node) -> char {
     if node.orphan {
         return '?';
+    }
+    if node.waiting {
+        return '◐';
     }
     match node.status {
         Status::Running => '●',
@@ -39,6 +42,9 @@ pub fn plain(text: &str) -> String {
 
 /// 상세 패널용 상태 이름.
 pub fn status_label(node: &Node) -> &'static str {
+    if node.waiting {
+        return "입력 대기";
+    }
     match node.status {
         Status::Running => "실행 중",
         Status::Done => "완료",
