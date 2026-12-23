@@ -8,7 +8,7 @@ on:
   schedule:
     - cron: "0 0 * * 1"
   workflow_dispatch:
-  # release.yml이 설치 파일을 만들기 전에 부른다
+  # release.yml이 설치 파일을 만드는 동안 함께 부른다
   workflow_call:
 
 permissions:

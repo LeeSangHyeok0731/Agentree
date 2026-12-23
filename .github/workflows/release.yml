@@ -9,12 +9,11 @@ permissions:
   contents: read
 
 jobs:
-  # 검사를 통과한 커밋만 설치 파일로 만든다
+  # 설치 파일 빌드와 동시에 돈다. 통과하지 못하면 release job이 돌지 않아 아무것도 올라가지 않는다.
   ci:
     uses: ./.github/workflows/ci.yml
 
   build:
-    needs: ci
     # 의존성의 빌드 스크립트가 도는 곳이라 서명 키도 쓰기 권한도 주지 않는다
     name: build (${{ matrix.os }})
     strategy:
@@ -94,7 +93,7 @@ jobs:
   # 앱이 확인하는 releases/latest/download/latest.json은 공개된 Release만 가리키므로
   # 초안을 공개해야 업데이트가 나간다.
   release:
-    needs: build
+    needs: [ci, build]
     environment: release
     permissions:
       contents: write # 초안 Release에 파일을 올린다
