@@ -9,7 +9,7 @@ const windows = process.platform === "win32";
 
 const USAGE = `사용법: node dev [--website] [--tui] [--app] [-- TUI 인자]
 
-  --website  다운로드 사이트 (http://localhost:3000/Agentree/)
+  --website  다운로드 사이트 (http://localhost:3000/)
   --tui      터미널 화면
   --app      데스크톱 앱
 
