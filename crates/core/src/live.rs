@@ -338,7 +338,7 @@ mod tests {
     #[cfg(target_os = "linux")]
     #[test]
     fn process_started_after_the_file_means_reused_pid() {
-        let old = SystemTime::now() - std::time::Duration::from_secs(24 * 3600);
+        let old = SystemTime::now() - std::time::Duration::from_hours(24);
         assert!(!process_alive(std::process::id(), None, Some(old)));
     }
 
