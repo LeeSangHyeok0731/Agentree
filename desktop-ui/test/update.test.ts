@@ -34,6 +34,12 @@ describe("업데이트 막대", () => {
     expect(failed).not.toContain("btn-update");
   });
 
+  it("환경 변수로 껐으면 그렇다고 알린다", () => {
+    const h = updateBarHtml({ kind: "disabled" });
+    expect(h).toContain("AGENTREE_NO_UPDATE");
+    expect(h).not.toContain("button");
+  });
+
   it("실패하면 이유를 이스케이프해 보여주고 다시 시도할 수 있다", () => {
     const h = updateBarHtml({ kind: "error", message: "<net>" });
     expect(h).toContain("&#60;net&#62;");

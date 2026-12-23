@@ -149,7 +149,7 @@ const LATEST_SHOWN_MS = 5000;
 async function checkUpdate(manual = false): Promise<void> {
   if (updState.kind === "downloading" || updState.kind === "installing" || updState.kind === "checking") return;
   if (!tauri) {
-    if (manual) showLatest("개발 화면");
+    if (manual) showBriefly({ kind: "latest", version: "개발 화면" });
     return;
   }
   if (manual) {
@@ -157,6 +157,11 @@ async function checkUpdate(manual = false): Promise<void> {
     draw();
   }
   try {
+    const { invoke } = await import("@tauri-apps/api/core");
+    if (await invoke<boolean>("update_disabled")) {
+      if (manual) showBriefly({ kind: "disabled" });
+      return;
+    }
     const { check } = await import("@tauri-apps/plugin-updater");
     const u = await check();
     if (u) {
@@ -165,7 +170,7 @@ async function checkUpdate(manual = false): Promise<void> {
       draw();
     } else if (manual) {
       const { getVersion } = await import("@tauri-apps/api/app");
-      showLatest(await getVersion());
+      showBriefly({ kind: "latest", version: await getVersion() });
     }
   } catch (e) {
     if (manual) {
@@ -175,8 +180,8 @@ async function checkUpdate(manual = false): Promise<void> {
   }
 }
 
-function showLatest(version: string): void {
-  const shown: UpdateState = { kind: "latest", version };
+/** 확인 결과를 잠깐 보여주고 감춘다. */
+function showBriefly(shown: UpdateState): void {
   updState = shown;
   draw();
   setTimeout(() => {

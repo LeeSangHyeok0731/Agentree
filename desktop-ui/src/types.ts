@@ -86,4 +86,6 @@ export type UpdateState =
   | { kind: "checking" }
   /** 확인했더니 최신. 잠깐 보여주고 감춘다 */
   | { kind: "latest"; version: string }
-  | { kind: "check-error"; message: string };
+  | { kind: "check-error"; message: string }
+  /** AGENTREE_NO_UPDATE로 꺼 두었는데 버튼을 눌렀다. 잠깐 보여주고 감춘다 */
+  | { kind: "disabled" };

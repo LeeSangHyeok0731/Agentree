@@ -272,6 +272,8 @@ export function updateBarHtml(u: UpdateState): string {
       return `<span>업데이트 확인 중…</span>`;
     case "latest":
       return `<span>최신 버전입니다 (${esc(u.version)})</span>`;
+    case "disabled":
+      return `<span>업데이트 확인을 꺼 두었습니다 (AGENTREE_NO_UPDATE)</span>`;
     case "check-error":
       return `<span class="error" title="${esc(u.message)}">확인 실패: ${esc(u.message)}</span><button id="btn-recheck">다시 확인</button>`;
   }

@@ -51,6 +51,12 @@ fn open_project(app: AppHandle, path: String) -> Result<(), String> {
     open(&app, Path::new(&path))
 }
 
+/// `AGENTREE_NO_UPDATE`로 업데이트 확인을 껐는지.
+#[tauri::command]
+fn update_disabled() -> bool {
+    std::env::var_os(agentree_core::NO_UPDATE_ENV).is_some()
+}
+
 /// 노드의 대화 내용. 파일을 통째로 읽으므로 메인 스레드 밖에서 돈다.
 #[tauri::command(async)]
 fn get_conversation(project: String, id: String) -> Result<Vec<Entry>, String> {
@@ -120,6 +126,7 @@ fn main() {
         .invoke_handler(tauri::generate_handler![
             get_state,
             open_project,
+            update_disabled,
             get_conversation
         ])
         .setup(move |app| {
