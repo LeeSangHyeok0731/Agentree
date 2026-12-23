@@ -42,6 +42,9 @@ async function pipRect(): Promise<Rect | null> {
 }
 
 async function saveRect(): Promise<void> {
+  const w = getCurrentWindow();
+  // 최소화하거나 최대화한 상태의 자리는 PiP 자리가 아니다
+  if ((await w.isMinimized()) || (await w.isMaximized())) return;
   const r = await readRect();
   // 읽는 사이에 보통 창으로 돌아갔으면 PiP 자리가 아니다
   if (normal) localStorage.setItem(RECT_KEY, JSON.stringify(r));
@@ -65,6 +68,10 @@ async function restore(): Promise<void> {
   for (const step of [
     () => w.setAlwaysOnTop(false),
     () => w.setDecorations(true),
+    // 끌다가 화면 끝에 붙어 최대화됐으면 먼저 풀어야 자리를 잡을 수 있다
+    async () => {
+      if (await w.isMaximized()) await w.unmaximize();
+    },
     () => placeWindow(was.rect),
     () => w.setMinSize(NORMAL_MIN),
     () => (was.maximized ? w.maximize() : Promise.resolve()),
