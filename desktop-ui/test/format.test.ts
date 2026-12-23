@@ -9,6 +9,7 @@ import {
   shortModel,
   statusLabel,
   statusSymbol,
+  versionedModel,
 } from "../src/format";
 import type { Node, Status } from "../src/types";
 
@@ -35,6 +36,15 @@ describe("shortModel", () => {
     expect(shortModel("claude-opus-5-5")).toBe("opus");
     expect(shortModel("claude-3-5-haiku-20241022")).toBe("haiku");
     expect(shortModel("gpt")).toBe("gpt");
+  });
+});
+
+describe("versionedModel", () => {
+  it("keeps the version and drops the prefix and date", () => {
+    expect(versionedModel("claude-opus-5-5")).toBe("opus-5-5");
+    expect(versionedModel("claude-haiku-4-5-20251001")).toBe("haiku-4-5");
+    expect(versionedModel("claude-3-5-sonnet-20241022")).toBe("3-5-sonnet");
+    expect(versionedModel("sonnet")).toBe("sonnet");
   });
 });
 

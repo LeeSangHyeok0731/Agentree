@@ -1,4 +1,4 @@
-import { activitySections, elapsedMs, formatDuration, formatTokens, modelColor, nodeTitle, projectName, shortModel, statusLabel, statusSymbol, tokenLine, type Section } from "./format";
+import { activitySections, elapsedMs, formatDuration, formatTokens, modelColor, nodeTitle, projectName, shortModel, statusLabel, statusSymbol, tokenLine, versionedModel, type Section } from "./format";
 import { ALL_PROJECTS, type Entry, type Node, type UpdateState } from "./types";
 import { barFraction, interval, sessionStats, timeRange, totalTokens, type SessionStats, type Span } from "./stats";
 import { BOX_H, BOX_W, layout, type Placed } from "./topdown";
@@ -189,7 +189,7 @@ export function detailHtml(v: View, now: number): string {
     if (n.project) rows.push(row("폴더", n.project, "tail"));
     rows.push(row("모델", model));
     if (n.model_history.length > 1) {
-      rows.push(row("이력", n.model_history.map(shortModel).join(" → "), "tail"));
+      rows.push(row("이력", n.model_history.map(versionedModel).join(" → "), "tail"));
     }
   } else {
     rows.push(row("설명", dash(n.description)), row("역할", dash(n.agent_type)), row("모델", model));

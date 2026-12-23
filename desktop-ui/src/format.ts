@@ -6,6 +6,11 @@ export function shortModel(m: string): string {
   return s.split("-").find((p) => /\p{L}/u.test(p)) ?? s;
 }
 
+/** "claude-haiku-4-5-20251001" → "haiku-4-5". 버전은 남기고 날짜는 뗀다. */
+export function versionedModel(m: string): string {
+  return m.replace(/^claude-/, "").replace(/-\d{8}$/, "");
+}
+
 /** ● 실행 중, ◐ 입력 대기, ✓ 완료, ○ 종료, ? 알 수 없음 또는 부모 불명 */
 export function statusSymbol(n: Node): string {
   if (n.orphan) return "?";

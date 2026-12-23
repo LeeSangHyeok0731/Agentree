@@ -57,6 +57,11 @@ describe("모든 프로젝트 보기", () => {
 });
 
 describe("상세 패널", () => {
+  it("모델 이력은 같은 계열도 구분되게 버전까지 보여준다", () => {
+    const s = n("s", { kind: "Session", model_history: ["claude-opus-5-5", "claude-opus-5-6"] });
+    expect(detailHtml(newView({ sessions: [s], warnings: 0 }, false), 0)).toContain("opus-5-5 → opus-5-6");
+  });
+
   const tokens = { input: 10, output: 1500, cache_read: 0, cache_creation: 0 };
 
   it("토큰은 자신과 합계를 나란히, 자식이 없으면 자신만 보여준다", () => {
