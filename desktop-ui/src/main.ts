@@ -438,8 +438,8 @@ window.addEventListener("keydown", (e) => {
     if (!e.repeat) void togglePip();
   } else if (e.key === "n") {
     toggleNotify();
-  } else if (e.key === "q" || e.key === "Escape") {
-    // PiP에서 나올 때 누른 Esc가 이어져 앱이 닫히면 안 된다
+  } else if (e.key === "q") {
+    // 대화 보기를 닫으려고 길게 누른 q가 이어져 앱이 닫히면 안 된다
     if (!tauri || e.repeat) return;
     void closeWindow();
   } else {
