@@ -1,0 +1,708 @@
+use std::time::Instant;
+
+use agentree_core::conversation::{Entry, EntryKind};
+use agentree_core::stats::session_stats;
+use agentree_core::{Cost, Node, NodeKind, Snapshot, Status};
+use chrono::{DateTime, Duration, TimeZone, Utc};
+use ratatui::Terminal;
+use ratatui::backend::TestBackend;
+use ratatui::buffer::Buffer;
+use ratatui::layout::Rect;
+use ratatui::style::{Color, Modifier, Style};
+
+use super::boxes::blit;
+use super::conversation::{RESULT_LINES, conversation_lines};
+use super::detail::{detail_lines, squeeze};
+use super::style::model_color;
+use super::text::wrap;
+use super::tree::{ACTIVE_EMPTY_MESSAGE, summary_lines};
+use super::*;
+use crate::app::Key;
+use crate::dump::EMPTY_MESSAGE;
+
+fn t0() -> DateTime<Utc> {
+    Utc.with_ymd_and_hms(2026, 12, 3, 10, 0, 0).unwrap()
+}
+
+fn sub(id: &str, model: &str, status: Status) -> Node {
+    let mut n = Node::new(id, NodeKind::Subagent);
+    n.model = Some(model.into());
+    n.agent_type = Some("web-fetch".into());
+    n.description = Some("문서 조회".into());
+    n.status = status;
+    n.started_at = Some(t0());
+    n.last_active_at = Some(t0() + Duration::seconds(103));
+    n
+}
+
+fn sample(warnings: usize) -> App {
+    let mut s = Node::new("s1", NodeKind::Session);
+    s.model = Some("claude-sonnet-5-5".into());
+    s.model_history = vec!["claude-opus-5-5".into(), "claude-sonnet-5-5".into()];
+    s.title = Some("설계 회의".into());
+    s.status = Status::Running;
+    s.started_at = Some(t0());
+    let mut a1 = sub("a1", "claude-haiku-5-5", Status::Done);
+    a1.children
+        .push(sub("a2", "claude-haiku-5-5", Status::Running));
+    s.children.push(a1);
+    App::new(
+        "C:\\proj",
+        Snapshot {
+            sessions: vec![s],
+            warnings,
+        },
+        false,
+    )
+}
+
+/// 화면을 줄 단위 문자열로. 한글은 폭 2칸이라 뒤 칸이 공백으로 채워지므로,
+/// 한글 비교는 squash(공백 제거)로 한다.
+fn draw(app: &App, w: u16, h: u16) -> Vec<String> {
+    let mut term = Terminal::new(TestBackend::new(w, h)).unwrap();
+    term.draw(|f| render(f, app, t0() + Duration::seconds(120), Instant::now()))
+        .unwrap();
+    let buf = term.backend().buffer().clone();
+    (0..h)
+        .map(|y| {
+            (0..w)
+                .map(|x| {
+                    buf.cell((x, y))
+                        .map(ratatui::buffer::Cell::symbol)
+                        .unwrap_or("")
+                })
+                .collect()
+        })
+        .collect()
+}
+
+fn squash(lines: &[String]) -> String {
+    lines.concat().replace(' ', "")
+}
+
+fn entry(kind: EntryKind, label: &str, text: &str, error: bool) -> Entry {
+    Entry {
+        at: None,
+        kind,
+        label: label.into(),
+        text: text.into(),
+        error,
+        truncated: false,
+    }
+}
+
+#[test]
+fn tokens_show_own_and_subtree_totals() {
+    let mut s = Node::new("s", NodeKind::Session);
+    let texts = |n: &Node| -> Vec<String> {
+        detail_lines(n, Utc::now(), 40)
+            .iter()
+            .map(ToString::to_string)
+            .collect()
+    };
+    // 쓴 것이 없으면 줄이 없다
+    assert!(!texts(&s).iter().any(|l| l.starts_with("토큰")));
+    s.tokens.output = 1_500;
+    let mut a = Node::new("a", NodeKind::Subagent);
+    a.tokens.output = 500;
+    s.children.push(a);
+    let lines = texts(&s);
+    let find = |label: &str| lines.iter().find(|l| l.starts_with(label)).unwrap();
+    // 자신과 합계가 오른쪽에 맞춰 나란히 나온다
+    assert!(find("토큰").ends_with("     자신     합계"));
+    assert!(find("  출력").ends_with("     1.5k     2.0k"));
+    assert!(!texts(&s.children[0]).concat().contains("합계"));
+    assert!(!lines.concat().contains("컨텍스트"));
+    s.context = Some(312_400);
+    let with_context = texts(&s);
+    let line = with_context.iter().find(|l| l.starts_with("  컨텍스트"));
+    // 합계 칸은 비어 있다
+    assert!(line.unwrap().ends_with("   312.4k         "));
+    s.context = None;
+
+    // 값이 아무리 길어도 줄 수는 그대로고 폭을 넘지 않는다
+    let count = lines.len();
+    s.title = Some("아주 긴 제목 ".repeat(20));
+    s.project = Some(format!("C:\\{}\\api", "deep\\".repeat(30)));
+    s.tokens.output = 123_456_789;
+    s.activity.tools.insert("mcp_".repeat(30), 1_234_567);
+    let long = detail_lines(&s, Utc::now(), 40);
+    // 폴더 한 줄, 도구 묶음 세 줄(빈 줄 포함)
+    assert_eq!(long.len(), count + 4);
+    assert!(long.iter().all(|l| l.width() <= 40));
+    assert!(long[1].to_string().ends_with("\\api"));
+    assert_eq!(squeeze(long, 5).len(), count + 4 - 2);
+
+    // 요약은 좁아도 잘리지 않게 줄을 나눈다
+    let summary: Vec<String> = summary_lines(&session_stats(&s, Utc::now()), 20)
+        .iter()
+        .skip(3)
+        .map(ToString::to_string)
+        .collect();
+    assert!(summary.len() > 1);
+    assert!(summary.concat().contains("캐시 쓰기 0"));
+}
+
+#[test]
+fn enter_opens_conversation_screen_and_esc_closes() {
+    let mut app = sample(0);
+    app.handle_key(Key::Open);
+    assert_eq!(app.open_request.take().as_deref(), Some("s1"));
+    let mut es = vec![
+        entry(EntryKind::User, "", "파일 찾아줘", false),
+        entry(EntryKind::Assistant, "", "찾아볼게요.", false),
+        entry(EntryKind::ToolCall, "Bash", "ls -la", false),
+        entry(EntryKind::ToolResult, "Bash", "권한 없음", true),
+        entry(EntryKind::Hook, "PreToolUse:Bash", "실패: exit 127", true),
+        entry(EntryKind::Interrupt, "", "사용자가 중단함", false),
+    ];
+    for i in 0..30 {
+        es.push(entry(
+            EntryKind::ToolResult,
+            "Bash",
+            &format!("줄{i}"),
+            false,
+        ));
+    }
+    app.show_conversation("설계 회의".into(), Ok(es));
+    let screen = draw(&app, 60, 12);
+    let all = squash(&screen);
+    assert!(all.contains("대화·설계회의"), "{screen:#?}");
+    assert!(all.contains("▶지시"));
+    assert!(all.contains("⚙Bashls-la"));
+    assert!(all.contains("⚠훅PreToolUse:Bash실패:exit127"));
+    assert!(all.contains("Esc닫기"));
+    assert!(!all.contains("상세"));
+
+    // End는 마지막 화면으로, 범위를 넘지 않게 고쳐진다
+    app.handle_key(Key::End);
+    let screen = draw(&app, 60, 12);
+    assert!(squash(&screen).contains("줄29"), "{screen:#?}");
+    let top = app.conversation.as_ref().unwrap().scroll.get();
+    app.handle_key(Key::Up);
+    assert_eq!(app.conversation.as_ref().unwrap().scroll.get(), top - 1);
+
+    app.handle_key(Key::Quit);
+    assert!(app.conversation.is_none());
+    assert!(!app.quit);
+}
+
+fn many(range: std::ops::Range<usize>) -> Vec<Entry> {
+    range
+        .map(|i| entry(EntryKind::User, "", &format!("내용 {i}"), false))
+        .collect()
+}
+
+#[test]
+fn all_projects_show_the_folder_of_each_session() {
+    let mut app = sample(0);
+    app.handle_key(Key::ToggleProjects);
+    assert!(app.projects_request);
+    assert_eq!(app.selected_project(), "C:\\proj");
+    let mut snap = app.snapshot.clone();
+    snap.sessions[0].project = Some("C:\\work\\api".into());
+    app.switch(true, snap);
+    assert_eq!(app.selected_project(), "C:\\work\\api");
+    let s = squash(&draw(&app, 110, 14));
+    assert!(s.contains("켜져있는모든프로젝트"), "{s}");
+    assert!(s.contains("api·설계회의"), "{s}");
+    assert!(s.contains("폴더C:\\work\\api"), "{s}");
+
+    app.switch(true, Snapshot::default());
+    assert!(squash(&draw(&app, 110, 14)).contains("켜져있는ClaudeCode가없습니다"));
+}
+
+#[test]
+fn open_conversation_follows_new_entries_only_at_the_end() {
+    use agentree_core::conversation::Change;
+    let mut app = sample(0);
+    app.show_conversation("x".into(), Ok(many(0..20)));
+    draw(&app, 60, 12);
+    app.update_conversation(Change::Appended(many(20..21)));
+    draw(&app, 60, 12);
+    assert_eq!(app.conversation.as_ref().unwrap().scroll.get(), 0);
+
+    app.handle_key(Key::End);
+    draw(&app, 60, 12);
+    app.update_conversation(Change::Appended(many(21..22)));
+    assert!(squash(&draw(&app, 60, 12)).contains("내용21"));
+
+    app.update_conversation(Change::Reset(many(90..91)));
+    let s = squash(&draw(&app, 60, 12));
+    assert!(s.contains("내용90") && !s.contains("내용21"));
+}
+
+#[test]
+fn search_jumps_between_matches_and_esc_clears_first() {
+    let mut app = sample(0);
+    app.show_conversation("x".into(), Ok(many(0..40)));
+    draw(&app, 70, 12);
+    app.handle_key(Key::Search);
+    assert!(app.typing());
+    for c in "용 3".chars() {
+        app.handle_key(Key::Char(c));
+    }
+    // 3, 30~39
+    let s = squash(&draw(&app, 70, 12));
+    assert!(s.contains("찾기:용3▏1/11"), "{s}");
+    app.handle_key(Key::Open);
+    assert!(!app.typing());
+    app.handle_key(Key::ToggleNotify);
+    let s = squash(&draw(&app, 70, 12));
+    assert!(s.contains("2/11") && s.contains("내용30"), "{s}");
+    assert!(!app.notify);
+    app.handle_key(Key::SearchPrev);
+    app.handle_key(Key::SearchPrev);
+    draw(&app, 70, 12);
+    app.handle_key(Key::SearchPrev);
+    let s = squash(&draw(&app, 70, 12));
+    assert!(s.contains("11/11") && s.contains("내용39"), "{s}");
+
+    app.handle_key(Key::Quit);
+    assert!(app.conversation.as_ref().unwrap().search.query.is_empty());
+    app.handle_key(Key::Quit);
+    assert!(app.conversation.is_none());
+}
+
+#[test]
+fn conversation_error_and_ctrl_c() {
+    let mut app = sample(0);
+    app.show_conversation("x".into(), Err("기록 파일을 찾지 못했습니다.".into()));
+    assert!(squash(&draw(&app, 60, 8)).contains("기록파일을찾지못했습니다."));
+    app.handle_key(Key::ForceQuit);
+    assert!(app.quit);
+}
+
+#[test]
+fn long_results_are_cut_to_a_few_lines() {
+    let text = (0..20).map(|i| format!("r{i}")).collect::<Vec<_>>().join(
+        "
+",
+    );
+    let lines = conversation_lines(&[entry(EntryKind::ToolResult, "Bash", &text, false)], 40);
+    assert_eq!(lines.len(), RESULT_LINES + 1);
+    assert!(lines.last().unwrap().line.to_string().contains("잘림"));
+    assert_eq!(wrap("가나다", 4), vec!["가나", "다"]);
+}
+
+#[test]
+fn shows_header_tree_and_session_details() {
+    let app = sample(0);
+    let screen = draw(&app, 80, 12);
+    let all = squash(&screen);
+    assert!(all.contains("Agentree"), "{screen:#?}");
+    assert!(all.contains("C:\\proj"));
+    assert!(all.contains("●[sonnet]설계회의"));
+    assert!(all.contains("└─✓[haiku]web-fetch—문서조회"), "{screen:#?}");
+    assert!(all.contains("└─●[haiku]"));
+    // 세션이 선택되어 있으므로 세션 상세
+    assert!(all.contains("제목설계회의"));
+    assert!(all.contains("이력opus-5-5→sonnet-5-5"));
+    assert!(all.contains("상태실행중"));
+    assert!(all.contains("↑↓이동"));
+    assert!(!all.contains("경고"));
+}
+
+#[test]
+fn v_cycles_all_views_in_title() {
+    let mut app = sample(0);
+    assert!(squash(&draw(&app, 80, 12)).contains("세션·전체·트리"));
+    app.handle_key(Key::CycleView);
+    assert!(squash(&draw(&app, 80, 12)).contains("세션·전체·나무"));
+    app.handle_key(Key::CycleView);
+    assert!(squash(&draw(&app, 80, 12)).contains("세션·전체·타임라인"));
+    app.handle_key(Key::CycleView);
+    assert!(squash(&draw(&app, 80, 12)).contains("세션·전체·요약"));
+    app.handle_key(Key::CycleView);
+    assert_eq!(app.view, View::Tree);
+    assert!(squash(&draw(&app, 80, 12)).contains("v보기"));
+}
+
+#[test]
+fn timeline_draws_bars_and_session_span() {
+    let mut app = sample(0);
+    app.view = View::Timeline;
+    let screen = draw(&app, 100, 12);
+    let all = squash(&screen);
+    // 범위는 서브에이전트 시작(t0) ~ 실행 중인 a2의 지금(t0+2m)
+    assert!(all.contains("·2m00s"), "{screen:#?}");
+    // 서브에이전트는 설명 하나로 줄인 이름 + 막대
+    assert!(all.contains("✓[haiku]문서조회"), "{screen:#?}");
+    let bars = screen.iter().filter(|l| l.contains('█')).count();
+    assert_eq!(bars, 2, "{screen:#?}");
+}
+
+#[test]
+fn summary_shows_stats_of_selected_session_above_tree() {
+    let mut app = sample(0);
+    app.view = View::Summary;
+    app.handle_key(Key::Down); // 서브에이전트를 골라도 그 세션의 통계
+    let screen = draw(&app, 80, 14);
+    let all = squash(&screen);
+    assert!(all.contains("에이전트2·동시최대2·깊이2"), "{screen:#?}");
+    assert!(all.contains("haiku██"), "{screen:#?}");
+    assert!(all.contains("●1✓1"), "{screen:#?}");
+    assert!(all.contains("└─●[haiku]"));
+}
+
+/// 세션 아래에 자식 셋, 가운데 자식 아래에 하나.
+fn family() -> App {
+    let mut app = sample(0);
+    let s = &mut app.snapshot.sessions[0];
+    s.children[0].children.clear();
+    s.children.push(sub("b", "claude-opus-5-5", Status::Done));
+    s.children.push(sub("c", "claude-opus-5-5", Status::Done));
+    s.children[1]
+        .children
+        .push(sub("d", "claude-haiku-5-5", Status::Running));
+    app.view = View::TopDown;
+    app
+}
+
+#[test]
+fn topdown_draws_boxes_joined_to_their_parent() {
+    let screen = draw(&family(), 100, 20);
+    // 왼쪽 테두리 뒤부터 나무 창의 글자만 본다
+    let pane: Vec<String> = screen[2..16]
+        .iter()
+        .map(|l| l.chars().skip(1).take(45).collect::<String>())
+        .map(|l| l.trim_end().to_owned())
+        .collect();
+    let want = [
+        "               ┌───────────┐",
+        "               │ ● sonnet  │",
+        "               │ 설 계  회 의  │",
+        "               └─────┬─────┘",
+        "      ┌──────────────┼──────────────┐",
+    ];
+    assert_eq!(pane[..5], want, "{pane:#?}");
+    assert_eq!(pane[5].matches('┴').count(), 3, "{pane:#?}");
+    assert_eq!(pane[8].matches('┬').count(), 1, "{pane:#?}");
+    assert_eq!(pane[9].trim(), "│", "{pane:#?}");
+    assert!(
+        squash(&pane[11..13]).contains("●haiku││문서조회"),
+        "{pane:#?}"
+    );
+}
+
+#[test]
+fn topdown_scrolls_to_the_selected_box() {
+    let mut app = family();
+    app.handle_key(Key::Down);
+    // 창이 상자 하나 남짓이라 옮길 때마다 스크롤해야 한다
+    for id in ["a1", "b", "c"] {
+        assert_eq!(app.selected_node().unwrap().id, id);
+        assert_eq!(reversed_rows(&app, 40, 9).len(), 4, "{id}");
+        let screen = draw(&app, 40, 9);
+        assert!(squash(&screen).contains("문서조회"), "{screen:#?}");
+        app.handle_key(Key::Right);
+    }
+    app.handle_key(Key::Up);
+    assert_eq!(reversed_rows(&app, 40, 9), [2, 3, 4, 5]);
+}
+
+#[test]
+fn topdown_folds_and_shortens() {
+    let mut app = family();
+    app.snapshot.sessions[0].title = Some("아주 긴 제목이라서\n상자에 다 들어가지 않는다".into());
+    app.handle_key(Key::Fold);
+    let all = squash(&draw(&app, 100, 12));
+    assert!(all.contains("●sonnet▸4"), "{all}");
+    assert!(all.contains("아주긴제목이라서…"), "{all}");
+    assert!(!all.contains("✓opus"), "{all}");
+    assert!(all.contains("Space접기"), "{all}");
+}
+
+#[test]
+fn topdown_survives_any_window_size() {
+    let mut app = family();
+    for _ in 0..2 {
+        app.handle_key(Key::Down);
+        for w in 0..60 {
+            for h in 0..14 {
+                draw(&app, w, h);
+            }
+        }
+    }
+}
+
+#[test]
+fn wide_letters_cut_by_the_edge_become_blank() {
+    let mut src = Buffer::empty(Rect::new(0, 0, 4, 1));
+    src.set_string(0, 0, "가나", Style::new());
+    let area = Rect::new(0, 0, 3, 1);
+    let mut dst = Buffer::empty(area);
+    blit(&src, &mut dst, area, 0, 0);
+    assert_eq!(dst[(0, 0)].symbol(), "가");
+    assert_eq!(dst[(2, 0)].symbol(), " ");
+    blit(&src, &mut dst, area, -1, 0);
+    assert_eq!(dst[(0, 0)].symbol(), " ");
+    assert_eq!(dst[(1, 0)].symbol(), "나");
+}
+
+#[test]
+fn selecting_subagent_shows_role_and_duration() {
+    let mut app = sample(0);
+    app.handle_key(Key::Down);
+    let all = squash(&draw(&app, 80, 12));
+    assert!(all.contains("모델claude-haiku-5-5"));
+    assert!(all.contains("역할web-fetch"));
+    assert!(all.contains("설명문서조회"));
+    assert!(all.contains("상태완료"));
+    assert!(all.contains("시간1m43s"));
+}
+
+#[test]
+fn detail_shows_cost_and_recent_prs() {
+    let mut s = Node::new("s", NodeKind::Session);
+    s.cost = Some(Cost {
+        usd: 11.857,
+        partial: true,
+    });
+    s.prs = (1..=4).map(|i| format!("https://x/pull/{i}")).collect();
+    let lines: Vec<String> = detail_lines(&s, Utc::now(), 40)
+        .iter()
+        .map(ToString::to_string)
+        .collect();
+    assert!(lines.contains(&"비용  $11.86 이상".to_owned()));
+    let prs: Vec<&String> = lines.iter().filter(|l| l.starts_with("PR")).collect();
+    assert_eq!(
+        prs,
+        [
+            "PR    https://x/pull/4",
+            "PR    https://x/pull/3",
+            "PR    https://x/pull/2"
+        ]
+    );
+}
+
+#[test]
+fn detail_shows_activity_lines() {
+    let mut app = sample(0);
+    if let Some(a1) = app.snapshot.sessions[0].children.first_mut() {
+        a1.activity.tools.insert("Bash".into(), 3);
+        a1.activity
+            .mcp
+            .entry("figma".into())
+            .or_default()
+            .insert("get".into(), 1);
+    }
+    app.handle_key(Key::Down);
+    let screen = draw(&app, 100, 18);
+    let all = squash(&screen);
+    assert!(all.contains("Bash3"), "{screen:#?}");
+    assert!(all.contains("figma·get1"), "{screen:#?}");
+    assert!(!all.contains("스킬"));
+}
+
+#[test]
+fn collapsed_node_shows_hidden_count() {
+    let mut app = sample(0);
+    app.handle_key(Key::Down);
+    app.handle_key(Key::Left);
+    let all = squash(&draw(&app, 80, 12));
+    assert!(all.contains("✓[haiku]▸1"));
+    assert!(!all.contains("●[haiku]"));
+}
+
+#[test]
+fn collapsed_marker_comes_before_session_title() {
+    let mut app = sample(0);
+    app.handle_key(Key::Left); // 세션 s1 접기 (하위 2개)
+    let all = squash(&draw(&app, 80, 12));
+    assert!(all.contains("[sonnet]▸2설계회의"), "{all}");
+}
+
+#[test]
+fn footer_shows_update_notice_next_to_warnings() {
+    use crate::update::Release;
+    let mut app = sample(2);
+    let rel = Release {
+        version: "0.4.0".into(),
+        url: String::new(),
+        signature: String::new(),
+    };
+    app.update = UpdateState::Available(rel.clone());
+    let screen = draw(&app, 120, 20);
+    let last = squash(&screen[screen.len() - 1..]);
+    assert!(last.contains("새버전v0.4.0·u업데이트"), "{last}");
+    assert!(last.contains("경고2"), "{last}");
+
+    app.update = UpdateState::Failed(rel, "가".repeat(60));
+    let now = Instant::now();
+    let notice = update_notice(&app.update, now).unwrap();
+    assert!(
+        notice.contains(&format!("{}…", "가".repeat(40))),
+        "{notice}"
+    );
+    assert_eq!(update_notice(&UpdateState::Idle, now), None);
+
+    // 최신이라는 결과는 잠깐만 보여준다
+    let up = UpdateState::UpToDate(now);
+    assert!(update_notice(&up, now).unwrap().contains("최신 버전입니다"));
+    assert_eq!(update_notice(&up, now + UPDATE_RESULT_FOR), None);
+    let failed = update_notice(&UpdateState::CheckFailed("오프라인".into()), now).unwrap();
+    assert!(failed.contains("c 다시 확인"), "{failed}");
+}
+
+#[test]
+fn warning_count_is_not_clipped_on_narrow_screen() {
+    let app = sample(7);
+    let all = squash(&draw(&app, 40, 12));
+    assert!(all.contains("경고7"), "{all}");
+}
+
+#[test]
+fn empty_and_warning_states() {
+    let app = App::new(
+        "C:\\proj",
+        Snapshot {
+            sessions: vec![],
+            warnings: 3,
+        },
+        false,
+    );
+    let all = squash(&draw(&app, 80, 12));
+    let head: String = EMPTY_MESSAGE.replace(' ', "").chars().take(6).collect();
+    assert!(all.contains(&head));
+    assert!(all.contains("경고3"));
+}
+
+#[test]
+fn selected_row_scrolls_into_view() {
+    let mut s = Node::new("s1", NodeKind::Session);
+    s.status = Status::Ended;
+    for i in 0..30 {
+        s.children
+            .push(sub(&format!("a{i:02}"), "claude-opus-5-5", Status::Done));
+    }
+    let mut app = App::new(
+        "p",
+        Snapshot {
+            sessions: vec![s],
+            warnings: 0,
+        },
+        false,
+    );
+    for _ in 0..30 {
+        app.handle_key(Key::Down);
+    }
+    // 마지막 자식(a29)이 선택됨 → 상세 패널과 함께 마지막 행이 화면에 보여야 한다
+    let screen = draw(&app, 80, 10);
+    assert!(
+        screen.iter().any(|l| l.contains("└─ ✓ [opus]")),
+        "{screen:#?}"
+    );
+}
+
+/// 선택(REVERSED)된 셀이 있는 줄 번호들.
+fn reversed_rows(app: &App, w: u16, h: u16) -> Vec<u16> {
+    let mut term = Terminal::new(TestBackend::new(w, h)).unwrap();
+    term.draw(|f| render(f, app, t0() + Duration::seconds(120), Instant::now()))
+        .unwrap();
+    let buf = term.backend().buffer().clone();
+    (0..h)
+        .filter(|&y| {
+            (0..w).any(|x| {
+                buf.cell((x, y))
+                    .is_some_and(|c| c.modifier.contains(Modifier::REVERSED))
+            })
+        })
+        .collect()
+}
+
+#[test]
+fn moving_up_after_scrolling_moves_highlight_not_list() {
+    let mut s = Node::new("s1", NodeKind::Session);
+    s.status = Status::Ended;
+    for i in 0..30 {
+        s.children
+            .push(sub(&format!("a{i:02}"), "claude-opus-5-5", Status::Done));
+    }
+    let mut app = App::new(
+        "p",
+        Snapshot {
+            sessions: vec![s],
+            warnings: 0,
+        },
+        false,
+    );
+    for _ in 0..30 {
+        app.handle_key(Key::Down);
+    }
+    let (w, h) = (80, 10);
+    let last_line = h - 3; // 헤더 1 + 테두리 1 위, 푸터 1 + 테두리 1 아래 → 트리 마지막 줄
+    let before = reversed_rows(&app, w, h);
+    assert_eq!(before, [last_line], "바닥에 선택");
+    app.handle_key(Key::Up);
+    let after = reversed_rows(&app, w, h);
+    assert_eq!(after.len(), 1);
+    assert_ne!(after, [last_line], "{after:?}");
+}
+
+#[test]
+fn selected_and_flashing_node_shows_both_highlights() {
+    let mut app = sample(0);
+    app.apply(
+        &agentree_core::Event::NodeAdded {
+            parent: Some("s1".into()),
+            node: sub("new", "claude-opus-5-5", Status::Running),
+        },
+        Instant::now(),
+    );
+    for _ in 0..3 {
+        app.handle_key(Key::Down); // s1 -> a1 -> a2 -> new
+    }
+    assert_eq!(app.selected_node().unwrap().id, "new");
+    let mut term = Terminal::new(TestBackend::new(80, 12)).unwrap();
+    term.draw(|f| render(f, &app, t0(), Instant::now()))
+        .unwrap();
+    let buf = term.backend().buffer().clone();
+    let cell = (0..80)
+        .filter_map(|x| buf.cell((x, 5)))
+        .find(|c| c.symbol() == "o")
+        .expect("선택 줄의 [opus] 글자");
+    assert!(cell.modifier.contains(Modifier::REVERSED), "{cell:?}");
+    assert!(cell.modifier.contains(Modifier::BOLD), "{cell:?}");
+}
+
+#[test]
+fn title_shows_mode_and_help_mentions_toggle() {
+    let mut app = App::new("p", sample(0).snapshot, true);
+    let all = squash(&draw(&app, 100, 12));
+    assert!(all.contains("세션·활성만"), "{all}");
+    assert!(all.contains("a전체/활성"));
+    app.handle_key(Key::ToggleActive);
+    let all = squash(&draw(&app, 100, 12));
+    assert!(all.contains("세션·전체"));
+}
+
+#[test]
+fn active_mode_with_nothing_running_explains_how_to_see_all() {
+    let mut s = Node::new("s1", NodeKind::Session);
+    s.status = Status::Ended;
+    let app = App::new(
+        "p",
+        Snapshot {
+            sessions: vec![s],
+            warnings: 0,
+        },
+        true,
+    );
+    let all = squash(&draw(&app, 100, 12));
+    let head: String = ACTIVE_EMPTY_MESSAGE
+        .replace(' ', "")
+        .chars()
+        .take(8)
+        .collect();
+    assert!(all.contains(&head), "{all}");
+}
+
+#[test]
+fn model_colors_by_family() {
+    assert_eq!(model_color("opus"), Color::Magenta);
+    assert_eq!(model_color("sonnet"), Color::Cyan);
+    assert_eq!(model_color("haiku"), Color::Green);
+    assert_eq!(model_color("fable"), Color::Yellow);
+    assert_eq!(model_color("?"), Color::Gray);
+}
