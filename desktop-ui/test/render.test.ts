@@ -7,9 +7,9 @@ const empty = () => newView({ sessions: [], warnings: 2 }, true);
 
 describe("폴더 선택 표시", () => {
   it("폴더가 없으면 헤더에 '폴더 선택', 있으면 마지막 두 단계를 보여준다", () => {
-    expect(headerHtml("", empty(), false)).toContain("📁 폴더 선택");
-    expect(headerHtml("", empty(), false)).toContain('id="btn-check"');
-    const h = headerHtml(["C:", "Users", "me", "work", "proj"].join(String.fromCharCode(92)), empty(), false);
+    expect(headerHtml("", empty())).toContain("📁 폴더 선택");
+    expect(headerHtml("", empty())).toContain('id="btn-check"');
+    const h = headerHtml(["C:", "Users", "me", "work", "proj"].join(String.fromCharCode(92)), empty());
     expect(h).toContain("📁 work/proj");
     expect(h).toContain('id="btn-folder"');
   });
@@ -25,6 +25,11 @@ describe("폴더 선택 표시", () => {
     expect(s).toContain("&#60;x&#62;");
     expect(s).not.toContain("경고 2");
     expect(s).toContain("o 폴더");
+  });
+
+  it("고정 대신 PiP 버튼과 키를 안내한다", () => {
+    expect(headerHtml("C:/p", empty())).toContain('id="btn-pip"');
+    expect(statusHtml(empty())).toContain("t PiP");
   });
 });
 
@@ -49,9 +54,9 @@ describe("모든 프로젝트 보기", () => {
   });
 
   it("헤더와 빈 화면에 모든 프로젝트임을 알린다", () => {
-    expect(headerHtml("*", empty(), false)).toContain("모든 프로젝트");
-    expect(headerHtml("*", empty(), false)).toContain('id="btn-all" class="on"');
-    expect(headerHtml("C:/p", empty(), false)).toContain('id="btn-all" class=""');
+    expect(headerHtml("*", empty())).toContain("모든 프로젝트");
+    expect(headerHtml("*", empty())).toContain('id="btn-all" class="on"');
+    expect(headerHtml("C:/p", empty())).toContain('id="btn-all" class=""');
     expect(treeHtml(empty(), 0, true)).toContain("켜져 있는 Claude Code가 없습니다");
   });
 });
@@ -159,12 +164,12 @@ describe("타임라인과 요약 보기", () => {
 
   it("v로 트리 → 나무 → 타임라인 → 요약 → 트리, 헤더 버튼에 이름", () => {
     const v = newView(snap(), false);
-    expect(headerHtml("C:/p", v, false)).toContain(">트리<");
+    expect(headerHtml("C:/p", v)).toContain(">트리<");
     handleKey(v, "cycleView");
-    expect(headerHtml("C:/p", v, false)).toContain(">나무<");
+    expect(headerHtml("C:/p", v)).toContain(">나무<");
     handleKey(v, "cycleView");
     expect(v.mode).toBe("timeline");
-    expect(headerHtml("C:/p", v, false)).toContain(">타임라인<");
+    expect(headerHtml("C:/p", v)).toContain(">타임라인<");
     handleKey(v, "cycleView");
     handleKey(v, "cycleView");
     expect(v.mode).toBe("tree");

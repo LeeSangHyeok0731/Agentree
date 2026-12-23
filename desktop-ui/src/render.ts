@@ -219,7 +219,7 @@ export function pickHtml(): string {
   );
 }
 
-export function headerHtml(project: string, v: View, onTop: boolean, notify = false): string {
+export function headerHtml(project: string, v: View, notify = false): string {
   const all = project === ALL_PROJECTS;
   const short = project.split(/[\\/]/).filter(Boolean).slice(-2).join("/");
   const label = all ? "모든 프로젝트" : project === "" ? "폴더 선택" : short;
@@ -230,7 +230,7 @@ export function headerHtml(project: string, v: View, onTop: boolean, notify = fa
     `<button id="btn-mode" title="보기 바꾸기 (v)">${MODE_LABEL[v.mode]}</button>` +
     `<button id="btn-active">${v.activeOnly ? "활성만" : "전체"}</button>` +
     `<button id="btn-all" class="${all ? "on" : ""}" title="켜져 있는 모든 프로젝트 보기 (p)">🗂️</button>` +
-    `<button id="btn-top" class="${onTop ? "on" : ""}">📌</button>` +
+    `<button id="btn-pip" title="PiP: 작은 창에 상황만 보기 (t)">📌</button>` +
     `<button id="btn-notify" class="${notify ? "on" : ""}" title="입력 대기 알림 (n)">🔔</button>` +
     `<button id="btn-check" title="업데이트 확인">⟳</button>` +
     `</span>`
@@ -243,7 +243,7 @@ export function statusHtml(v: View, error = ""): string {
     ? `<span class="error" title="${esc(error)}">${esc(error)}</span>`
     : `<span>${w > 0 ? `경고 ${w}` : ""}</span>`;
   const move = v.mode === "topdown" ? "↑↓←→ 이동  Space 접기" : "↑↓ 이동  ←→ 접기";
-  return `<span>${move}  Enter 대화  a 전체/활성  v 보기  o 폴더  t 위</span>${right}`;
+  return `<span>${move}  Enter 대화  a 전체/활성  v 보기  o 폴더  t PiP</span>${right}`;
 }
 
 /** 도구 결과는 이 줄 수까지만 보여준다 (TUI와 같음). */

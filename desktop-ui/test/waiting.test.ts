@@ -31,7 +31,7 @@ describe("입력 대기", () => {
 
   it("알림 버튼은 켜졌을 때 강조한다", () => {
     const v = newView(snap(false), true);
-    expect(headerHtml("p", v, false, true)).toContain('id="btn-notify" class="on"');
-    expect(headerHtml("p", v, false, false)).toContain('id="btn-notify" class=""');
+    expect(headerHtml("p", v, true)).toContain('id="btn-notify" class="on"');
+    expect(headerHtml("p", v, false)).toContain('id="btn-notify" class=""');
   });
 });

@@ -3,6 +3,7 @@ import { nodeTitle } from "./format";
 import { conversationHtml, detailHtml, headerHtml, pickHtml, statusHtml, treeHtml, updateBarHtml } from "./render";
 import { SAMPLE_PROJECT, fakeTick, sampleConversation, sampleSnapshot } from "./sample";
 import { applyEvents, classify } from "./patch";
+import { pipHtml } from "./pip";
 import { inside } from "./topdown";
 import { ALL_PROJECTS, type ConversationChange, type Entry, type Message, type Update, type UpdateState } from "./types";
 import { applyUpdate, handleKey, newView, selectedNode, selectedSession, startedWaiting, toggleCollapse, type Key, type View } from "./view";
@@ -19,13 +20,17 @@ const convTitleEl = el("conv-title");
 const convBodyEl = el("conv-body");
 const convSearchEl = el("conv-search") as HTMLInputElement;
 const convCountEl = el("conv-count");
+const pipEl = el("pip");
+const pipBodyEl = el("pip-body");
 /** 마지막으로 연 대화 요청 번호. 늦게 도착한 이전 결과는 버린다. */
 let convSeq = 0;
 
 let view: View = newView({ sessions: [], warnings: 0 }, !new URLSearchParams(location.search).has("all"));
 let project = "";
 let error = "";
-let onTop = false;
+let pip = false;
+/** 창을 바꾸는 중. 그동안 다시 누른 것은 무시한다. */
+let pipBusy = false;
 const NOTIFY_KEY = "notify";
 /** 입력 대기 알림. 켜고 끈 것을 기억한다. */
 let notify = localStorage.getItem(NOTIFY_KEY) === "1";
@@ -57,6 +62,11 @@ function revealSelected(): void {
 
 function draw(): void {
   const now = Date.now();
+  pipEl.hidden = !pip;
+  if (pip) {
+    setHtml(pipBodyEl, pipHtml(view.snapshot, now));
+    return;
+  }
   // Tauri에서 아직 폴더를 고르지 않았으면 트리 대신 폴더 선택 안내
   const tree = tauri && project === "" ? pickHtml() : treeHtml(view, now, project === ALL_PROJECTS);
   let reveal = view.selected !== lastSelected || view.mode !== lastMode;
@@ -70,7 +80,7 @@ function draw(): void {
   lastSelected = view.selected;
   lastMode = view.mode;
   if (reveal) revealSelected();
-  setHtml(headerEl, headerHtml(project, view, onTop, notify));
+  setHtml(headerEl, headerHtml(project, view, notify));
   setHtml(updateEl, updateBarHtml(updState));
   setHtml(detailEl, detailHtml(view, now));
   setHtml(statusEl, statusHtml(view, error));
@@ -329,13 +339,28 @@ async function installUpdate(): Promise<void> {
   }
 }
 
-async function toggleTop(): Promise<void> {
-  const next = !onTop;
-  if (tauri) {
-    const { getCurrentWindow } = await import("@tauri-apps/api/window");
-    await getCurrentWindow().setAlwaysOnTop(next);
+/** 실행 상황만 보이는 작은 창과 보통 창을 오간다. */
+async function togglePip(): Promise<void> {
+  if (pipBusy) return;
+  pipBusy = true;
+  try {
+    if (pip) {
+      if (tauri) await (await import("./pipWindow")).leavePip();
+      pip = false;
+    } else {
+      if (!convEl.hidden) closeConversation();
+      // 창이 줄어드는 동안 큰 화면이 찌그러져 보이지 않게 먼저 그린다
+      pip = true;
+      draw();
+      if (tauri) await (await import("./pipWindow")).enterPip();
+    }
+    error = "";
+  } catch (e) {
+    pip = false;
+    error = `창을 바꾸지 못했습니다: ${String(e)}`;
+  } finally {
+    pipBusy = false;
   }
-  onTop = next;
   draw();
 }
 
@@ -382,6 +407,13 @@ const KEYS: Record<string, Key> = {
 };
 
 window.addEventListener("keydown", (e) => {
+  if (pip) {
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    if (e.key === "t" || e.key === "Escape") void togglePip();
+    // 아래에 가려진 화면이 키를 받지 않게 한다
+    e.preventDefault();
+    return;
+  }
   if (!convEl.hidden) {
     conversationKey(e);
     return;
@@ -402,7 +434,7 @@ window.addEventListener("keydown", (e) => {
   } else if (e.key === "p") {
     void toggleAll();
   } else if (e.key === "t") {
-    void toggleTop();
+    void togglePip();
   } else if (e.key === "n") {
     toggleNotify();
   } else if (e.key === "q" || e.key === "Escape") {
@@ -463,14 +495,34 @@ headerEl.addEventListener("click", (e) => {
     void pickFolder();
   } else if (id === "btn-all") {
     void toggleAll();
-  } else if (id === "btn-top") {
-    void toggleTop();
+  } else if (id === "btn-pip") {
+    void togglePip();
   } else if (id === "btn-notify") {
     toggleNotify();
   } else if (id === "btn-check") {
     void checkUpdate(true);
   }
 });
+
+/** 누른 자리. 조금 움직인 뒤에 창을 끌어야 더블클릭이 산다. */
+let pressed: { x: number; y: number } | null = null;
+pipEl.addEventListener("mousedown", (e) => {
+  const onButton = (e.target as Element).closest("button") !== null;
+  pressed = e.button === 0 && !onButton ? { x: e.clientX, y: e.clientY } : null;
+});
+pipEl.addEventListener("mousemove", (e) => {
+  if (!pressed) return;
+  if ((e.buttons & 1) === 0) {
+    pressed = null;
+  } else if (Math.hypot(e.clientX - pressed.x, e.clientY - pressed.y) > 3) {
+    pressed = null;
+    if (tauri) void import("./pipWindow").then((w) => w.dragWindow());
+  }
+});
+pipEl.addEventListener("dblclick", (e) => {
+  if (!(e.target as Element).closest("button")) void togglePip();
+});
+el("btn-pip-exit").addEventListener("click", () => void togglePip());
 
 setInterval(draw, 1000);
 setInterval(() => void pollConversation(), 1000);

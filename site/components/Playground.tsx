@@ -30,7 +30,7 @@ const KEY_ROWS: { keys: [string, PKey | null][]; desc: string }[] = [
   { keys: [["v", "view"]], desc: "트리 → 타임라인 → 요약" },
   { keys: [["Enter", "enter"], ["Esc", "esc"]], desc: "대화 보기 / 닫기" },
   { keys: [["q", "reset"]], desc: "종료 (데모에서는 처음으로)" },
-  { keys: [["o", null], ["t", null]], desc: "폴더 고르기 / 항상 위 (데스크톱)" },
+  { keys: [["o", null], ["t", null]], desc: "폴더 고르기 / PiP (데스크톱)" },
   { keys: [["c", null], ["u", null]], desc: "업데이트 확인 / 설치 (TUI)" },
 ];
 
