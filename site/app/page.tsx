@@ -165,18 +165,18 @@ export default async function Home() {
                 <span style={{ width: "55%" }} />
               </div>
               <div className="float">
-                <span className="dim">Agentree 📌</span>
-                {"\n"}
                 <span className="ok">●</span> 로그인 기능{"\n"}
-                <span className="dim">├─ ✓</span> Explore{"\n"}
+                <span className="dim">├─ </span>
+                <span className="ok">●</span> Explore{"\n"}
                 <span className="dim">└─ </span>
                 <span className="ok">●</span> Plan
               </div>
             </div>
             <h3>다른 일 하면서 작은 창으로 보기</h3>
             <p>
-              긴 작업을 맡겨 두고 에디터나 브라우저로 넘어갈 때는 데스크톱 앱이 편합니다. <kbd>t</kbd>를 누르면 창이 항상
-              위에 떠 있으니, 화면 구석에 작게 두고 서브에이전트가 모두 ✓로 바뀌었는지만 보면 됩니다.
+              긴 작업을 맡겨 두고 에디터나 브라우저로 넘어갈 때는 데스크톱 앱이 편합니다. <kbd>t</kbd>를 누르면 제목 표시줄 없는
+              작은 창으로 바뀌어 항상 위에 떠 있습니다. 실행 중인 세션과 서브에이전트만 보이고 끝난 것은 사라지니, 화면
+              구석에 두고 줄이 남아 있는지만 보면 됩니다.
             </p>
           </article>
 
