@@ -80,6 +80,7 @@ body { font: 13px ui-monospace, "Cascadia Mono", Consolas, "Malgun Gothic", mono
 #conv[hidden] { display: none; }
 #conv .conv-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 6px 10px; border-bottom: 1px solid var(--border); font-weight: bold; }
 #conv-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.row .proj { color: #56b6c2; }
 #conv-title { flex: 1; min-width: 0; }
 #conv-search { width: 120px; font: inherit; font-weight: normal; color: var(--fg); background: transparent; border: 1px solid var(--border); border-radius: 4px; padding: 0 6px; }
 #conv-count { color: var(--dim); font-weight: normal; font-size: 12px; white-space: nowrap; }

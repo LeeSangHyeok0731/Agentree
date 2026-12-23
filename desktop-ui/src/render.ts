@@ -1,5 +1,5 @@
-import { activityLines, elapsedMs, formatDuration, modelColor, nodeTitle, shortModel, statusLabel, statusSymbol, tokenLine } from "./format";
-import type { Entry, Node, UpdateState } from "./types";
+import { activityLines, elapsedMs, formatDuration, modelColor, nodeTitle, projectName, shortModel, statusLabel, statusSymbol, tokenLine } from "./format";
+import { ALL_PROJECTS, type Entry, type Node, type UpdateState } from "./types";
 import { barFraction, interval, sessionStats, timeRange, totalTokens, type SessionStats, type Span } from "./stats";
 import { BOX_H, BOX_W, layout, type Placed } from "./topdown";
 import { isFlashing, MODE_LABEL, rows, selectedNode, selectedSession, visibleForest, type Row, type View } from "./view";
@@ -52,7 +52,9 @@ function rowHtml(r: Row, v: View, now: number, range: Span | null = null): strin
   // 세션은 제목, 서브에이전트는 "역할 — 설명" (--dump와 같은 모양)
   let title = "";
   if (n.kind === "Session") {
-    if (n.title) title = ` ${esc(n.title)}`;
+    const project = projectName(n);
+    if (project) title = ` <span class="proj">${esc(project)}</span>${n.title ? " ·" : ""}`;
+    if (n.title) title += ` ${esc(n.title)}`;
   } else if (timeline) {
     // 타임라인은 이름 칸이 좁아 설명(없으면 역할) 하나만
     const t = n.description ?? n.agent_type;
@@ -72,12 +74,12 @@ function rowHtml(r: Row, v: View, now: number, range: Span | null = null): strin
   );
 }
 
-export function treeHtml(v: View, now: number): string {
+export function treeHtml(v: View, now: number, all = false): string {
   const list = rows(visibleForest(v));
   if (list.length === 0) {
     const msg =
       v.snapshot.sessions.length === 0
-        ? "이 폴더에서 실행된 Claude Code 세션이 없습니다."
+        ? all ? "켜져 있는 Claude Code가 없습니다. 실행하면 표시됩니다." : "이 폴더에서 실행된 Claude Code 세션이 없습니다."
         : "실행 중인 세션이 없습니다. a 키를 누르면 전체 세션을 봅니다.";
     return `<div class="empty">${msg}</div>`;
   }
@@ -96,7 +98,8 @@ export function treeHtml(v: View, now: number): string {
 function boxHtml(b: Placed, v: View, now: number): string {
   const n = b.v.node;
   const short = shortOf(n);
-  const name = n.kind === "Session" ? (n.title ?? "세션") : (n.description ?? n.agent_type ?? "서브에이전트");
+  const project = projectName(n);
+  const name = n.kind === "Session" ? (project ? `${project} · ` : "") + (n.title ?? "세션") : (n.description ?? n.agent_type ?? "서브에이전트");
   const more = b.v.collapsed ? ` <span class="more">▸${b.v.hidden}</span>` : "";
   return (
     `<div class="box${v.selected === n.id ? " sel" : ""}" data-id="${esc(n.id)}" title="${esc(nodeTitle(n))}" ` +
@@ -152,7 +155,9 @@ export function detailHtml(v: View, now: number): string {
   const model = n.model ?? "알 수 없음";
   const rows: string[] = [];
   if (n.kind === "Session") {
-    rows.push(row("제목", dash(n.title)), row("모델", model));
+    rows.push(row("제목", dash(n.title)));
+    if (n.project) rows.push(row("폴더", n.project));
+    rows.push(row("모델", model));
     if (n.model_history.length > 1) {
       rows.push(row("이력", n.model_history.map(shortModel).join(" → ")));
     }
@@ -181,14 +186,16 @@ export function pickHtml(): string {
 }
 
 export function headerHtml(project: string, v: View, onTop: boolean, notify = false): string {
+  const all = project === ALL_PROJECTS;
   const short = project.split(/[\\/]/).filter(Boolean).slice(-2).join("/");
-  const label = project === "" ? "폴더 선택" : short;
-  const tip = project === "" ? "감시할 폴더 고르기 (o)" : `${project} (o: 다른 폴더)`;
+  const label = all ? "모든 프로젝트" : project === "" ? "폴더 선택" : short;
+  const tip = all ? "켜져 있는 모든 프로젝트 (o: 폴더 하나 고르기)" : project === "" ? "감시할 폴더 고르기 (o)" : `${project} (o: 다른 폴더)`;
   return (
     `<button id="btn-folder" class="folder" title="${esc(tip)}">📁 ${esc(label)}</button>` +
     `<span class="buttons">` +
     `<button id="btn-mode" title="보기 바꾸기 (v)">${MODE_LABEL[v.mode]}</button>` +
     `<button id="btn-active">${v.activeOnly ? "활성만" : "전체"}</button>` +
+    `<button id="btn-all" class="${all ? "on" : ""}" title="켜져 있는 모든 프로젝트 보기 (p)">🗂</button>` +
     `<button id="btn-top" class="${onTop ? "on" : ""}">📌</button>` +
     `<button id="btn-notify" class="${notify ? "on" : ""}" title="입력 대기 알림 (n)">🔔</button>` +
     `<button id="btn-check" title="업데이트 확인">⟳</button>` +

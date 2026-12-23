@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { headerHtml, pickHtml, statusHtml, treeHtml } from "../src/render";
+import { detailHtml, headerHtml, pickHtml, statusHtml, treeHtml } from "../src/render";
 import type { Node } from "../src/types";
 import { handleKey, newView, toggleCollapse } from "../src/view";
 
@@ -35,6 +35,26 @@ function n(id: string, extra: Partial<Node> = {}, children: Node[] = []): Node {
     last_active_at: null, orphan: false, children, ...extra,
   };
 }
+
+describe("모든 프로젝트 보기", () => {
+  const session = n("s1", { kind: "Session", title: "회의", project: "C:\\work\\<api>" });
+  const view = () => newView({ sessions: [session], warnings: 0 }, false);
+
+  it("세션 앞에 폴더 이름을, 상세에 전체 경로를 보여준다", () => {
+    expect(treeHtml(view(), 0)).toContain('<span class="proj">&#60;api&#62;</span> · 회의');
+    expect(detailHtml(view(), 0)).toContain("C:\\work\\&#60;api&#62;");
+    const v = view();
+    v.mode = "topdown";
+    expect(treeHtml(v, 0)).toContain("&#60;api&#62; · 회의");
+  });
+
+  it("헤더와 빈 화면에 모든 프로젝트임을 알린다", () => {
+    expect(headerHtml("*", empty(), false)).toContain("모든 프로젝트");
+    expect(headerHtml("*", empty(), false)).toContain('id="btn-all" class="on"');
+    expect(headerHtml("C:/p", empty(), false)).toContain('id="btn-all" class=""');
+    expect(treeHtml(empty(), 0, true)).toContain("켜져 있는 Claude Code가 없습니다");
+  });
+});
 
 describe("텍스트 트리", () => {
   const snap = () => ({

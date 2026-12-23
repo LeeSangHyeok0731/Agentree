@@ -12,6 +12,9 @@ use agentree_core::{Snapshot, Watcher};
 use bridge::Message;
 use tauri::{AppHandle, Emitter, Manager, State};
 
+/// 켜져 있는 모든 폴더를 볼 때 화면에 보내는 프로젝트 이름 (UI의 `ALL_PROJECTS`와 같다).
+const ALL_PROJECTS: &str = "*";
+
 /// 지금 감시 중인 폴더. 폴더를 바꾸면 gen이 올라가고, 이전 감시 스레드는 스스로 멈춘다.
 struct Current {
     generation: u64,
@@ -57,7 +60,25 @@ fn get_state(state: State<'_, Shared>) -> Message {
 /// 화면에서 고른 폴더로 감시 대상을 바꾼다. 실패하면 이유를 문자열로 돌려준다.
 #[tauri::command]
 fn open_project(app: AppHandle, path: String) -> Result<(), String> {
-    open(&app, Path::new(&path))
+    open(&app, Some(Path::new(&path)))
+}
+
+/// 켜져 있는 모든 폴더 보기를 켜고 끈다. 끌 때 돌아갈 폴더가 없으면 false.
+/// 여러 폴더의 기록을 읽느라 걸릴 수 있어 메인 스레드 밖에서 돈다.
+#[tauri::command(async)]
+fn show_all(app: AppHandle, on: bool) -> Result<bool, String> {
+    if on {
+        return open(&app, None).map(|()| true);
+    }
+    let last = app
+        .path()
+        .app_config_dir()
+        .ok()
+        .and_then(|d| settings::load_last(&d));
+    match last {
+        Some(path) => open(&app, Some(&path)).map(|()| true),
+        None => Ok(false),
+    }
 }
 
 /// `AGENTREE_NO_UPDATE`로 업데이트 확인을 껐는지.
@@ -107,9 +128,14 @@ fn close_conversation(state: State<'_, Conversation>) {
     *lock(&state) = None;
 }
 
-fn open(app: &AppHandle, path: &Path) -> Result<(), String> {
-    let (watcher, snapshot, rx) = agentree_core::start(path).map_err(|e| e.to_string())?;
-    let project = path.display().to_string();
+/// 폴더 하나를, None이면 켜져 있는 모든 폴더를 감시한다.
+fn open(app: &AppHandle, path: Option<&Path>) -> Result<(), String> {
+    let (watcher, snapshot, rx) = match path {
+        Some(p) => agentree_core::start(p),
+        None => agentree_core::start_all(),
+    }
+    .map_err(|e| e.to_string())?;
+    let project = path.map_or_else(|| ALL_PROJECTS.to_owned(), |p| p.display().to_string());
     let generation = {
         let state = app.state::<Shared>();
         let mut cur = lock(&state);
@@ -122,7 +148,10 @@ fn open(app: &AppHandle, path: &Path) -> Result<(), String> {
         cur.generation
     };
     if let Ok(dir) = app.path().app_config_dir() {
-        let _ = settings::save_last(&dir, path);
+        let _ = settings::save_all(&dir, path.is_none());
+        if let Some(p) = path {
+            let _ = settings::save_last(&dir, p);
+        }
     }
 
     let handle = app.clone();
@@ -169,20 +198,25 @@ fn main() {
         .invoke_handler(tauri::generate_handler![
             get_state,
             open_project,
+            show_all,
             update_disabled,
             get_conversation,
             poll_conversation,
             close_conversation
         ])
         .setup(move |app| {
-            let last = app
-                .path()
-                .app_config_dir()
-                .ok()
-                .and_then(|d| settings::load_last(&d));
+            let dir = app.path().app_config_dir().ok();
+            // 폴더를 직접 지정하지 않았으면, 모든 폴더를 보던 중에 끝났을 때 그대로 이어 간다
+            if settings::pick_initial(&args, env.clone(), None).is_none()
+                && dir.as_deref().is_some_and(settings::load_all)
+                && open(app.handle(), None).is_ok()
+            {
+                return Ok(());
+            }
+            let last = dir.and_then(|d| settings::load_last(&d));
             // 시작 폴더를 열지 못하면(폴더가 사라짐 등) 빈 상태로 두고 화면에서 고르게 한다
             if let Some(path) = settings::pick_initial(&args, env, last) {
-                let _ = open(app.handle(), &path);
+                let _ = open(app.handle(), Some(&path));
             }
             Ok(())
         })

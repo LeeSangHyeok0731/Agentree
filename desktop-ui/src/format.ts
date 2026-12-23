@@ -118,6 +118,11 @@ export function activityLines(a: Activity | undefined): [string, string][] {
   return out;
 }
 
+/** 세션이 속한 폴더의 이름. 여러 폴더를 함께 볼 때만 있다 (core project_name과 같음). */
+export function projectName(n: Node): string | null {
+  return n.project?.split(/[\\/]/).filter(Boolean).at(-1) ?? null;
+}
+
 /** 대화 보기 제목에 쓸 노드 이름 (TUI node_title과 같음). */
 export function nodeTitle(n: Node): string {
   if (n.kind === "Session") return n.title ?? "세션";

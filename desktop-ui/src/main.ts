@@ -4,8 +4,8 @@ import { conversationHtml, detailHtml, headerHtml, pickHtml, statusHtml, treeHtm
 import { SAMPLE_PROJECT, fakeTick, sampleConversation, sampleSnapshot } from "./sample";
 import { applyEvents, classify } from "./patch";
 import { inside } from "./topdown";
-import type { ConversationChange, Entry, Message, Update, UpdateState } from "./types";
-import { applyUpdate, handleKey, newView, selectedNode, startedWaiting, toggleCollapse, type Key, type View } from "./view";
+import { ALL_PROJECTS, type ConversationChange, type Entry, type Message, type Update, type UpdateState } from "./types";
+import { applyUpdate, handleKey, newView, selectedNode, selectedSession, startedWaiting, toggleCollapse, type Key, type View } from "./view";
 
 const tauri = "__TAURI_INTERNALS__" in window;
 const el = (id: string) => document.getElementById(id)!;
@@ -58,7 +58,7 @@ function revealSelected(): void {
 function draw(): void {
   const now = Date.now();
   // Tauri에서 아직 폴더를 고르지 않았으면 트리 대신 폴더 선택 안내
-  const tree = tauri && project === "" ? pickHtml() : treeHtml(view, now);
+  const tree = tauri && project === "" ? pickHtml() : treeHtml(view, now, project === ALL_PROJECTS);
   let reveal = view.selected !== lastSelected || view.mode !== lastMode;
   if (tree !== lastTree) {
     // 새 노드 때문에 나무가 밀려도, 보이던 선택 상자는 계속 보이게 한다
@@ -97,7 +97,7 @@ async function pickFolder(): Promise<void> {
   const dir = await open({
     directory: true,
     title: "Claude Code를 실행한 폴더 선택",
-    defaultPath: project || undefined,
+    defaultPath: project === ALL_PROJECTS ? undefined : project || undefined,
   });
   if (typeof dir !== "string") return; // 취소
   const { invoke } = await import("@tauri-apps/api/core");
@@ -106,6 +106,21 @@ async function pickFolder(): Promise<void> {
     error = "";
   } catch (e) {
     error = `폴더를 열지 못했습니다: ${String(e)}`;
+  }
+  draw();
+}
+
+/** 폴더 하나 보기와 켜져 있는 모든 프로젝트 보기를 오간다. */
+async function toggleAll(): Promise<void> {
+  if (!tauri) return;
+  const { invoke } = await import("@tauri-apps/api/core");
+  try {
+    const shown = await invoke<boolean>("show_all", { on: project !== ALL_PROJECTS });
+    error = "";
+    // 돌아갈 폴더가 없으면 고르게 한다
+    if (!shown) await pickFolder();
+  } catch (e) {
+    error = `프로젝트를 열지 못했습니다: ${String(e)}`;
   }
   draw();
 }
@@ -139,7 +154,7 @@ async function openConversation(): Promise<void> {
   const n = selectedNode(view);
   if (!n) return;
   const seq = ++convSeq;
-  const opened: NonNullable<typeof conv> = { project, id: n.id, entries: null };
+  const opened: NonNullable<typeof conv> = { project: selectedSession(view)?.project ?? project, id: n.id, entries: null };
   conv = opened;
   convTitleEl.textContent = `대화 · ${nodeTitle(n)}`;
   convSearchEl.value = "";
@@ -371,6 +386,8 @@ window.addEventListener("keydown", (e) => {
     draw();
   } else if (e.key === "o") {
     void pickFolder();
+  } else if (e.key === "p") {
+    void toggleAll();
   } else if (e.key === "t") {
     void toggleTop();
   } else if (e.key === "n") {
@@ -428,6 +445,8 @@ headerEl.addEventListener("click", (e) => {
     draw();
   } else if (id === "btn-folder") {
     void pickFolder();
+  } else if (id === "btn-all") {
+    void toggleAll();
   } else if (id === "btn-top") {
     void toggleTop();
   } else if (id === "btn-notify") {

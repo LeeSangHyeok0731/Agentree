@@ -7,6 +7,9 @@ export interface HookCount {
   blocked: number;
 }
 
+/** 켜져 있는 모든 폴더를 볼 때의 프로젝트 이름 (desktop main.rs와 같다). */
+export const ALL_PROJECTS = "*";
+
 /** 노드가 쓴 도구, MCP, 스킬, 훅의 횟수 (core Activity). */
 export interface Activity {
   tools: Record<string, number>;
@@ -42,6 +45,8 @@ export type ConversationChange =
 export interface Node {
   id: string;
   kind: Kind;
+  /** 여러 폴더를 함께 볼 때 세션이 속한 폴더 */
+  project?: string | null;
   model: string | null;
   model_history: string[];
   title: string | null;
