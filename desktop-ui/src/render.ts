@@ -8,12 +8,12 @@ export function esc(s: string): string {
   return s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 }
 
-function shortOf(n: Node): string {
+export function shortOf(n: Node): string {
   return n.model ? shortModel(n.model) : "?";
 }
 
 /** 상태 기호 색 클래스 (TUI의 status_style과 같은 구분). */
-function statusClass(n: Node): string {
+export function statusClass(n: Node): string {
   if (n.orphan) return "st-unknown";
   if (n.waiting) return "st-waiting";
   return `st-${n.status.toLowerCase()}`;
