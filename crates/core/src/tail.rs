@@ -5,14 +5,55 @@ use std::path::PathBuf;
 /// 파일이 바뀌치기됐는지 보려고 기억해 두는, 읽은 위치 바로 앞의 바이트 수.
 const ANCHOR: usize = 256;
 
+/// 읽은 위치와 그 바로 앞의 내용(최대 `ANCHOR`바이트).
+#[derive(Debug, Default)]
+pub(crate) struct Position {
+    offset: u64,
+    anchor: Vec<u8>,
+}
+
+impl Position {
+    /// 이어 읽을 자리로 파일을 옮긴다. 파일이 줄었거나, 읽은 부분의 끝이 그대로가 아니면
+    /// (크기가 같거나 더 큰 다른 파일로 바뀜) 처음으로 되돌리고 true.
+    pub(crate) fn resume(&mut self, file: &mut File) -> io::Result<bool> {
+        let reset = !self.same_file(file)?;
+        if reset {
+            *self = Position::default();
+        }
+        file.seek(SeekFrom::Start(self.offset))?;
+        Ok(reset)
+    }
+
+    fn same_file(&self, file: &mut File) -> io::Result<bool> {
+        if file.metadata()?.len() < self.offset {
+            return Ok(false);
+        }
+        let mut now = vec![0; self.anchor.len()];
+        file.seek(SeekFrom::Start(self.offset - now.len() as u64))?;
+        match file.read_exact(&mut now) {
+            Ok(()) => Ok(now == self.anchor),
+            // 크기를 잰 뒤에 줄었다
+            Err(e) if e.kind() == io::ErrorKind::UnexpectedEof => Ok(false),
+            Err(e) => Err(e),
+        }
+    }
+
+    /// `read`만큼 읽었다.
+    pub(crate) fn advance(&mut self, read: &[u8]) {
+        self.offset += read.len() as u64;
+        self.anchor
+            .extend_from_slice(&read[read.len().saturating_sub(ANCHOR)..]);
+        self.anchor
+            .drain(..self.anchor.len().saturating_sub(ANCHOR));
+    }
+}
+
 /// 파일에서 이미 읽은 위치를 기억하고, 새로 추가된 완성 줄만 돌려준다.
 #[derive(Debug)]
 pub struct Tail {
     path: PathBuf,
-    offset: u64,
+    position: Position,
     partial: Vec<u8>,
-    /// `offset` 바로 앞의 내용(최대 `ANCHOR`바이트). 다음에 읽을 때 그대로인지 확인한다.
-    anchor: Vec<u8>,
 }
 
 #[derive(Debug, Default, PartialEq)]
@@ -26,46 +67,24 @@ impl Tail {
     pub fn new(path: impl Into<PathBuf>) -> Self {
         Tail {
             path: path.into(),
-            offset: 0,
+            position: Position::default(),
             partial: Vec::new(),
-            anchor: Vec::new(),
-        }
-    }
-
-    /// 이미 읽은 부분의 끝이 그대로인지. 크기가 같거나 더 큰 다른 파일로 바뀐 것을 잡는다.
-    fn same_file(&self, file: &mut File, len: u64) -> io::Result<bool> {
-        if len < self.offset {
-            return Ok(false);
-        }
-        let mut now = vec![0; self.anchor.len()];
-        file.seek(SeekFrom::Start(self.offset - now.len() as u64))?;
-        match file.read_exact(&mut now) {
-            Ok(()) => Ok(now == self.anchor),
-            // 크기를 잰 뒤에 줄었다
-            Err(e) if e.kind() == io::ErrorKind::UnexpectedEof => Ok(false),
-            Err(e) => Err(e),
         }
     }
 
     pub fn read_new_lines(&mut self) -> io::Result<ReadResult> {
         let mut file = File::open(&self.path)?;
-        let len = file.metadata()?.len();
-        let mut result = ReadResult::default();
-        if !self.same_file(&mut file, len)? {
-            self.offset = 0;
+        let mut result = ReadResult {
+            reset: self.position.resume(&mut file)?,
+            ..ReadResult::default()
+        };
+        if result.reset {
             self.partial.clear();
-            self.anchor.clear();
-            result.reset = true;
         }
-        file.seek(SeekFrom::Start(self.offset))?;
         let mut buf = Vec::new();
         file.read_to_end(&mut buf)?;
-        self.offset += buf.len() as u64;
+        self.position.advance(&buf);
         self.partial.extend_from_slice(&buf);
-        self.anchor
-            .extend_from_slice(&buf[buf.len().saturating_sub(ANCHOR)..]);
-        self.anchor
-            .drain(..self.anchor.len().saturating_sub(ANCHOR));
 
         // 줄바꿈으로 끝난 줄만 꺼내고, 나머지(쓰는 중인 줄)는 다음 읽기로 남긴다
         // 커서로 훑고 마지막에 한 번만 drain해서 선형 시간을 유지한다

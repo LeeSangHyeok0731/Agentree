@@ -80,6 +80,11 @@ body { font: 13px ui-monospace, "Cascadia Mono", Consolas, "Malgun Gothic", mono
 #conv[hidden] { display: none; }
 #conv .conv-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 6px 10px; border-bottom: 1px solid var(--border); font-weight: bold; }
 #conv-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#conv-title { flex: 1; min-width: 0; }
+#conv-search { width: 120px; font: inherit; font-weight: normal; color: var(--fg); background: transparent; border: 1px solid var(--border); border-radius: 4px; padding: 0 6px; }
+#conv-count { color: var(--dim); font-weight: normal; font-size: 12px; white-space: nowrap; }
+#conv-body mark { background: #5c5320; color: inherit; border-radius: 2px; }
+#conv-body mark.cur { background: #e5c07b; color: #1e1e1e; }
 #conv .conv-head button { font: inherit; color: var(--dim); background: transparent; border: 1px solid var(--border); border-radius: 4px; padding: 0 8px; cursor: pointer; }
 #conv .conv-head button:hover { color: var(--fg); }
 #conv-body { flex: 1; overflow: auto; padding: 8px 12px 24px; outline: none; line-height: 1.5; }

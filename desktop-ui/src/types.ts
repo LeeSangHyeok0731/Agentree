@@ -33,6 +33,12 @@ export interface Entry {
   truncated: boolean;
 }
 
+/** 열어 둔 대화에서 바뀐 것 (core conversation::Change). */
+export type ConversationChange =
+  | { kind: "same" }
+  | { kind: "appended"; entries: Entry[] }
+  | { kind: "reset"; entries: Entry[] };
+
 export interface Node {
   id: string;
   kind: Kind;

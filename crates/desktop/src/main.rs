@@ -7,7 +7,7 @@ use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 use std::time::Duration;
 
-use agentree_core::conversation::{self, Entry};
+use agentree_core::conversation::{self, Change, Entry, Reader};
 use agentree_core::{Snapshot, Watcher};
 use bridge::Message;
 use tauri::{AppHandle, Emitter, Manager, State};
@@ -34,7 +34,16 @@ impl Current {
 
 type Shared = Mutex<Current>;
 
-fn lock(state: &Shared) -> std::sync::MutexGuard<'_, Current> {
+/// 화면에 열려 있는 대화.
+struct Opened {
+    project: String,
+    id: String,
+    reader: Reader,
+}
+
+type Conversation = Mutex<Option<Opened>>;
+
+fn lock<T>(state: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
     state
         .lock()
         .unwrap_or_else(std::sync::PoisonError::into_inner)
@@ -59,10 +68,43 @@ fn update_disabled() -> bool {
 
 /// 노드의 대화 내용. 파일을 통째로 읽으므로 메인 스레드 밖에서 돈다.
 #[tauri::command(async)]
-fn get_conversation(project: String, id: String) -> Result<Vec<Entry>, String> {
+fn get_conversation(
+    state: State<'_, Conversation>,
+    project: String,
+    id: String,
+) -> Result<Vec<Entry>, String> {
     let path = conversation::find(Path::new(&project), &id)
         .ok_or_else(|| "기록 파일을 찾지 못했습니다.".to_owned())?;
-    conversation::read(&path).map_err(|e| format!("기록을 읽지 못했습니다: {e}"))
+    let reader = Reader::open(&path).map_err(|e| format!("기록을 읽지 못했습니다: {e}"))?;
+    let entries = reader.entries();
+    *lock(&state) = Some(Opened {
+        project,
+        id,
+        reader,
+    });
+    Ok(entries)
+}
+
+/// 열어 둔 대화에 새로 붙은 내용. 그 사이 다른 대화를 읽었으면 다시 연다.
+#[tauri::command(async)]
+fn poll_conversation(
+    state: State<'_, Conversation>,
+    project: String,
+    id: String,
+) -> Result<Change, String> {
+    if let Some(o) = lock(&state).as_mut()
+        && o.project == project
+        && o.id == id
+    {
+        return o.reader.poll().map_err(|e| e.to_string());
+    }
+    get_conversation(state, project, id).map(Change::Reset)
+}
+
+/// 대화를 닫았다. 읽은 내용을 메모리에서 비운다.
+#[tauri::command]
+fn close_conversation(state: State<'_, Conversation>) {
+    *lock(&state) = None;
 }
 
 fn open(app: &AppHandle, path: &Path) -> Result<(), String> {
@@ -123,11 +165,14 @@ fn main() {
             snapshot: Snapshot::default(),
             _watcher: None,
         }))
+        .manage::<Conversation>(Mutex::new(None))
         .invoke_handler(tauri::generate_handler![
             get_state,
             open_project,
             update_disabled,
-            get_conversation
+            get_conversation,
+            poll_conversation,
+            close_conversation
         ])
         .setup(move |app| {
             let last = app

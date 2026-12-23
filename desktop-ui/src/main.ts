@@ -4,7 +4,7 @@ import { conversationHtml, detailHtml, headerHtml, pickHtml, statusHtml, treeHtm
 import { SAMPLE_PROJECT, fakeTick, sampleConversation, sampleSnapshot } from "./sample";
 import { applyEvents, classify } from "./patch";
 import { inside } from "./topdown";
-import type { Entry, Message, Update, UpdateState } from "./types";
+import type { ConversationChange, Entry, Message, Update, UpdateState } from "./types";
 import { applyUpdate, handleKey, newView, selectedNode, startedWaiting, toggleCollapse, type Key, type View } from "./view";
 
 const tauri = "__TAURI_INTERNALS__" in window;
@@ -17,6 +17,8 @@ const statusEl = el("status");
 const convEl = el("conv");
 const convTitleEl = el("conv-title");
 const convBodyEl = el("conv-body");
+const convSearchEl = el("conv-search") as HTMLInputElement;
+const convCountEl = el("conv-count");
 /** 마지막으로 연 대화 요청 번호. 늦게 도착한 이전 결과는 버린다. */
 let convSeq = 0;
 
@@ -108,35 +110,126 @@ async function pickFolder(): Promise<void> {
   draw();
 }
 
+/** 열려 있는 대화. entries가 null이면 읽는 중, 문자열이면 읽지 못한 이유. */
+let conv: { project: string; id: string; entries: Entry[] | string | null } | null = null;
+/** 지금 보고 있는 일치의 번호 (0부터). */
+let convHit = 0;
+
+function convMarks(): NodeListOf<HTMLElement> {
+  return convBodyEl.querySelectorAll("mark");
+}
+
+/** 지금 일치를 표시하고 수를 적는다. move면 그 자리로 스크롤한다. */
+function showHit(move: boolean): void {
+  const marks = convMarks();
+  convHit = marks.length === 0 ? 0 : (convHit + marks.length) % marks.length;
+  convBodyEl.querySelector("mark.cur")?.classList.remove("cur");
+  marks[convHit]?.classList.add("cur");
+  if (move) marks[convHit]?.scrollIntoView({ block: "center" });
+  convCountEl.textContent = convSearchEl.value === "" ? "" : marks.length ? `${convHit + 1}/${marks.length}` : "없음";
+}
+
+function drawConversation(): void {
+  convBodyEl.innerHTML = conversationHtml(conv?.entries ?? null, convSearchEl.value);
+  showHit(false);
+}
+
 /** 선택한 노드의 대화를 창 안 패널로 연다. */
 async function openConversation(): Promise<void> {
   const n = selectedNode(view);
   if (!n) return;
   const seq = ++convSeq;
+  const opened: NonNullable<typeof conv> = { project, id: n.id, entries: null };
+  conv = opened;
   convTitleEl.textContent = `대화 · ${nodeTitle(n)}`;
-  convBodyEl.innerHTML = conversationHtml(null);
+  convSearchEl.value = "";
+  convHit = 0;
+  drawConversation();
   convEl.hidden = false;
   convBodyEl.focus();
-  let result: Entry[] | string;
   if (tauri) {
     const { invoke } = await import("@tauri-apps/api/core");
     try {
-      result = await invoke<Entry[]>("get_conversation", { project, id: n.id });
+      opened.entries = await invoke<Entry[]>("get_conversation", { project: opened.project, id: opened.id });
     } catch (e) {
-      result = String(e);
+      opened.entries = String(e);
     }
   } else {
-    result = sampleConversation();
+    opened.entries = sampleConversation();
   }
-  if (seq !== convSeq || convEl.hidden) return;
-  convBodyEl.innerHTML = conversationHtml(result);
+  if (seq !== convSeq) return;
+  drawConversation();
   convBodyEl.scrollTop = 0;
+}
+
+let convPolling = false;
+/** 열어 둔 대화에 새로 붙은 내용을 반영한다. 맨 아래를 보고 있었으면 따라 내려간다. */
+async function pollConversation(): Promise<void> {
+  const c = conv;
+  if (!tauri || convPolling || !c || !Array.isArray(c.entries)) return;
+  const seq = convSeq;
+  convPolling = true;
+  try {
+    const { invoke } = await import("@tauri-apps/api/core");
+    const change = await invoke<ConversationChange>("poll_conversation", { project: c.project, id: c.id });
+    if (seq !== convSeq || change.kind === "same") return;
+    const atEnd = convBodyEl.scrollHeight - convBodyEl.scrollTop - convBodyEl.clientHeight < 8;
+    if (change.kind === "appended" && c.entries.length > 0) {
+      // 뒤에만 붙여서, 글자를 선택해 둔 것이 풀리지 않게 한다
+      c.entries.push(...change.entries);
+      convBodyEl.insertAdjacentHTML("beforeend", conversationHtml(change.entries, convSearchEl.value));
+      showHit(false);
+    } else {
+      const top = convBodyEl.scrollTop;
+      c.entries = change.entries;
+      drawConversation();
+      convBodyEl.scrollTop = top;
+    }
+    if (atEnd) convBodyEl.scrollTop = convBodyEl.scrollHeight;
+  } catch {
+    // 잠깐 읽지 못하면 보던 내용을 그대로 두고 다음에 다시 읽는다
+  } finally {
+    convPolling = false;
+  }
 }
 
 function closeConversation(): void {
   convSeq++;
+  conv = null;
   convEl.hidden = true;
   convBodyEl.innerHTML = "";
+  if (tauri) void import("@tauri-apps/api/core").then(({ invoke }) => invoke("close_conversation"));
+}
+
+/** 다음(1)이나 이전(-1) 일치로 간다. */
+function moveHit(step: 1 | -1): void {
+  convHit += step;
+  showHit(true);
+}
+
+/** 대화 보기의 키. 스크롤은 브라우저에 맡긴다. */
+function conversationKey(e: KeyboardEvent): void {
+  // 한글을 조합하는 중의 Enter와 Esc는 입력기가 쓴다
+  if (e.isComposing) return;
+  const typing = e.target === convSearchEl;
+  const find = e.key.toLowerCase() === "f" && (e.ctrlKey || e.metaKey) && !e.altKey;
+  if (!find && (e.ctrlKey || e.metaKey || e.altKey)) return;
+  const searching = convSearchEl.value !== "";
+  if (find || (!typing && e.key === "/")) {
+    convSearchEl.focus();
+    convSearchEl.select();
+  } else if (e.key === "Escape" && (searching || typing)) {
+    convSearchEl.value = "";
+    drawConversation();
+    convBodyEl.focus();
+  } else if (searching && (e.key === "Enter" || (!typing && e.key.toLowerCase() === "n"))) {
+    moveHit(e.shiftKey ? -1 : 1);
+  } else if (!typing && (e.key === "Escape" || e.key === "q" || e.key === "Enter")) {
+    closeConversation();
+  } else {
+    return;
+  }
+  e.preventDefault();
 }
 
 /** "최신 버전입니다"를 보여주는 시간. */
@@ -261,15 +354,11 @@ const KEYS: Record<string, Key> = {
 };
 
 window.addEventListener("keydown", (e) => {
-  if (e.ctrlKey || e.metaKey || e.altKey) return;
   if (!convEl.hidden) {
-    // 대화 보기에서는 스크롤만 브라우저에 맡기고, 닫기 키만 처리한다
-    if (e.key === "Escape" || e.key === "q" || e.key === "Enter") {
-      closeConversation();
-      e.preventDefault();
-    }
+    conversationKey(e);
     return;
   }
+  if (e.ctrlKey || e.metaKey || e.altKey) return;
   if (e.key === "Enter") {
     void openConversation();
     e.preventDefault();
@@ -319,6 +408,11 @@ detailEl.addEventListener("click", (e) => {
   if ((e.target as Element).closest("#btn-conv")) void openConversation();
 });
 el("btn-conv-close").addEventListener("click", closeConversation);
+convSearchEl.addEventListener("input", () => {
+  convHit = 0;
+  drawConversation();
+  showHit(true);
+});
 updateEl.addEventListener("click", (e) => {
   const t = e.target as Element;
   if (t.closest("#btn-update")) void installUpdate();
@@ -344,6 +438,7 @@ headerEl.addEventListener("click", (e) => {
 });
 
 setInterval(draw, 1000);
+setInterval(() => void pollConversation(), 1000);
 
 async function start(): Promise<void> {
   if (tauri) {

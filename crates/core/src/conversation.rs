@@ -10,6 +10,7 @@ use serde::Serialize;
 use serde_json::Value;
 
 use crate::locate;
+use crate::tail::Position;
 use crate::transcript::INTERRUPT_PREFIX;
 
 /// 지시·답 텍스트를 자르는 길이(글자).
@@ -84,53 +85,116 @@ pub fn find(project_dir: &Path, id: &str) -> Option<PathBuf> {
     transcript_path(&locate::find_log_dir(&root, &project)?, id)
 }
 
-/// 기록 파일 전체를 대화 항목으로 읽는다. 해석할 수 없는 줄은 건너뛴다.
+/// 열어 둔 대화. 읽은 위치를 기억하고 새로 붙은 줄만 이어 읽는다.
 /// 항목이 `MAX_ENTRIES`보다 많으면 최근 것만 남기고, 맨 앞에 생략 안내를 넣는다.
 /// 파일은 한 줄씩 읽어 기록이 커도 메모리에 통째로 올리지 않는다.
-pub fn read(path: &Path) -> std::io::Result<Vec<Entry>> {
-    read_from(BufReader::new(File::open(path)?), MAX_ENTRIES)
+#[derive(Debug)]
+pub struct Reader {
+    path: PathBuf,
+    position: Position,
+    tool_names: HashMap<String, String>,
+    entries: Vec<Entry>,
+    dropped: usize,
+    max: usize,
 }
 
-fn read_from(mut reader: impl BufRead, max_entries: usize) -> std::io::Result<Vec<Entry>> {
-    let mut tool_names: HashMap<String, String> = HashMap::new();
-    let mut out = Vec::new();
-    let mut dropped = 0usize;
-    let mut buf = Vec::new();
-    loop {
-        buf.clear();
-        if reader.read_until(b'\n', &mut buf)? == 0 {
-            break;
-        }
-        // 깨진 UTF-8이 섞여도 그 줄만 건너뛰도록 줄 단위로 해석한다
-        if let Ok(v) = serde_json::from_slice::<Value>(&buf) {
-            parse(&v, &mut tool_names, &mut out);
-        }
-        // 매 줄마다 앞을 지우면 느리므로 두 배가 됐을 때 한 번에 자른다
-        if out.len() > max_entries * 2 {
-            let cut = out.len() - max_entries;
-            out.drain(..cut);
-            dropped += cut;
-        }
+/// `Reader::poll`이 찾은 변화.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(tag = "kind", content = "entries", rename_all = "snake_case")]
+pub enum Change {
+    Same,
+    /// 뒤에 새로 붙은 항목
+    Appended(Vec<Entry>),
+    /// 파일이 바뀌었거나 앞을 잘라서, 전체를 다시 그려야 한다
+    Reset(Vec<Entry>),
+}
+
+impl Reader {
+    /// 기록 파일을 끝까지 읽는다. 해석할 수 없는 줄은 건너뛴다.
+    pub fn open(path: &Path) -> std::io::Result<Reader> {
+        Reader::with_max(path, MAX_ENTRIES)
     }
-    if out.len() > max_entries {
-        let cut = out.len() - max_entries;
-        out.drain(..cut);
-        dropped += cut;
+
+    fn with_max(path: &Path, max: usize) -> std::io::Result<Reader> {
+        let mut r = Reader {
+            path: path.to_owned(),
+            position: Position::default(),
+            tool_names: HashMap::new(),
+            entries: Vec::new(),
+            dropped: 0,
+            max,
+        };
+        r.read_more()?;
+        r.trim(max);
+        Ok(r)
     }
-    if dropped > 0 {
-        out.insert(
-            0,
-            Entry {
-                at: None,
-                kind: EntryKind::Omitted,
-                label: String::new(),
-                text: format!("앞의 항목 {dropped}개는 생략했습니다."),
-                error: false,
-                truncated: false,
-            },
-        );
+
+    /// 지금까지 읽은 항목.
+    pub fn entries(&self) -> Vec<Entry> {
+        let notice = (self.dropped > 0).then(|| Entry {
+            at: None,
+            kind: EntryKind::Omitted,
+            label: String::new(),
+            text: format!("앞의 항목 {}개는 생략했습니다.", self.dropped),
+            error: false,
+            truncated: false,
+        });
+        notice
+            .into_iter()
+            .chain(self.entries.iter().cloned())
+            .collect()
     }
-    Ok(out)
+
+    /// 마지막으로 읽은 뒤 바뀐 것을 읽는다.
+    pub fn poll(&mut self) -> std::io::Result<Change> {
+        let before = (self.entries.len(), self.dropped);
+        let reset = self.read_more()?;
+        Ok(if reset || self.dropped != before.1 {
+            Change::Reset(self.entries())
+        } else if self.entries.len() > before.0 {
+            Change::Appended(self.entries[before.0..].to_vec())
+        } else {
+            Change::Same
+        })
+    }
+
+    /// 새 줄을 모두 읽는다. 다른 파일로 바뀌어 처음부터 읽었으면 true.
+    fn read_more(&mut self) -> std::io::Result<bool> {
+        let mut file = File::open(&self.path)?;
+        let reset = self.position.resume(&mut file)?;
+        if reset {
+            self.tool_names.clear();
+            self.entries.clear();
+            self.dropped = 0;
+        }
+        let mut reader = BufReader::new(file);
+        let mut buf = Vec::new();
+        loop {
+            buf.clear();
+            if reader.read_until(b'\n', &mut buf)? == 0 {
+                break;
+            }
+            // 깨진 UTF-8이 섞여도 그 줄만 건너뛰도록 줄 단위로 해석한다
+            match serde_json::from_slice::<Value>(&buf) {
+                Ok(v) => parse(&v, &mut self.tool_names, &mut self.entries),
+                // 쓰는 중인 마지막 줄은 다음에 처음부터 다시 읽는다
+                Err(_) if buf.last() != Some(&b'\n') => break,
+                Err(_) => {}
+            }
+            self.position.advance(&buf);
+            // 매 줄마다 앞을 지우면 느리므로 두 배가 됐을 때 한 번에 자른다
+            if self.entries.len() > self.max * 2 {
+                self.trim(self.max);
+            }
+        }
+        Ok(reset)
+    }
+
+    fn trim(&mut self, max: usize) {
+        let cut = self.entries.len().saturating_sub(max);
+        self.entries.drain(..cut);
+        self.dropped += cut;
+    }
 }
 
 fn parse(v: &Value, tool_names: &mut HashMap<String, String>, out: &mut Vec<Entry>) {
@@ -326,7 +390,7 @@ not json
         let tmp = tempfile::tempdir().unwrap();
         let p = tmp.path().join("s.jsonl");
         std::fs::write(&p, LOG).unwrap();
-        let es = read(&p).unwrap();
+        let es = Reader::open(&p).unwrap().entries();
         let brief: Vec<(EntryKind, &str, &str, bool)> = es
             .iter()
             .map(|e| (e.kind, e.label.as_str(), e.text.as_str(), e.error))
@@ -357,7 +421,10 @@ not json
         let log: String = (0..25)
             .map(|i| format!("{{\"type\":\"user\",\"message\":{{\"content\":\"m{i}\"}}}}\n"))
             .collect();
-        let es = read_from(log.as_bytes(), 10).unwrap();
+        let tmp = tempfile::tempdir().unwrap();
+        let p = tmp.path().join("s.jsonl");
+        std::fs::write(&p, log).unwrap();
+        let es = Reader::with_max(&p, 10).unwrap().entries();
         assert_eq!(es.len(), 11);
         assert_eq!(es[0].kind, EntryKind::Omitted);
         assert_eq!(es[0].text, "앞의 항목 15개는 생략했습니다.");
@@ -369,9 +436,57 @@ not json
     fn skips_only_the_line_with_broken_utf8() {
         let mut log = b"{\"type\":\"user\",\"message\":{\"content\":\"\xff\"}}\n".to_vec();
         log.extend_from_slice(b"{\"type\":\"user\",\"message\":{\"content\":\"ok\"}}");
-        let es = read_from(&log[..], 10).unwrap();
+        let tmp = tempfile::tempdir().unwrap();
+        let p = tmp.path().join("s.jsonl");
+        std::fs::write(&p, log).unwrap();
+        let es = Reader::open(&p).unwrap().entries();
         assert_eq!(es.len(), 1);
         assert_eq!(es[0].text, "ok");
+    }
+
+    #[test]
+    fn poll_returns_only_what_was_added() {
+        use std::io::Write;
+        let tmp = tempfile::tempdir().unwrap();
+        let p = tmp.path().join("s.jsonl");
+        let line = |t: &str| format!("{{\"type\":\"user\",\"message\":{{\"content\":\"{t}\"}}}}\n");
+        let append = |t: &str| {
+            let mut f = std::fs::OpenOptions::new().append(true).open(&p).unwrap();
+            f.write_all(t.as_bytes()).unwrap();
+        };
+        let texts = |c: &Change| -> (char, Vec<String>) {
+            let (k, es) = match c {
+                Change::Same => return ('s', vec![]),
+                Change::Appended(es) => ('a', es),
+                Change::Reset(es) => ('r', es),
+            };
+            (k, es.iter().map(|e| e.text.clone()).collect())
+        };
+        std::fs::write(&p, line("m0")).unwrap();
+        let mut r = Reader::with_max(&p, 2).unwrap();
+        assert_eq!(r.poll().unwrap(), Change::Same);
+
+        // 쓰는 중인 줄은 끝난 뒤에 한 번만 나온다
+        let m1 = line("m1");
+        append(&m1[..20]);
+        assert_eq!(r.poll().unwrap(), Change::Same);
+        append(&m1[20..]);
+        assert_eq!(texts(&r.poll().unwrap()), ('a', vec!["m1".to_owned()]));
+        assert_eq!(r.poll().unwrap(), Change::Same);
+
+        // 두 배를 넘으면 앞을 자르고 전체를 돌려준다
+        for t in ["m2", "m3"] {
+            append(&line(t));
+        }
+        assert_eq!(texts(&r.poll().unwrap()).0, 'a');
+        append(&line("m4"));
+        let (k, got) = texts(&r.poll().unwrap());
+        assert_eq!(k, 'r');
+        assert_eq!(got, ["앞의 항목 3개는 생략했습니다.", "m3", "m4"]);
+
+        // 다른 파일로 바뀌면 처음부터
+        std::fs::write(&p, line("new")).unwrap();
+        assert_eq!(texts(&r.poll().unwrap()), ('r', vec!["new".to_owned()]));
     }
 
     #[test]

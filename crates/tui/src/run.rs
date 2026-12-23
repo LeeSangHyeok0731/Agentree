@@ -5,7 +5,7 @@ use std::time::{Duration, Instant};
 use std::path::Path;
 
 use agentree_core::Event;
-use agentree_core::conversation;
+use agentree_core::conversation::{self, Reader};
 use chrono::Utc;
 use ratatui::DefaultTerminal;
 use ratatui::crossterm::event::{
@@ -18,6 +18,31 @@ use crate::update::Updater;
 
 /// 키 입력을 기다리는 최대 시간. 이 주기로 화면(경과 시간)을 다시 그린다.
 pub const POLL: Duration = Duration::from_millis(250);
+
+/// 열어 둔 대화에 새 내용이 있는지 확인하는 주기.
+const CONVERSATION_POLL: Duration = Duration::from_secs(1);
+
+/// 검색어를 입력하는 중의 키. 글자는 단축키가 아니라 검색어로 받는다.
+fn map_typing(k: KeyEvent) -> Option<Key> {
+    if k.kind != KeyEventKind::Press {
+        return None;
+    }
+    match k.code {
+        KeyCode::Char('c') if k.modifiers.contains(KeyModifiers::CONTROL) => Some(Key::ForceQuit),
+        // AltGr로 넣는 글자는 Ctrl+Alt로 온다
+        KeyCode::Char(_)
+            if k.modifiers.contains(KeyModifiers::CONTROL)
+                != k.modifiers.contains(KeyModifiers::ALT) =>
+        {
+            None
+        }
+        KeyCode::Char(c) => Some(Key::Char(c)),
+        KeyCode::Backspace => Some(Key::Backspace),
+        KeyCode::Enter => Some(Key::Open),
+        KeyCode::Esc => Some(Key::Quit),
+        _ => None,
+    }
+}
 
 /// 터미널 키 입력 → App 키. 누를 때(Press)만 처리한다.
 pub fn map_key(k: KeyEvent) -> Option<Key> {
@@ -41,6 +66,8 @@ pub fn map_key(k: KeyEvent) -> Option<Key> {
         KeyCode::Char('v') => Some(Key::CycleView),
         KeyCode::Char('u') => Some(Key::Update),
         KeyCode::Char('c') => Some(Key::CheckUpdate),
+        KeyCode::Char('/') => Some(Key::Search),
+        KeyCode::Char('N') => Some(Key::SearchPrev),
         KeyCode::Char('q') | KeyCode::Esc => Some(Key::Quit),
         _ => None,
     }
@@ -60,16 +87,35 @@ fn event_loop(
     rx: &Receiver<Event>,
     updater: Option<&Updater>,
 ) -> io::Result<()> {
+    let mut reader: Option<Reader> = None;
+    let mut last_read = Instant::now();
     while !app.quit {
         terminal.draw(|f| ui::render(f, app, Utc::now(), Instant::now()))?;
         if event::poll(POLL)?
             && let TermEvent::Key(k) = event::read()?
-            && let Some(key) = map_key(k)
+            && let Some(key) = if app.typing() {
+                map_typing(k)
+            } else {
+                map_key(k)
+            }
         {
             app.handle_key(key);
         }
         if let Some(id) = app.open_request.take() {
-            open_conversation(app, &id);
+            reader = open_conversation(app, &id);
+            last_read = Instant::now();
+        }
+        if app.conversation.is_none() {
+            reader = None;
+        }
+        // 읽다가 실패하면(잠깐 잠김 등) 보던 내용을 그대로 두고 다음에 다시 읽는다
+        if let Some(r) = &mut reader
+            && last_read.elapsed() >= CONVERSATION_POLL
+        {
+            if let Ok(change) = r.poll() {
+                app.update_conversation(change);
+            }
+            last_read = Instant::now();
         }
         // 감시 스레드가 보낸 변경을 모두 반영한다
         while let Ok(ev) = rx.try_recv() {
@@ -103,15 +149,19 @@ fn event_loop(
 }
 
 /// 노드의 기록 파일을 찾아 읽고 대화 보기를 연다.
-fn open_conversation(app: &mut App, id: &str) {
+fn open_conversation(app: &mut App, id: &str) -> Option<Reader> {
     let title = app
         .selected_node()
         .map(ui::node_title)
         .unwrap_or_else(|| id.to_owned());
-    let entries = conversation::find(Path::new(&app.project), id)
+    let reader = conversation::find(Path::new(&app.project), id)
         .ok_or_else(|| "기록 파일을 찾지 못했습니다.".to_owned())
-        .and_then(|p| conversation::read(&p).map_err(|e| format!("기록을 읽지 못했습니다: {e}")));
-    app.show_conversation(title, entries);
+        .and_then(|p| Reader::open(&p).map_err(|e| format!("기록을 읽지 못했습니다: {e}")));
+    app.show_conversation(
+        title,
+        reader.as_ref().map(Reader::entries).map_err(String::clone),
+    );
+    reader.ok()
 }
 
 #[cfg(test)]
@@ -155,6 +205,18 @@ mod tests {
         assert_eq!(map_key(press(KeyCode::Enter)), Some(Key::Open));
         assert_eq!(map_key(press(KeyCode::PageDown)), Some(Key::PageDown));
         assert_eq!(map_key(press(KeyCode::Char('x'))), None);
+    }
+
+    #[test]
+    fn letters_go_to_the_query_while_typing() {
+        assert_eq!(map_typing(press(KeyCode::Char('q'))), Some(Key::Char('q')));
+        assert_eq!(map_typing(press(KeyCode::Esc)), Some(Key::Quit));
+        assert_eq!(map_typing(press(KeyCode::Enter)), Some(Key::Open));
+        let ctrl = |c| key(KeyCode::Char(c), KeyModifiers::CONTROL, KeyEventKind::Press);
+        assert_eq!(map_typing(ctrl('c')), Some(Key::ForceQuit));
+        assert_eq!(map_typing(ctrl('w')), None);
+        assert_eq!(map_key(press(KeyCode::Char('/'))), Some(Key::Search));
+        assert_eq!(map_key(press(KeyCode::Char('N'))), Some(Key::SearchPrev));
     }
 
     #[test]

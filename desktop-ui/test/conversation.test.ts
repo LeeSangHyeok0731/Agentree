@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { nodeTitle } from "../src/format";
-import { RESULT_LINES, conversationHtml, detailHtml } from "../src/render";
+import { RESULT_LINES, conversationHtml, detailHtml, markHtml } from "../src/render";
 import { sampleSnapshot } from "../src/sample";
 import type { Entry, Node } from "../src/types";
 import { newView } from "../src/view";
@@ -39,6 +39,17 @@ describe("대화 보기", () => {
     expect(html).toContain('class="result err"');
     expect(html).toContain("⚠ 훅 PreToolUse:Bash 실패: exit 127");
     expect(html).toContain("⏹ 사용자가 중단함");
+  });
+
+  it("찾는 글자를 대소문자 없이 표시하고 이스케이프를 지킨다", () => {
+    expect(markHtml("<b>Foo foo</b>", "FOO")).toBe("&#60;b&#62;<mark>Foo</mark> <mark>foo</mark>&#60;/b&#62;");
+    expect(markHtml("a.b axb", "a.b")).toBe("<mark>a.b</mark> axb");
+    expect(markHtml("a<b", "<")).toBe("a<mark>&#60;</mark>b");
+    expect(markHtml("x&y", "38")).toBe("x&#38;y");
+    expect(markHtml("(a) [b] \\ / {c}", "[b] \\ / {")).toContain("<mark>[b] \\ / {</mark>");
+    expect(markHtml("x", "")).toBe("x");
+    const html = conversationHtml([e("tool_call", "Bash", "ls"), e("tool_result", "Bash", "bash.txt")], "bash");
+    expect(html.match(/<mark>/g)).toHaveLength(2);
   });
 
   it("생략된 앞부분을 안내한다", () => {

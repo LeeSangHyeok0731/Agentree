@@ -1,3 +1,4 @@
+use std::collections::HashMap;
 use std::time::Instant;
 
 use agentree_core::display::{
@@ -21,6 +22,7 @@ use agentree_core::conversation::{Entry, EntryKind};
 
 use crate::app::{App, Conversation, Row, UpdateState, View, scroll_offset};
 use crate::dump::EMPTY_MESSAGE;
+use crate::search::{self, TextLine};
 use crate::topdown::{self, Placed};
 
 /// 활성만 보기에서 보일 세션이 없을 때의 안내.
@@ -31,7 +33,7 @@ const KEYS_HELP: &str =
 const TOPDOWN_HELP: &str = " ↑↓ 부모/자식  ←→ 옆  Space 접기  Enter 대화  a 전체/활성  v 보기  n 알림  c 업데이트 확인  q 종료";
 /// "최신 버전입니다" 같은 확인 결과를 보여주는 시간.
 const UPDATE_RESULT_FOR: std::time::Duration = std::time::Duration::from_secs(5);
-const CONVERSATION_HELP: &str = " ↑↓ PgUp/PgDn Home/End 스크롤  Esc 닫기";
+const CONVERSATION_HELP: &str = " ↑↓ PgUp/PgDn Home/End 스크롤  / 찾기  Esc 닫기";
 /// 도구 결과는 이 줄 수까지만 보여준다.
 const RESULT_LINES: usize = 8;
 
@@ -50,7 +52,7 @@ pub fn render(frame: &mut Frame, app: &App, now: DateTime<Utc>, instant: Instant
     let dim = Style::new().fg(Color::DarkGray);
     if let Some(c) = &app.conversation {
         render_conversation(frame, c, body);
-        frame.render_widget(Paragraph::new(CONVERSATION_HELP).style(dim), footer);
+        frame.render_widget(Paragraph::new(conversation_help(c)).style(dim), footer);
         return;
     }
     let [tree_area, detail_area] =
@@ -206,7 +208,7 @@ fn render_topdown(
     area: Rect,
 ) {
     let labels: Vec<[Line; 2]> = rows.iter().map(box_lines).collect();
-    let mut index = std::collections::HashMap::new();
+    let mut index = HashMap::new();
     let mut nodes = Vec::with_capacity(rows.len());
     for (i, (row, label)) in rows.iter().zip(&labels).enumerate() {
         let text = label[0].width().max(label[1].width());
@@ -613,16 +615,40 @@ pub fn node_title(n: &Node) -> String {
 fn render_conversation(frame: &mut Frame, c: &Conversation, area: Rect) {
     let width = area.width.saturating_sub(2) as usize;
     let height = area.height.saturating_sub(2) as usize;
+    let line = |line| TextLine { line, cont: false };
     let lines = match &c.entries {
-        Ok(es) if es.is_empty() => vec![Line::raw("대화 내용이 없습니다.")],
+        Ok(es) if es.is_empty() => vec![line(Line::raw("대화 내용이 없습니다."))],
         Ok(es) => conversation_lines(es, width),
-        Err(e) => vec![Line::styled(e.clone(), Style::new().fg(Color::Red))],
+        Err(e) => vec![line(Line::styled(e.clone(), Style::new().fg(Color::Red)))],
     };
     let max = lines.len().saturating_sub(height);
-    let top = c.scroll.get().min(max);
+    let mut top = c.scroll.get().min(max);
+    let matches = search::find(&lines, &c.search.query);
+    if let Some(target) = c.search.settle(&matches)
+        && !(top..top + height).contains(&target)
+    {
+        top = target.saturating_sub(height / 2).min(max);
+    }
     c.scroll.set(top);
     c.page.set(height.max(1));
-    let shown: Vec<Line> = lines.iter().skip(top).take(height).cloned().collect();
+    c.at_end.set(top == max);
+    let mut marks: HashMap<usize, Vec<_>> = HashMap::new();
+    for (i, m) in matches.iter().enumerate() {
+        for (l, range) in m {
+            let mark = (range.clone(), i == c.search.current.get());
+            marks.entry(*l).or_default().push(mark);
+        }
+    }
+    let shown: Vec<Line> = lines
+        .iter()
+        .enumerate()
+        .skip(top)
+        .take(height)
+        .map(|(i, l)| match marks.get(&i) {
+            Some(m) => search::paint(&l.line, m),
+            None => l.line.clone(),
+        })
+        .collect();
     let pos = if lines.is_empty() {
         String::new()
     } else {
@@ -634,31 +660,50 @@ fn render_conversation(frame: &mut Frame, c: &Conversation, area: Rect) {
     frame.render_widget(Paragraph::new(shown).block(block), area);
 }
 
+/// 대화 보기의 아래 줄. 찾는 중이면 검색어와 일치 수를 보여준다.
+fn conversation_help(c: &Conversation) -> String {
+    let s = &c.search;
+    let at = match s.count.get() {
+        _ if s.query.is_empty() => String::new(),
+        0 => "없음".to_owned(),
+        n => format!("{}/{n}", s.current.get() + 1),
+    };
+    if s.typing {
+        format!(" 찾기: {}▏ {at}  Enter 확정  Esc 취소", s.query)
+    } else if s.query.is_empty() {
+        CONVERSATION_HELP.to_owned()
+    } else {
+        format!(" 찾기: {} {at}  n 다음  N 이전  Esc 지우기", s.query)
+    }
+}
+
 /// 대화 항목을 width 칸에 맞춰 줄로 편다.
-pub fn conversation_lines(entries: &[Entry], width: usize) -> Vec<Line<'static>> {
+pub fn conversation_lines(entries: &[Entry], width: usize) -> Vec<TextLine> {
     let dim = Style::new().fg(Color::DarkGray);
     let red = Style::new().fg(Color::Red);
-    let mut out: Vec<Line<'static>> = Vec::new();
+    let mut out: Vec<TextLine> = Vec::new();
+    let whole = |line| TextLine { line, cont: false };
     let time = |e: &Entry| {
         e.at.map(|t| t.with_timezone(&Local).format(" %H:%M:%S").to_string())
             .unwrap_or_default()
     };
     // 들여쓰기와 스타일을 주고 본문을 감싼다. limit 줄을 넘으면 자른다.
-    let body = |out: &mut Vec<Line<'static>>,
+    let body = |out: &mut Vec<TextLine>,
                 text: &str,
                 indent: usize,
                 style: Style,
                 limit: usize,
                 truncated: bool| {
         let pad = " ".repeat(indent);
-        let mut wrapped = wrap(text, width.saturating_sub(indent).max(1));
+        let mut wrapped = wrap_parts(text, width.saturating_sub(indent).max(1));
         let cut = wrapped.len() > limit;
         wrapped.truncate(limit);
-        for l in wrapped {
-            out.push(Line::styled(format!("{pad}{l}"), style));
+        for (l, cont) in wrapped {
+            let line = Line::from(vec![Span::raw(pad.clone()), Span::raw(l)]).style(style);
+            out.push(TextLine { line, cont });
         }
         if cut || truncated {
-            out.push(Line::styled(format!("{pad}… (잘림)"), dim));
+            out.push(whole(Line::styled(format!("{pad}… (잘림)"), dim)));
         }
     };
     for e in entries {
@@ -670,15 +715,15 @@ pub fn conversation_lines(entries: &[Entry], width: usize) -> Vec<Line<'static>>
                     ("◆ ", "Claude", Color::Green)
                 };
                 if !out.is_empty() {
-                    out.push(Line::raw(""));
+                    out.push(whole(Line::raw("")));
                 }
-                out.push(Line::from(vec![
+                out.push(whole(Line::from(vec![
                     Span::styled(
                         format!("{mark}{who}"),
                         Style::new().fg(color).add_modifier(Modifier::BOLD),
                     ),
                     Span::styled(time(e), dim),
-                ]));
+                ])));
                 body(&mut out, &e.text, 2, Style::new(), usize::MAX, e.truncated);
             }
             EntryKind::ToolCall => {
@@ -690,7 +735,7 @@ pub fn conversation_lines(entries: &[Entry], width: usize) -> Vec<Line<'static>>
                     Span::styled(first.to_owned(), dim),
                 ];
                 spans = fit(spans, width);
-                out.push(Line::from(spans));
+                out.push(whole(Line::from(spans)));
             }
             EntryKind::ToolResult => {
                 let style = if e.error { red } else { dim };
@@ -703,16 +748,16 @@ pub fn conversation_lines(entries: &[Entry], width: usize) -> Vec<Line<'static>>
             }
             EntryKind::Hook => {
                 let first = e.text.lines().next().unwrap_or("");
-                out.push(Line::from(fit(
+                out.push(whole(Line::from(fit(
                     vec![Span::styled(format!("  ⚠ 훅 {} {first}", e.label), red)],
                     width,
-                )));
+                ))));
             }
             EntryKind::Interrupt => {
-                out.push(Line::styled(format!("  ⏹ {}", e.text), red));
+                out.push(whole(Line::styled(format!("  ⏹ {}", e.text), red)));
             }
             EntryKind::Omitted => {
-                out.push(Line::styled(format!("  … {}", e.text), dim));
+                out.push(whole(Line::styled(format!("  … {}", e.text), dim)));
             }
         }
     }
@@ -721,21 +766,28 @@ pub fn conversation_lines(entries: &[Entry], width: usize) -> Vec<Line<'static>>
 
 /// 글자 폭 기준으로 줄을 감싼다. 원래 줄바꿈은 지킨다.
 fn wrap(text: &str, width: usize) -> Vec<String> {
+    wrap_parts(text, width).into_iter().map(|p| p.0).collect()
+}
+
+/// `wrap`과 같고, 앞줄에서 이어지는 줄인지도 알려준다.
+fn wrap_parts(text: &str, width: usize) -> Vec<(String, bool)> {
     let mut out = Vec::new();
     for raw in text.lines() {
         let raw = raw.trim_end().replace('\t', "    ");
         let mut cur = String::new();
         let mut w = 0;
+        let mut cont = false;
         for ch in raw.chars() {
             let cw = ch.width().unwrap_or(0);
             if w + cw > width && !cur.is_empty() {
-                out.push(std::mem::take(&mut cur));
+                out.push((std::mem::take(&mut cur), cont));
+                cont = true;
                 w = 0;
             }
             cur.push(ch);
             w += cw;
         }
-        out.push(cur);
+        out.push((cur, cont));
     }
     out
 }
@@ -948,6 +1000,64 @@ mod tests {
         assert!(!app.quit);
     }
 
+    fn many(range: std::ops::Range<usize>) -> Vec<Entry> {
+        range
+            .map(|i| entry(EntryKind::User, "", &format!("내용 {i}"), false))
+            .collect()
+    }
+
+    #[test]
+    fn open_conversation_follows_new_entries_only_at_the_end() {
+        use agentree_core::conversation::Change;
+        let mut app = sample(0);
+        app.show_conversation("x".into(), Ok(many(0..20)));
+        draw(&app, 60, 12);
+        app.update_conversation(Change::Appended(many(20..21)));
+        draw(&app, 60, 12);
+        assert_eq!(app.conversation.as_ref().unwrap().scroll.get(), 0);
+
+        app.handle_key(Key::End);
+        draw(&app, 60, 12);
+        app.update_conversation(Change::Appended(many(21..22)));
+        assert!(squash(&draw(&app, 60, 12)).contains("내용21"));
+
+        app.update_conversation(Change::Reset(many(90..91)));
+        let s = squash(&draw(&app, 60, 12));
+        assert!(s.contains("내용90") && !s.contains("내용21"));
+    }
+
+    #[test]
+    fn search_jumps_between_matches_and_esc_clears_first() {
+        let mut app = sample(0);
+        app.show_conversation("x".into(), Ok(many(0..40)));
+        draw(&app, 70, 12);
+        app.handle_key(Key::Search);
+        assert!(app.typing());
+        for c in "용 3".chars() {
+            app.handle_key(Key::Char(c));
+        }
+        // 3, 30~39
+        let s = squash(&draw(&app, 70, 12));
+        assert!(s.contains("찾기:용3▏1/11"), "{s}");
+        app.handle_key(Key::Open);
+        assert!(!app.typing());
+        app.handle_key(Key::ToggleNotify);
+        let s = squash(&draw(&app, 70, 12));
+        assert!(s.contains("2/11") && s.contains("내용30"), "{s}");
+        assert!(!app.notify);
+        app.handle_key(Key::SearchPrev);
+        app.handle_key(Key::SearchPrev);
+        draw(&app, 70, 12);
+        app.handle_key(Key::SearchPrev);
+        let s = squash(&draw(&app, 70, 12));
+        assert!(s.contains("11/11") && s.contains("내용39"), "{s}");
+
+        app.handle_key(Key::Quit);
+        assert!(app.conversation.as_ref().unwrap().search.query.is_empty());
+        app.handle_key(Key::Quit);
+        assert!(app.conversation.is_none());
+    }
+
     #[test]
     fn conversation_error_and_ctrl_c() {
         let mut app = sample(0);
@@ -965,7 +1075,7 @@ mod tests {
         );
         let lines = conversation_lines(&[entry(EntryKind::ToolResult, "Bash", &text, false)], 40);
         assert_eq!(lines.len(), RESULT_LINES + 1);
-        assert!(lines.last().unwrap().to_string().contains("잘림"));
+        assert!(lines.last().unwrap().line.to_string().contains("잘림"));
         assert_eq!(wrap("가나다", 4), vec!["가나", "다"]);
     }
 

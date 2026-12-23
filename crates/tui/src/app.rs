@@ -2,9 +2,10 @@ use std::cell::Cell;
 use std::collections::{HashMap, HashSet};
 use std::time::{Duration, Instant};
 
-use agentree_core::conversation::Entry;
+use agentree_core::conversation::{Change, Entry};
 use agentree_core::{Event, Node, Snapshot, Status};
 
+use crate::search::{Jump, Search};
 use crate::update::{self, Release};
 
 /// 새로 추가된 노드를 강조하는 시간.
@@ -36,6 +37,13 @@ pub enum Key {
     Update,
     /// c: 지금 새 버전 확인
     CheckUpdate,
+    /// /: 대화에서 찾기
+    Search,
+    /// N: 이전 일치
+    SearchPrev,
+    /// 검색어 입력
+    Char(char),
+    Backspace,
 }
 
 /// 새 버전 알림과 설치 진행 상태.
@@ -70,6 +78,9 @@ pub struct Conversation {
     pub scroll: Cell<usize>,
     /// 한 화면 높이. render가 채운다.
     pub page: Cell<usize>,
+    /// 맨 아래를 보고 있는지. render가 채운다. 그러면 새 내용을 따라간다.
+    pub at_end: Cell<bool>,
+    pub search: Search,
 }
 
 /// 트리 창의 보기 방식. v 키로 차례로 바꾼다.
@@ -254,11 +265,76 @@ impl App {
             entries,
             scroll: Cell::new(0),
             page: Cell::new(10),
+            at_end: Cell::new(false),
+            search: Search::default(),
         });
     }
 
+    /// 열어 둔 대화에 새로 읽은 내용을 반영한다.
+    pub fn update_conversation(&mut self, change: Change) {
+        let Some(c) = &mut self.conversation else {
+            return;
+        };
+        match (change, &mut c.entries) {
+            (Change::Same, _) => return,
+            (Change::Appended(new), Ok(entries)) => entries.extend(new),
+            (Change::Appended(es) | Change::Reset(es), entries) => *entries = Ok(es),
+        }
+        if c.at_end.get() {
+            c.scroll.set(usize::MAX);
+        }
+    }
+
+    /// 글자 키를 검색어로 받아야 하는지.
+    pub fn typing(&self) -> bool {
+        self.conversation.as_ref().is_some_and(|c| c.search.typing)
+    }
+
     fn conversation_key(&mut self, key: Key) {
-        let Some(c) = &self.conversation else { return };
+        let Some(c) = &mut self.conversation else {
+            return;
+        };
+        if c.search.typing {
+            match key {
+                Key::Char(ch) => c.search.query.push(ch),
+                Key::Backspace => {
+                    c.search.query.pop();
+                }
+                Key::Open => {
+                    c.search.typing = false;
+                    return;
+                }
+                Key::Quit => c.search = Search::default(),
+                _ => return,
+            }
+            c.search.jump.set(Jump::First);
+            return;
+        }
+        let searching = !c.search.query.is_empty();
+        match key {
+            Key::Search => {
+                c.search = Search {
+                    typing: true,
+                    from: c.scroll.get(),
+                    ..Search::default()
+                };
+                return;
+            }
+            // 대화 보기에서 n은 다음 일치다
+            Key::ToggleNotify | Key::Open if searching => {
+                c.search.jump.set(Jump::Next);
+                return;
+            }
+            Key::SearchPrev if searching => {
+                c.search.jump.set(Jump::Prev);
+                return;
+            }
+            Key::Quit if searching => {
+                c.search = Search::default();
+                return;
+            }
+            _ => {}
+        }
         let (s, page) = (c.scroll.get(), c.page.get().max(1));
         let next = match key {
             Key::Up => s.saturating_sub(1),

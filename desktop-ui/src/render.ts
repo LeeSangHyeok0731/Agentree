@@ -215,11 +215,25 @@ function hhmmss(iso: string | null): string {
   return `${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}`;
 }
 
+/** 이스케이프하면서, 검색어와 같은 부분(대소문자 무시)을 <mark>로 감싼다. */
+export function markHtml(text: string, query: string): string {
+  if (query === "") return esc(text);
+  const re = new RegExp(query.replace(/[.*+?^${}()|[\]\\/]/g, "\\$&"), "giu");
+  let html = "";
+  let at = 0;
+  for (const m of text.matchAll(re)) {
+    html += `${esc(text.slice(at, m.index))}<mark>${esc(m[0])}</mark>`;
+    at = m.index + m[0].length;
+  }
+  return html + esc(text.slice(at));
+}
+
 /** 대화 보기 본문. entries가 문자열이면 읽지 못한 이유, null이면 읽는 중. */
-export function conversationHtml(entries: Entry[] | string | null): string {
+export function conversationHtml(entries: Entry[] | string | null, query = ""): string {
   if (entries === null) return `<div class="empty">읽는 중…</div>`;
   if (typeof entries === "string") return `<div class="empty error">${esc(entries)}</div>`;
   if (entries.length === 0) return `<div class="empty">대화 내용이 없습니다.</div>`;
+  const mark = (s: string) => markHtml(s, query);
   const cut = `<div class="cut">… (잘림)</div>`;
   return entries
     .map((e) => {
@@ -230,23 +244,23 @@ export function conversationHtml(entries: Entry[] | string | null): string {
           const who = e.kind === "user" ? "▶ 지시" : "◆ Claude";
           return (
             `<div class="turn ${e.kind}"><div class="who">${who}<span class="at">${hhmmss(e.at)}</span></div>` +
-            `<div class="text">${esc(e.text)}</div>${e.truncated ? cut : ""}</div>`
+            `<div class="text">${mark(e.text)}</div>${e.truncated ? cut : ""}</div>`
           );
         }
         case "tool_call":
           return (
-            `<div class="call"><span class="tool">⚙ ${esc(e.label)}</span> ` +
-            `<span class="input">${esc(e.text.split("\n")[0] ?? "")}</span></div>`
+            `<div class="call"><span class="tool">⚙ ${mark(e.label)}</span> ` +
+            `<span class="input">${mark(e.text.split("\n")[0] ?? "")}</span></div>`
           );
         case "tool_result": {
           const lines = (e.text || "(결과 없음)").split("\n");
           const more = lines.length > RESULT_LINES || e.truncated;
-          return `<div class="result${err}">${esc(lines.slice(0, RESULT_LINES).join("\n"))}${more ? cut : ""}</div>`;
+          return `<div class="result${err}">${mark(lines.slice(0, RESULT_LINES).join("\n"))}${more ? cut : ""}</div>`;
         }
         case "hook":
-          return `<div class="hook err">⚠ 훅 ${esc(e.label)} ${esc(e.text.split("\n")[0] ?? "")}</div>`;
+          return `<div class="hook err">⚠ 훅 ${mark(e.label)} ${mark(e.text.split("\n")[0] ?? "")}</div>`;
         case "interrupt":
-          return `<div class="hook err">⏹ ${esc(e.text)}</div>`;
+          return `<div class="hook err">⏹ ${mark(e.text)}</div>`;
         case "omitted":
           return `<div class="omitted">… ${esc(e.text)}</div>`;
       }
