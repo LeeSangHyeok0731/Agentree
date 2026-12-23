@@ -61,6 +61,8 @@ export interface Node {
   /** 예전 데이터나 샘플에는 없을 수 있다 */
   activity?: Activity;
   tokens?: TokenUsage;
+  /** 마지막 응답 때의 컨텍스트 크기(토큰) */
+  context?: number | null;
   children: Node[];
 }
 

@@ -172,7 +172,9 @@ function tokenTable(n: Node): string {
       return tableRow(label, withTotal ? [mine, formatTokens(all[k])] : [mine]);
     })
     .join("");
-  return `<div class="table">${tableRow("토큰", withTotal ? ["자신", "합계"] : [], "head")}${rows}</div>`;
+  // 컨텍스트는 노드마다 따로인 값이라 합계 칸은 비운다
+  const context = n.context == null ? "" : tableRow("컨텍스트", withTotal ? [formatTokens(n.context), ""] : [formatTokens(n.context)]);
+  return `<div class="table">${tableRow("토큰", withTotal ? ["자신", "합계"] : [], "head")}${rows}${context}</div>`;
 }
 
 export function detailHtml(v: View, now: number): string {

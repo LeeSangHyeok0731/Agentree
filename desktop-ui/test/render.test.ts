@@ -75,6 +75,14 @@ describe("상세 패널", () => {
     expect(detailHtml(v, 0)).not.toContain("합계");
   });
 
+  it("컨텍스트는 자신 칸에만 보여주고, 모르면 줄을 뺀다", () => {
+    const s = n("s", { kind: "Session", tokens, context: 312_400 }, [n("a", { tokens })]);
+    const v = newView({ sessions: [s], warnings: 0 }, false);
+    expect(detailHtml(v, 0)).toContain('컨텍스트</span><span class="num">312.4k</span><span class="num"></span>');
+    v.selected = "a";
+    expect(detailHtml(v, 0)).not.toContain("컨텍스트");
+  });
+
   it("긴 이름은 잘려도 전체를 툴팁으로 볼 수 있고 실패한 훅을 표시한다", () => {
     const activity = { tools: { "<t>": 3 }, mcp: {}, skills: {}, hooks: { Stop: { ok: 1, failed: 2, blocked: 0 } } };
     const html = detailHtml(newView({ sessions: [n("s", { kind: "Session", activity })], warnings: 0 }, false), 0);

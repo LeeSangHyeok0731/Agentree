@@ -34,6 +34,7 @@ export function sampleSnapshot(): Snapshot {
         status: "Running",
         started_at: iso(0),
         tokens: { input: 1240, output: 45_300, cache_read: 3_400_000, cache_creation: 120_000 },
+        context: 164_200,
         children: [
           mk("a-explore", {
             agent_type: "Explore",
