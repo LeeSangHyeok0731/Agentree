@@ -4,5 +4,20 @@
     "commit": "",
     "pr": "",
     "sessionUrl": false
+  },
+  "hooks": {
+    "SessionStart": [
+      {
+        "matcher": "startup",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"$CLAUDE_PROJECT_DIR/scripts/clean-target/index.js\"",
+            "async": true,
+            "timeout": 600
+          }
+        ]
+      }
+    ]
   }
 }

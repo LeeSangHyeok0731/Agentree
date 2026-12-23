@@ -140,6 +140,7 @@ Rust(rustup이 `rust-toolchain.toml`의 버전을 알아서 설치합니다)와 
 | `desktop-ui` | 데스크톱 앱 화면(TypeScript) |
 | `site` | 다운로드 사이트(Next.js) |
 | `scripts/dev` | 개발 실행 명령(`./dev`) |
+| `scripts/clean-target` | `target`이 10GB를 넘으면 비우는 스크립트. Claude Code를 시작할 때 자동으로 돌고(`.claude/settings.json`), `node scripts/clean-target`으로 직접 돌릴 수도 있습니다. 설치 파일(`release/bundle`)은 남깁니다 |
 
 개발 실행은 저장소 루트에서 합니다. 필요한 것만 골라 함께 띄울 수 있고, `Ctrl+C`로 모두 끝냅니다.
 
