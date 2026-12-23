@@ -1,6 +1,6 @@
 import { LogicalSize, PhysicalPosition, PhysicalSize } from "@tauri-apps/api/dpi";
 import { availableMonitors, currentMonitor, getCurrentWindow, type Monitor } from "@tauri-apps/api/window";
-import { defaultRect, onScreen, parseRect, type Rect } from "./pip";
+import { centerRect, defaultRect, onScreen, parseRect, type Rect } from "./pip";
 
 const RECT_KEY = "pipRect";
 const PIP_MIN = new LogicalSize(200, 60);
@@ -41,6 +41,14 @@ async function pipRect(): Promise<Rect | null> {
   return m ? defaultRect(workArea(m), m.scaleFactor) : null;
 }
 
+/** 돌아갈 자리. PiP인 동안 그 모니터가 없어졌으면 지금 모니터의 가운데. */
+async function normalRect(rect: Rect): Promise<Rect> {
+  const monitors = await availableMonitors();
+  if (onScreen(rect, monitors.map(workArea))) return rect;
+  const m = (await currentMonitor()) ?? monitors[0];
+  return m ? centerRect(rect, workArea(m)) : rect;
+}
+
 async function saveRect(): Promise<void> {
   const w = getCurrentWindow();
   // 최소화하거나 최대화한 상태의 자리는 PiP 자리가 아니다
@@ -72,7 +80,7 @@ async function restore(): Promise<void> {
     async () => {
       if (await w.isMaximized()) await w.unmaximize();
     },
-    () => placeWindow(was.rect),
+    async () => placeWindow(await normalRect(was.rect)),
     () => w.setMinSize(NORMAL_MIN),
     () => (was.maximized ? w.maximize() : Promise.resolve()),
   ]) {

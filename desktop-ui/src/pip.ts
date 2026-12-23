@@ -53,6 +53,18 @@ export function defaultRect(area: Rect, scale: number): Rect {
   };
 }
 
+/** 크기를 되도록 지키면서 작업 영역 가운데에 둔다. */
+export function centerRect(r: Rect, area: Rect): Rect {
+  const width = Math.min(r.width, area.width);
+  const height = Math.min(r.height, area.height);
+  return {
+    x: area.x + Math.round((area.width - width) / 2),
+    y: area.y + Math.round((area.height - height) / 2),
+    width,
+    height,
+  };
+}
+
 /** 저장해 둔 자리를 읽는다. 없거나 깨졌으면 null. */
 export function parseRect(text: string | null): Rect | null {
   if (!text) return null;

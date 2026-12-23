@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { defaultRect, onScreen, parseRect, pipHtml } from "../src/pip";
+import { centerRect, defaultRect, onScreen, parseRect, pipHtml } from "../src/pip";
 import type { Node } from "../src/types";
 
 function n(id: string, extra: Partial<Node> = {}, children: Node[] = []): Node {
@@ -73,6 +73,12 @@ describe("PiP 자리", () => {
   it("처음에는 작업 영역 오른쪽 아래에 배율을 곱한 크기로 둔다", () => {
     expect(defaultRect({ x: 0, y: 0, width: 1920, height: 1040 }, 1)).toEqual({ x: 1584, y: 844, width: 320, height: 180 });
     expect(defaultRect({ x: -2880, y: 100, width: 2880, height: 1700 }, 1.5)).toEqual({ x: -504, y: 1506, width: 480, height: 270 });
+  });
+
+  it("돌아갈 모니터가 없으면 작업 영역 가운데에, 넘치면 줄여서 둔다", () => {
+    const area = { x: 100, y: 0, width: 1000, height: 800 };
+    expect(centerRect({ x: 5000, y: 0, width: 400, height: 600 }, area)).toEqual({ x: 400, y: 100, width: 400, height: 600 });
+    expect(centerRect({ x: 5000, y: 0, width: 2000, height: 900 }, area)).toEqual(area);
   });
 
   it("깨진 저장값은 버린다", () => {
