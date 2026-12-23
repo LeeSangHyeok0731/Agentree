@@ -1,10 +1,16 @@
-use std::collections::BTreeMap;
+use std::collections::btree_map::Entry;
+use std::collections::{BTreeMap, HashMap};
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicUsize, Ordering};
+use std::thread;
 
 use crate::meta::SubagentMeta;
 use crate::record::parse_line;
 use crate::tail::Tail;
 use crate::transcript::Transcript;
+
+/// 처음 읽을 때 함께 쓰는 스레드의 최대 수. 여러 폴더를 한꺼번에 열 때도 PC가 버겁지 않게 묶어 둔다.
+const MAX_READERS: usize = 4;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum FileKind {
@@ -136,8 +142,28 @@ impl Store {
 
     /// 디렉터리 안의 모든 관련 파일을 읽는다.
     pub fn scan(&mut self) {
-        for path in list_files(&self.log_dir) {
-            self.touch(&path);
+        let files = list_files(&self.log_dir);
+        let new: Vec<&Path> = files
+            .iter()
+            .map(PathBuf::as_path)
+            .filter(|p| self.is_new_log(p))
+            .collect();
+        // 오래 걸리는 읽기만 나눠서 하고, 반영은 한 파일씩 읽을 때와 같은 순서로 한다
+        let mut read = read_logs(new);
+        for path in &files {
+            self.apply(path, read.remove(path.as_path()));
+        }
+    }
+
+    /// 아직 읽은 적 없는 기록 파일인지.
+    fn is_new_log(&self, path: &Path) -> bool {
+        match classify(&self.log_dir, path) {
+            Some(FileKind::Session { session_id }) => !self.sessions.contains_key(&session_id),
+            Some(FileKind::SubagentLog { agent_id, .. }) => self
+                .subagents
+                .get(&agent_id)
+                .is_none_or(|s| s.log.is_none()),
+            _ => false,
         }
     }
 
@@ -169,16 +195,23 @@ impl Store {
 
     /// 파일 하나가 바뀌었을 때 호출한다. 관련 파일이면 true.
     pub fn touch(&mut self, path: &Path) -> bool {
+        self.apply(path, None)
+    }
+
+    /// `read`는 미리 읽어 둔 결과. 이미 있는 기록이면 쓰지 않고 이어서 읽는다.
+    fn apply(&mut self, path: &Path, read: Option<ReadLog>) -> bool {
         let Some(kind) = classify(&self.log_dir, path) else {
             return false;
         };
         match kind {
             FileKind::Session { session_id } => {
-                let st = self
-                    .sessions
-                    .entry(session_id)
-                    .or_insert_with(|| LogState::new(path));
-                self.warnings += st.refresh();
+                self.warnings += match (self.sessions.entry(session_id), read) {
+                    (Entry::Vacant(e), Some((log, bad))) => {
+                        e.insert(log);
+                        bad
+                    }
+                    (e, _) => e.or_insert_with(|| LogState::new(path)).refresh(),
+                };
             }
             FileKind::SubagentLog {
                 session_id,
@@ -191,8 +224,13 @@ impl Store {
                         session_id,
                         ..SubagentState::default()
                     });
-                let st = sub.log.get_or_insert_with(|| LogState::new(path));
-                self.warnings += st.refresh();
+                self.warnings += match (&mut sub.log, read) {
+                    (log @ None, Some((state, bad))) => {
+                        *log = Some(state);
+                        bad
+                    }
+                    (log, _) => log.get_or_insert_with(|| LogState::new(path)).refresh(),
+                };
             }
             FileKind::SubagentMeta {
                 session_id,
@@ -216,6 +254,37 @@ impl Store {
         }
         true
     }
+}
+
+/// 처음부터 읽은 기록과 읽지 못한 줄 수.
+type ReadLog = (LogState, usize);
+
+/// 기록 파일들을 여러 스레드로 읽는다.
+fn read_logs(mut paths: Vec<&Path>) -> HashMap<&Path, ReadLog> {
+    // 큰 파일이 마지막에 혼자 남지 않게 먼저 읽는다
+    paths.sort_by_cached_key(|p| std::cmp::Reverse(p.metadata().map_or(0, |m| m.len())));
+    let next = AtomicUsize::new(0);
+    let work = || {
+        let mut out = Vec::new();
+        while let Some(&path) = paths.get(next.fetch_add(1, Ordering::Relaxed)) {
+            let mut log = LogState::new(path);
+            let bad = log.refresh();
+            out.push((path, (log, bad)));
+        }
+        out
+    };
+    let readers = thread::available_parallelism()
+        .map_or(1, usize::from)
+        .min(MAX_READERS)
+        .min(paths.len());
+    thread::scope(|scope| {
+        let jobs: Vec<_> = (0..readers).map(|_| scope.spawn(work)).collect();
+        // 스레드가 실패해 빠진 파일은 apply가 다시 읽는다
+        jobs.into_iter()
+            .filter_map(|j| j.join().ok())
+            .flatten()
+            .collect()
+    })
 }
 
 /// 최상위 *.jsonl 과 <세션>/subagents/* 파일 목록.
@@ -301,6 +370,43 @@ mod tests {
             Some("t1")
         );
         assert_eq!(store.warnings, 0);
+    }
+
+    #[test]
+    fn scan_gives_the_same_result_as_reading_one_by_one() {
+        let fx = Fixture::new();
+        let cwd = fx.cwd();
+        for i in 0..12 {
+            let (sid, aid, call) = (format!("s{i}"), format!("a{i}"), format!("t{i}"));
+            let mut lines = vec![assistant(&cwd, 0, "claude-opus-5-5", "m1", Some(&call))];
+            lines.extend((0..i * 5).map(|n| user_text(&cwd, 1, &format!("{n}"))));
+            fx.append_session(&sid, &lines);
+            fx.append_subagent(
+                &sid,
+                &aid,
+                &[assistant(&cwd, 1, "claude-haiku-5-5", "m2", None)],
+            );
+            fx.write_meta(&sid, &aid, &meta(&call, None, false, false));
+        }
+        std::fs::write(fx.log_dir.join("bad.jsonl"), "깨진 줄\n{}\n").unwrap();
+
+        let mut one_by_one = Store::new(fx.log_dir.clone());
+        for path in list_files(&fx.log_dir) {
+            one_by_one.touch(&path);
+        }
+        let mut scanned = Store::new(fx.log_dir.clone());
+        scanned.scan();
+        let tree = |s: &Store| crate::tree::build(s, at(2));
+        assert_eq!(scanned.sessions.len(), 13);
+        assert_eq!(scanned.warnings, 1);
+        assert_eq!(tree(&scanned), tree(&one_by_one));
+
+        // 다시 훑으면 새로 붙은 줄만 더한다
+        fx.append_session("s0", &[assistant(&cwd, 3, "claude-opus-5-5", "m9", None)]);
+        scanned.scan();
+        one_by_one.touch(&fx.log_dir.join("s0.jsonl"));
+        assert_eq!(scanned.warnings, 1);
+        assert_eq!(tree(&scanned), tree(&one_by_one));
     }
 
     #[test]
