@@ -1,7 +1,7 @@
 use std::time::Instant;
 
 use agentree_core::display::{
-    activity_lines, elapsed, format_duration, short_model, status_label, status_symbol,
+    activity_lines, elapsed, format_duration, plain, short_model, status_label, status_symbol,
 };
 use agentree_core::stats::{SessionStats, bar_cells, interval, session_stats, time_range};
 use agentree_core::{Node, NodeKind, Status};
@@ -312,10 +312,7 @@ fn box_lines(row: &Row) -> [Line<'static>; 2] {
 
 /// 폭을 넘으면 잘라 `…`를 붙인다. 줄바꿈 같은 제어 문자는 공백으로 바꾼다.
 fn ellipsize(text: &str, width: usize) -> String {
-    let text: String = text
-        .chars()
-        .map(|c| if c.is_control() { ' ' } else { c })
-        .collect();
+    let text = plain(text);
     if text.width() <= width {
         return text;
     }

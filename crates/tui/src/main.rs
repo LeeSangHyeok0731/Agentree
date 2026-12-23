@@ -65,7 +65,7 @@ fn main() -> ExitCode {
     if events {
         // 실시간 이벤트를 JSON 한 줄씩 출력한다 (Ctrl+C로 종료)
         for ev in rx {
-            match serde_json::to_string(&ev) {
+            match dump::event_line(&ev) {
                 Ok(line) => {
                     if writeln!(stdout, "{line}")
                         .and_then(|()| stdout.flush())

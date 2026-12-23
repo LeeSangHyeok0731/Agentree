@@ -1,5 +1,5 @@
-use agentree_core::display::{elapsed, format_duration, short_model, status_symbol};
-use agentree_core::{Node, NodeKind, Snapshot};
+use agentree_core::display::{elapsed, format_duration, plain, short_model, status_symbol};
+use agentree_core::{Event, Node, NodeKind, Snapshot};
 use chrono::{DateTime, Utc};
 
 pub const EMPTY_MESSAGE: &str =
@@ -46,7 +46,22 @@ fn node_line(n: &Node, now: DateTime<Utc>) -> String {
     let time = elapsed(n, now)
         .map(format_duration)
         .unwrap_or_else(|| "-".into());
-    format!("{} [{model}] {label} ({time})", status_symbol(n))
+    plain(&format!("{} [{model}] {label} ({time})", status_symbol(n)))
+}
+
+/// 이벤트 하나를 JSON 한 줄로. serde_json은 DEL과 C1 제어 문자를 그대로 두는데,
+/// 터미널이 명령으로 받아들일 수 있어 `\u00XX`로 적는다. JSON으로 읽으면 같은 값이다.
+pub fn event_line(ev: &Event) -> serde_json::Result<String> {
+    let json = serde_json::to_string(ev)?;
+    let mut out = String::with_capacity(json.len());
+    for c in json.chars() {
+        if c.is_control() {
+            out.push_str(&format!("\\u{:04x}", u32::from(c)));
+        } else {
+            out.push(c);
+        }
+    }
+    Ok(out)
 }
 
 #[cfg(test)]
@@ -97,6 +112,25 @@ mod tests {
 경고: 읽지 못한 줄 2개
 ";
         assert_eq!(out, expected);
+    }
+
+    #[test]
+    fn titles_cannot_send_terminal_commands() {
+        let mut s = Node::new("s1", NodeKind::Session);
+        s.title = Some("a\u{1b}]0;x\u{7}b\n\u{9b}2J".into());
+        let ev = Event::NodeUpdated { node: s.clone() };
+        let snap = Snapshot {
+            sessions: vec![s],
+            warnings: 0,
+        };
+        let out = render_dump(&snap, t0());
+        assert_eq!(out.lines().count(), 1);
+        assert!(!out.trim_end().contains(char::is_control));
+
+        let line = event_line(&ev).unwrap();
+        assert!(!line.contains(char::is_control));
+        let back: serde_json::Value = serde_json::from_str(&line).unwrap();
+        assert_eq!(back["node"]["title"], "a\u{1b}]0;x\u{7}b\n\u{9b}2J");
     }
 
     #[test]

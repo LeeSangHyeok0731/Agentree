@@ -25,6 +25,18 @@ pub fn status_symbol(node: &Node) -> char {
     }
 }
 
+/// 화면이나 터미널로 내보낼 한 줄. 제어 문자(줄바꿈, 터미널 명령)와 글자 방향을 바꾸는 문자를 공백으로 바꾼다.
+/// 제목과 설명은 기록 파일에서 온 글이라 무엇이든 들어 있을 수 있다.
+pub fn plain(text: &str) -> String {
+    let hidden = |c: char| {
+        c.is_control()
+            || matches!(c, '\u{61c}' | '\u{200e}' | '\u{200f}' | '\u{202a}'..='\u{202e}' | '\u{2066}'..='\u{2069}')
+    };
+    text.chars()
+        .map(|c| if hidden(c) { ' ' } else { c })
+        .collect()
+}
+
 /// 상세 패널용 상태 이름.
 pub fn status_label(node: &Node) -> &'static str {
     match node.status {
@@ -112,6 +124,13 @@ mod tests {
     use super::*;
     use crate::model::NodeKind;
     use chrono::TimeZone;
+
+    #[test]
+    fn plain_blanks_terminal_commands_and_direction_marks() {
+        assert_eq!(plain("a\u{1b}[2Jb\r\nc\u{9b}d"), "a [2Jb  c d");
+        assert_eq!(plain("x\u{202e}y\u{2066}z"), "x y z");
+        assert_eq!(plain("한글 — ✓ 👩‍💻"), "한글 — ✓ 👩‍💻");
+    }
 
     #[test]
     fn status_labels() {
