@@ -158,5 +158,5 @@ git tag v0.2.0 && git push origin v0.2.0
 
 서명 키:
 - 공개키는 `tauri.conf.json`의 `plugins.updater.pubkey`에 있습니다.
-- 비밀키와 암호는 GitHub Secrets `TAURI_SIGNING_PRIVATE_KEY`, `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`에 있습니다. 관리자 컴퓨터의 `~/.tauri/agentree.key`(와 `.password`)에도 있습니다.
+- 비밀키와 암호는 GitHub Environment `release`의 Secrets `TAURI_SIGNING_PRIVATE_KEY`, `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`에 있습니다. `v*` 태그에서만, 관리자가 Actions 화면에서 승인해야 쓸 수 있습니다. 관리자 컴퓨터의 `~/.tauri/agentree.key`(와 `.password`)에도 있습니다.
 - 비밀키를 잃어버리면 이미 설치된 앱에 더는 업데이트를 보낼 수 없습니다. 안전한 곳에 백업해 두세요.
