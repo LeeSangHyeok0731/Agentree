@@ -10,6 +10,7 @@ use serde::Serialize;
 use serde_json::Value;
 
 use crate::locate;
+use crate::prompt;
 use crate::tail::Position;
 use crate::transcript::INTERRUPT_PREFIX;
 
@@ -230,9 +231,8 @@ fn parse(v: &Value, tool_names: &mut HashMap<String, String>, out: &mut Vec<Entr
                         MAX_TEXT,
                         false,
                     ));
-                } else if !t.is_empty() && !t.starts_with('<') {
-                    // <system-reminder>, <command-name> 같은 내부 메시지는 뺀다
-                    out.push(entry(EntryKind::User, "", t, MAX_TEXT, false));
+                } else if let Some(t) = prompt::shown(t) {
+                    out.push(entry(EntryKind::User, "", &t, MAX_TEXT, false));
                 }
             };
             match v.pointer("/message/content") {
@@ -414,6 +414,24 @@ not json
             ]
         );
         assert_eq!(es[0].at.unwrap().to_rfc3339(), "2026-12-09T01:00:00+00:00");
+    }
+
+    #[test]
+    fn shows_messages_that_start_with_a_paste_or_a_tag() {
+        let tmp = tempfile::tempdir().unwrap();
+        let p = tmp.path().join("s.jsonl");
+        let log: String = [
+            "<pasted_content id=\"1a\">\n오류 로그\n</pasted_content id=\"1a\">\n이거 고쳐줘",
+            "<div>가 왜 안 보여?",
+            "<task-notification>끝</task-notification>",
+        ]
+        .iter()
+        .map(|t| serde_json::json!({"type":"user","message":{"content":t}}).to_string() + "\n")
+        .collect();
+        std::fs::write(&p, log).unwrap();
+        let es = Reader::open(&p).unwrap().entries();
+        let texts: Vec<&str> = es.iter().map(|e| e.text.as_str()).collect();
+        assert_eq!(texts, ["오류 로그\n\n이거 고쳐줘", "<div>가 왜 안 보여?"]);
     }
 
     #[test]

@@ -3,6 +3,7 @@ use std::collections::HashSet;
 use chrono::{DateTime, Utc};
 
 use crate::model::{Activity, TokenUsage};
+use crate::prompt;
 use crate::record::{HookOutcome, LineFacts, split_mcp};
 
 /// 제목 대체값(첫 질문)의 최대 글자 수.
@@ -60,11 +61,7 @@ impl Transcript {
         if self.first_prompt.is_none()
             && let Some(text) = f.user_text
         {
-            let t = text.trim();
-            // <system-reminder>, <command-name> 같은 내부 메시지는 질문이 아니다
-            if !t.is_empty() && !t.starts_with('<') {
-                self.first_prompt = Some(t.to_owned());
-            }
+            self.first_prompt = prompt::title_text(&text);
         }
         for name in &f.tool_uses {
             match split_mcp(name) {
@@ -237,6 +234,25 @@ mod tests {
             ..Default::default()
         });
         assert_eq!(t.title().as_deref(), Some("세션 제목"));
+    }
+
+    #[test]
+    fn title_uses_own_words_before_pasted_text() {
+        let title = |text: &str| {
+            let mut t = Transcript::default();
+            t.apply(LineFacts {
+                user_text: Some(text.into()),
+                ..Default::default()
+            });
+            t.title()
+        };
+        let paste = "<pasted_content id=\"1\">\n로그\n</pasted_content id=\"1\">";
+        assert_eq!(
+            title(&format!("{paste}\n고쳐줘")).as_deref(),
+            Some("고쳐줘")
+        );
+        assert_eq!(title(paste).as_deref(), Some("로그"));
+        assert_eq!(title("<command-name>/clear</command-name>"), None);
     }
 
     #[test]
