@@ -1,4 +1,4 @@
-import type { Activity, HookCount, Node } from "./types";
+import type { Activity, HookCount, Node, TokenUsage } from "./types";
 
 /** "claude-opus-5-5" → "opus". 알파벳이 들어간 첫 조각을 쓴다. */
 export function shortModel(m: string): string {
@@ -67,6 +67,19 @@ const COLORS: Record<string, string> = {
 
 export function modelColor(short: string): string {
   return COLORS[short] ?? "#9aa0a6";
+}
+
+/** 1000 미만은 그대로, 그 이상은 "12.3k", "4.5M". core display::format_tokens와 같은 규칙. */
+export function formatTokens(n: number): string {
+  if (n < 1000) return String(n);
+  return n < 999_950 ? `${(n / 1e3).toFixed(1)}k` : `${(n / 1e6).toFixed(1)}M`;
+}
+
+/** 토큰 한 줄. 쓴 것이 없으면 null. core display::token_line과 같은 모양. */
+export function tokenLine(t: TokenUsage | undefined): string | null {
+  if (!t || (t.input === 0 && t.output === 0 && t.cache_read === 0 && t.cache_creation === 0)) return null;
+  const f = formatTokens;
+  return `입력 ${f(t.input)} · 출력 ${f(t.output)} · 캐시 읽기 ${f(t.cache_read)} · 캐시 쓰기 ${f(t.cache_creation)}`;
 }
 
 function counts(m: Record<string, number>): string {

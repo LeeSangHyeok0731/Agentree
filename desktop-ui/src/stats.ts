@@ -1,6 +1,6 @@
 // 타임라인과 요약 보기 계산. core의 stats.rs와 같은 규칙.
 import { shortModel, statusSymbol } from "./format";
-import type { Node } from "./types";
+import type { Node, TokenUsage } from "./types";
 
 export type Span = [number, number]; // [시작ms, 끝ms]
 
@@ -58,11 +58,26 @@ export interface SessionStats {
   done: number;
   ended: number;
   unknown: number;
+  /** 세션 자신과 모든 자손이 쓴 토큰 */
+  tokens: TokenUsage;
+}
+
+/** 노드와 모든 자손이 쓴 토큰의 합. */
+export function totalTokens(n: Node): TokenUsage {
+  const sum: TokenUsage = { input: 0, output: 0, cache_read: 0, cache_creation: 0, ...n.tokens };
+  for (const c of n.children) {
+    const t = totalTokens(c);
+    sum.input += t.input;
+    sum.output += t.output;
+    sum.cache_read += t.cache_read;
+    sum.cache_creation += t.cache_creation;
+  }
+  return sum;
 }
 
 /** 세션의 모든 자손 서브에이전트 통계 (필터와 상관없이). */
 export function sessionStats(session: Node, now: number): SessionStats {
-  const st: SessionStats = { agents: 0, maxConcurrent: 0, maxDepth: 0, models: [], running: 0, done: 0, ended: 0, unknown: 0 };
+  const st: SessionStats = { agents: 0, maxConcurrent: 0, maxDepth: 0, models: [], running: 0, done: 0, ended: 0, unknown: 0, tokens: totalTokens(session) };
   const models = new Map<string, number>();
   const edges: [number, number][] = [];
   walk(session.children, 1, (n, depth) => {

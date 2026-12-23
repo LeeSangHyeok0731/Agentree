@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   elapsedMs,
   formatDuration,
+  formatTokens,
   modelColor,
   shortModel,
   statusLabel,
@@ -108,6 +109,14 @@ describe("activityLines (core activity_lines와 같은 규칙)", () => {
       ["MCP", "figma: get 1"],
       ["스킬", "superpowers:brainstorming 1"],
       ["훅", "PostToolUse 20 (실패 1, 차단 1) · SubagentStart 1"],
+    ]);
+  });
+});
+
+describe("formatTokens (core display.rs와 같은 규칙)", () => {
+  it("k와 M으로 줄인다", () => {
+    expect([0, 999, 1000, 45_320, 999_949, 999_950, 3_400_000].map(formatTokens)).toEqual([
+      "0", "999", "1.0k", "45.3k", "999.9k", "1.0M", "3.4M",
     ]);
   });
 });

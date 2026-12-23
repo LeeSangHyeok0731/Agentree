@@ -33,12 +33,14 @@ export function sampleSnapshot(): Snapshot {
         model_history: ["claude-sonnet-5-5", "claude-opus-5-5"],
         status: "Running",
         started_at: iso(0),
+        tokens: { input: 1240, output: 45_300, cache_read: 3_400_000, cache_creation: 120_000 },
         children: [
           mk("a-explore", {
             agent_type: "Explore",
             description: "관련 파일 탐색",
             status: "Running",
             model: "claude-haiku-4-5",
+            tokens: { input: 310, output: 8_200, cache_read: 410_000, cache_creation: 36_500 },
             activity: {
               tools: { Grep: 7, Read: 12, Glob: 2 },
               mcp: { github: { search_code: 3 } },

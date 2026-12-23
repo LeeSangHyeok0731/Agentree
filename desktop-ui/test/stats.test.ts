@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { barFraction, interval, sessionStats, timeRange } from "../src/stats";
+import { barFraction, interval, sessionStats, timeRange, totalTokens } from "../src/stats";
 import type { Node, Status } from "../src/types";
 
 const T0 = Date.parse("2026-12-07T10:00:00Z");
@@ -51,5 +51,14 @@ describe("stats (core stats.rs와 같은 규칙)", () => {
     expect(st.maxDepth).toBe(2);
     expect(st.models).toEqual([["haiku", 2], ["sonnet", 1]]);
     expect([st.running, st.done, st.ended, st.unknown]).toEqual([1, 1, 1, 0]);
+  });
+
+  it("토큰은 자신과 모든 자손을 더한다", () => {
+    const s = session();
+    const use = (input: number, output: number) => ({ input, output, cache_read: 0, cache_creation: 0 });
+    s.tokens = use(0, 1);
+    s.children[0]!.children[0]!.tokens = use(5, 100);
+    expect(sessionStats(s, t(60)).tokens).toEqual(use(5, 101));
+    expect(totalTokens(s.children[1]!)).toEqual(use(0, 0));
   });
 });

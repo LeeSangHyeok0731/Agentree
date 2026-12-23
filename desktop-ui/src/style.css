@@ -51,6 +51,8 @@ body { font: 13px ui-monospace, "Cascadia Mono", Consolas, "Malgun Gothic", mono
 .summary .dim { color: var(--dim); }
 .summary .mbar { display: inline-block; height: 8px; border-radius: 2px; background: currentColor; vertical-align: middle; }
 
+.summary .tokens { white-space: normal; }
+
 .st-running { color: #98c379; font-weight: bold; }
 .st-done { color: #61afef; }
 .st-ended { color: var(--dim); }

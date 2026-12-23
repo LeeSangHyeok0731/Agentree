@@ -15,6 +15,14 @@ export interface Activity {
   hooks: Record<string, HookCount>;
 }
 
+/** 쓴 토큰 (core TokenUsage). input은 캐시를 뺀 값이다. */
+export interface TokenUsage {
+  input: number;
+  output: number;
+  cache_read: number;
+  cache_creation: number;
+}
+
 /** 대화 항목 (core conversation::Entry). */
 export interface Entry {
   at: string | null;
@@ -39,8 +47,8 @@ export interface Node {
   orphan: boolean;
   /** 예전 데이터나 샘플에는 없을 수 있다 */
   activity?: Activity;
+  tokens?: TokenUsage;
   children: Node[];
-  // tokens 등 다른 필드는 무시한다
 }
 
 export interface Snapshot {

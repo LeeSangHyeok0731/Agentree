@@ -1,6 +1,6 @@
-import { activityLines, elapsedMs, formatDuration, modelColor, nodeTitle, shortModel, statusLabel, statusSymbol } from "./format";
+import { activityLines, elapsedMs, formatDuration, modelColor, nodeTitle, shortModel, statusLabel, statusSymbol, tokenLine } from "./format";
 import type { Entry, Node, UpdateState } from "./types";
-import { barFraction, interval, sessionStats, timeRange, type SessionStats, type Span } from "./stats";
+import { barFraction, interval, sessionStats, timeRange, totalTokens, type SessionStats, type Span } from "./stats";
 import { BOX_H, BOX_W, layout, type Placed } from "./topdown";
 import { isFlashing, MODE_LABEL, rows, selectedNode, selectedSession, visibleForest, type Row, type View } from "./view";
 
@@ -132,10 +132,13 @@ export function summaryHtml(st: SessionStats): string {
   for (const [sym, count, cls] of [["✓", st.done, "st-done"], ["○", st.ended, "st-ended"], ["?", st.unknown, "st-unknown"]] as const) {
     if (count > 0) status.push(`<span class="${cls}">${sym}</span> ${count}`);
   }
+  const tokens = tokenLine(st.tokens);
   return (
     `<div class="summary">` +
     `<div><span class="dim">에이전트</span> ${st.agents} <span class="dim">· 동시 최대</span> ${st.maxConcurrent} <span class="dim">· 깊이</span> ${st.maxDepth}</div>` +
-    `<div>${models}</div><div>${status.join("  ")}</div></div>`
+    `<div>${models}</div><div>${status.join("  ")}</div>` +
+    (tokens ? `<div class="tokens"><span class="dim">토큰</span> ${tokens}</div>` : "") +
+    `</div>`
   );
 }
 
@@ -158,6 +161,11 @@ export function detailHtml(v: View, now: number): string {
   rows.push(row("상태", statusLabel(n) + (n.orphan ? " · 부모 불명" : "")));
   const ms = elapsedMs(n, now);
   rows.push(row("시간", ms === null ? "-" : formatDuration(ms)));
+  const own = tokenLine(n.tokens);
+  if (own) rows.push(row("토큰", own));
+  // 하위 서브에이전트까지 더한 값
+  const total = n.children.length ? tokenLine(totalTokens(n)) : null;
+  if (total) rows.push(row("합계", total));
   for (const [label, value] of activityLines(n.activity)) rows.push(row(label, value));
   rows.push(`<button id="btn-conv" class="conv">대화 보기 (Enter)</button>`);
   return rows.join("");
