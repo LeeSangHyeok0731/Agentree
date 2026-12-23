@@ -80,46 +80,94 @@ pub fn format_duration(d: Duration) -> String {
     }
 }
 
-/// 상세 패널의 활동 줄들: (라벨, 값). 비어 있는 항목은 넣지 않고, MCP는 서버마다 한 줄.
-/// 많은 순, 같으면 이름순. 예: ("도구", "Bash 12 · Read 5"), ("훅", "PostToolUse 20 (실패 1)")
-pub fn activity_lines(a: &Activity) -> Vec<(&'static str, String)> {
-    let mut out = Vec::new();
-    if !a.tools.is_empty() {
-        out.push(("도구", counts(&a.tools)));
-    }
-    for (server, tools) in &a.mcp {
-        out.push(("MCP", format!("{server}: {}", counts(tools))));
-    }
-    if !a.skills.is_empty() {
-        out.push(("스킬", counts(&a.skills)));
-    }
-    if !a.hooks.is_empty() {
-        let mut hooks: Vec<_> = a.hooks.iter().collect();
-        hooks.sort_by(|x, y| {
-            let total = |h: &crate::model::HookCount| h.ok + h.failed + h.blocked;
-            total(y.1).cmp(&total(x.1)).then_with(|| x.0.cmp(y.0))
+/// 상세 패널에서 묶음 하나에 보여주는 줄 수. 넘으면 나머지를 "그 밖 N종" 한 줄로 모은다.
+pub const SECTION_ROWS: usize = 5;
+
+/// 상세 패널의 활동 묶음(도구, MCP, 스킬, 훅).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Section {
+    pub label: &'static str,
+    pub total: u32,
+    pub rows: Vec<SectionRow>,
+}
+
+/// 묶음 안의 한 줄. 많이 쓴 것이 먼저 온다.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SectionRow {
+    pub name: String,
+    /// 훅의 "실패 1, 차단 2". 없으면 빈 문자열.
+    pub bad: String,
+    pub count: u32,
+}
+
+/// 비어 있지 않은 활동 묶음들. MCP는 "서버 · 도구"로 적는다.
+pub fn activity_sections(a: &Activity) -> Vec<Section> {
+    let row = |name: String, count: u32| SectionRow {
+        name,
+        bad: String::new(),
+        count,
+    };
+    let counts = |m: &BTreeMap<String, u32>| -> Vec<SectionRow> {
+        m.iter().map(|(k, n)| row(k.clone(), *n)).collect()
+    };
+    let mcp: Vec<_> = a
+        .mcp
+        .iter()
+        .flat_map(|(server, tools)| {
+            tools
+                .iter()
+                .map(move |(tool, n)| row(format!("{server} · {tool}"), *n))
+        })
+        .collect();
+    let hooks: Vec<_> = a
+        .hooks
+        .iter()
+        .map(|(event, h)| {
+            let bad = [("실패", h.failed), ("차단", h.blocked)]
+                .iter()
+                .filter(|b| b.1 > 0)
+                .map(|(label, n)| format!("{label} {n}"))
+                .collect::<Vec<_>>()
+                .join(", ");
+            SectionRow {
+                name: event.clone(),
+                bad,
+                count: h.ok + h.failed + h.blocked,
+            }
+        })
+        .collect();
+    [
+        ("도구", counts(&a.tools)),
+        ("MCP", mcp),
+        ("스킬", counts(&a.skills)),
+        ("훅", hooks),
+    ]
+    .into_iter()
+    .filter(|(_, rows)| !rows.is_empty())
+    .map(|(label, rows)| section(label, rows))
+    .collect()
+}
+
+fn section(label: &'static str, mut rows: Vec<SectionRow>) -> Section {
+    let sum = |rows: &[SectionRow]| rows.iter().map(|r| r.count).sum::<u32>();
+    // 실패나 차단이 있는 훅은 묶여 숨지 않게 앞에 둔다
+    rows.sort_by(|a, b| {
+        (a.bad.is_empty(), std::cmp::Reverse(a.count), &a.name).cmp(&(
+            b.bad.is_empty(),
+            std::cmp::Reverse(b.count),
+            &b.name,
+        ))
+    });
+    let total = sum(&rows);
+    if rows.len() > SECTION_ROWS {
+        let rest = rows.split_off(SECTION_ROWS - 1);
+        rows.push(SectionRow {
+            name: format!("그 밖 {}종", rest.len()),
+            bad: String::new(),
+            count: sum(&rest),
         });
-        let text = hooks
-            .into_iter()
-            .map(|(event, h)| {
-                let mut s = format!("{event} {}", h.ok + h.failed + h.blocked);
-                let mut bad = Vec::new();
-                if h.failed > 0 {
-                    bad.push(format!("실패 {}", h.failed));
-                }
-                if h.blocked > 0 {
-                    bad.push(format!("차단 {}", h.blocked));
-                }
-                if !bad.is_empty() {
-                    s.push_str(&format!(" ({})", bad.join(", ")));
-                }
-                s
-            })
-            .collect::<Vec<_>>()
-            .join(" · ");
-        out.push(("훅", text));
     }
-    out
+    Section { label, total, rows }
 }
 
 /// 1000 미만은 그대로, 그 이상은 "12.3k", "4.5M".
@@ -146,15 +194,6 @@ pub fn token_line(t: &TokenUsage) -> Option<String> {
         .map(|(label, n)| format!("{label} {}", format_tokens(n)))
         .join(" · ")
     })
-}
-
-fn counts(m: &BTreeMap<String, u32>) -> String {
-    let mut v: Vec<_> = m.iter().collect();
-    v.sort_by(|a, b| b.1.cmp(a.1).then_with(|| a.0.cmp(b.0)));
-    v.into_iter()
-        .map(|(k, n)| format!("{k} {n}"))
-        .collect::<Vec<_>>()
-        .join(" · ")
 }
 
 #[cfg(test)]
@@ -265,10 +304,10 @@ mod tests {
     }
 
     #[test]
-    fn activity_lines_sort_and_skip_empty() {
+    fn activity_sections_sort_and_group_the_rest() {
         use crate::model::HookCount;
         let mut a = Activity::default();
-        assert!(activity_lines(&a).is_empty());
+        assert!(activity_sections(&a).is_empty());
         a.tools.insert("Read".into(), 5);
         a.tools.insert("Bash".into(), 12);
         a.tools.insert("Edit".into(), 5);
@@ -293,17 +332,35 @@ mod tests {
                 blocked: 1,
             },
         );
+        let row = |name: &str, bad: &str, count| SectionRow {
+            name: name.into(),
+            bad: bad.into(),
+            count,
+        };
+        let got = activity_sections(&a);
+        let labels: Vec<_> = got.iter().map(|s| (s.label, s.total)).collect();
+        assert_eq!(labels, [("도구", 22), ("MCP", 1), ("스킬", 1), ("훅", 21)]);
         assert_eq!(
-            activity_lines(&a),
-            vec![
-                ("도구", "Bash 12 · Edit 5 · Read 5".to_string()),
-                ("MCP", "figma: get 1".to_string()),
-                ("스킬", "superpowers:brainstorming 1".to_string()),
-                (
-                    "훅",
-                    "PostToolUse 20 (실패 1, 차단 1) · SubagentStart 1".to_string()
-                ),
+            got[0].rows,
+            [row("Bash", "", 12), row("Edit", "", 5), row("Read", "", 5)]
+        );
+        assert_eq!(got[1].rows, [row("figma · get", "", 1)]);
+        assert_eq!(
+            got[3].rows,
+            [
+                row("PostToolUse", "실패 1, 차단 1", 20),
+                row("SubagentStart", "", 1)
             ]
         );
+
+        // 다섯 줄을 넘으면 넷만 남기고 나머지를 더한다
+        for name in ["Glob", "Grep", "Write"] {
+            a.tools.insert(name.into(), 2);
+        }
+        let tools = &activity_sections(&a)[0];
+        assert_eq!(tools.total, 28);
+        assert_eq!(tools.rows.len(), SECTION_ROWS);
+        assert_eq!(tools.rows[3], row("Glob", "", 2));
+        assert_eq!(tools.rows[4], row("그 밖 2종", "", 4));
     }
 }

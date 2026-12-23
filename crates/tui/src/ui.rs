@@ -2,13 +2,13 @@ use std::collections::HashMap;
 use std::time::Instant;
 
 use agentree_core::display::{
-    activity_lines, elapsed, format_duration, plain, project_name, short_model, status_label,
-    status_symbol, token_line,
+    activity_sections, elapsed, format_duration, format_tokens, plain, project_name, short_model,
+    status_label, status_symbol, token_line,
 };
 use agentree_core::stats::{
     SessionStats, bar_cells, interval, session_stats, time_range, total_tokens,
 };
-use agentree_core::{Node, NodeKind, Status};
+use agentree_core::{Node, NodeKind, Status, TokenUsage};
 use chrono::{DateTime, Local, Utc};
 use ratatui::Frame;
 use ratatui::buffer::Buffer;
@@ -611,12 +611,12 @@ pub fn model_color(short: &str) -> Color {
 fn render_detail(frame: &mut Frame, app: &App, now: DateTime<Utc>, area: Rect) {
     let block = Block::bordered().title(" 상세 ");
     match app.selected_node() {
-        Some(n) => frame.render_widget(
-            Paragraph::new(detail_lines(n, now))
-                .block(block)
-                .wrap(Wrap { trim: false }),
-            area,
-        ),
+        Some(n) => {
+            let inner = block.inner(area);
+            let lines = detail_lines(n, now, inner.width.into());
+            let text = Paragraph::new(squeeze(lines, inner.height.into()));
+            frame.render_widget(text.block(block), area);
+        }
         None => frame.render_widget(block, area),
     }
 }
@@ -813,16 +813,43 @@ fn wrap_parts(text: &str, width: usize) -> Vec<(String, bool)> {
     out
 }
 
-/// 상세 패널 내용.
-pub fn detail_lines(n: &Node, now: DateTime<Utc>) -> Vec<Line<'static>> {
-    // 라벨 폭을 4칸으로 맞춘다 ("모델", "MCP", "훅")
-    let field = |label: &str, value: String| {
+/// 상세 패널의 표를 이 폭까지만 넓힌다. 더 넓으면 이름과 숫자가 멀어져 읽기 어렵다.
+const TABLE_W: usize = 44;
+/// 숫자 칸의 폭 ("120.0k", "합계"와 앞 여백).
+const NUM_W: usize = 9;
+
+/// 상세 패널 내용. 항목마다 한 줄이고 줄을 나누지 않아서, 값이 길어져도 아래가 밀리지 않는다.
+pub fn detail_lines(n: &Node, now: DateTime<Utc>, width: usize) -> Vec<Line<'static>> {
+    let dim = Style::new().fg(Color::DarkGray);
+    // 라벨 폭을 4칸으로 맞춘다
+    let value_w = width.saturating_sub(6);
+    let field = |label: &str, value: &str| {
         let pad = " ".repeat(4usize.saturating_sub(label.width()));
         Line::from(vec![
-            Span::styled(format!("{label}{pad}  "), Style::new().fg(Color::DarkGray)),
-            Span::raw(value),
+            Span::styled(format!("{label}{pad}  "), dim),
+            Span::raw(ellipsize(value, value_w)),
         ])
     };
+    let table_w = width.min(TABLE_W);
+    // 이름은 왼쪽, 숫자는 오른쪽 끝에 맞춘다. 이름이 길면 이름을 자른다.
+    let row = |name: Span<'static>, bad: &str, numbers: &[String], style: Style| {
+        let numbers: String = numbers.iter().map(|v| pad_left(v, NUM_W)).collect();
+        let bad = if bad.is_empty() {
+            String::new()
+        } else {
+            format!(" {bad}")
+        };
+        let name_w = table_w.saturating_sub(numbers.width() + bad.width());
+        let text = ellipsize(&name.content, name_w);
+        let gap = " ".repeat(name_w.saturating_sub(text.width()));
+        Line::from(vec![
+            Span::styled(text, name.style),
+            Span::raw(gap),
+            Span::styled(bad, Style::new().fg(Color::Red)),
+            Span::styled(numbers, style),
+        ])
+    };
+    let head = Style::new().add_modifier(Modifier::BOLD);
     let dash = |v: &Option<String>| v.clone().unwrap_or_else(|| "-".into());
     let mut status = status_label(n).to_owned();
     if n.orphan {
@@ -836,35 +863,93 @@ pub fn detail_lines(n: &Node, now: DateTime<Utc>) -> Vec<Line<'static>> {
     let mut lines = Vec::new();
     match n.kind {
         NodeKind::Session => {
-            lines.push(field("제목", dash(&n.title)));
+            lines.push(field("제목", &dash(&n.title)));
             if let Some(p) = &n.project {
-                lines.push(field("폴더", p.clone()));
+                lines.push(field("폴더", &ellipsize_start(p, value_w)));
             }
-            lines.push(field("모델", model));
+            lines.push(field("모델", &model));
             if n.model_history.len() > 1 {
                 let hist: Vec<&str> = n.model_history.iter().map(|m| short_model(m)).collect();
-                lines.push(field("이력", hist.join(" → ")));
+                lines.push(field("이력", &ellipsize_start(&hist.join(" → "), value_w)));
             }
         }
         NodeKind::Subagent => {
-            lines.push(field("모델", model));
-            lines.push(field("역할", dash(&n.agent_type)));
-            lines.push(field("설명", dash(&n.description)));
+            lines.push(field("설명", &dash(&n.description)));
+            lines.push(field("역할", &dash(&n.agent_type)));
+            lines.push(field("모델", &model));
         }
     }
-    lines.push(field("상태", status));
-    lines.push(field("시간", time));
-    if let Some(v) = token_line(&n.tokens) {
-        lines.push(field("토큰", v));
+    lines.push(field("상태", &status));
+    lines.push(field("시간", &time));
+
+    // 하위 서브에이전트까지 더한 값은 자식이 있을 때만 옆 칸에 둔다
+    let own = n.tokens;
+    let all = total_tokens(n);
+    if all != TokenUsage::default() {
+        let with_total = !n.children.is_empty();
+        let columns = |own: String, all: String| {
+            if with_total {
+                vec![own, all]
+            } else {
+                vec![own]
+            }
+        };
+        lines.push(Line::raw(""));
+        let titles = if with_total {
+            vec!["자신".to_owned(), "합계".to_owned()]
+        } else {
+            Vec::new()
+        };
+        lines.push(row(Span::styled("토큰", head), "", &titles, dim));
+        for (label, own, all) in [
+            ("입력", own.input, all.input),
+            ("출력", own.output, all.output),
+            ("캐시 읽기", own.cache_read, all.cache_read),
+            ("캐시 쓰기", own.cache_creation, all.cache_creation),
+        ] {
+            let numbers = columns(format_tokens(own), format_tokens(all));
+            let label = Span::styled(format!("  {label}"), dim);
+            lines.push(row(label, "", &numbers, Style::new()));
+        }
     }
-    // 하위 서브에이전트까지 더한 값
-    if !n.children.is_empty()
-        && let Some(v) = token_line(&total_tokens(n))
-    {
-        lines.push(field("합계", v));
+    for s in activity_sections(&n.activity) {
+        lines.push(Line::raw(""));
+        let label = Span::styled(s.label, head);
+        lines.push(row(label, "", &[s.total.to_string()], dim));
+        for r in s.rows {
+            let name = Span::raw(format!("  {}", r.name));
+            lines.push(row(name, &r.bad, &[r.count.to_string()], Style::new()));
+        }
     }
-    for (label, value) in activity_lines(&n.activity) {
-        lines.push(field(label, value));
+    lines
+}
+
+fn pad_left(text: &str, width: usize) -> String {
+    format!("{}{text}", " ".repeat(width.saturating_sub(text.width())))
+}
+
+/// 폭을 넘으면 앞을 잘라 `…`를 붙인다. 경로처럼 끝이 중요한 글에 쓴다.
+fn ellipsize_start(text: &str, width: usize) -> String {
+    let text = plain(text);
+    if text.width() <= width {
+        return text;
+    }
+    let mut used = 1; // …
+    let tail: Vec<char> = text
+        .chars()
+        .rev()
+        .take_while(|c| {
+            used += c.width().unwrap_or(0);
+            used <= width
+        })
+        .collect();
+    std::iter::once('…').chain(tail.into_iter().rev()).collect()
+}
+
+/// 높이가 모자라면 묶음 사이의 빈 줄부터 뺀다.
+fn squeeze(mut lines: Vec<Line<'static>>, height: usize) -> Vec<Line<'static>> {
+    if lines.len() > height {
+        lines.retain(|l| l.width() > 0);
     }
     lines
 }
@@ -953,7 +1038,7 @@ mod tests {
     fn tokens_show_own_and_subtree_totals() {
         let mut s = Node::new("s", NodeKind::Session);
         let texts = |n: &Node| -> Vec<String> {
-            detail_lines(n, Utc::now())
+            detail_lines(n, Utc::now(), 40)
                 .iter()
                 .map(ToString::to_string)
                 .collect()
@@ -966,9 +1051,23 @@ mod tests {
         s.children.push(a);
         let lines = texts(&s);
         let find = |label: &str| lines.iter().find(|l| l.starts_with(label)).unwrap();
-        assert!(find("토큰").contains("출력 1.5k"));
-        assert!(find("합계").contains("출력 2.0k"));
-        assert!(!texts(&s.children[0]).iter().any(|l| l.starts_with("합계")));
+        // 자신과 합계가 오른쪽에 맞춰 나란히 나온다
+        assert!(find("토큰").ends_with("     자신     합계"));
+        assert!(find("  출력").ends_with("     1.5k     2.0k"));
+        assert!(!texts(&s.children[0]).concat().contains("합계"));
+
+        // 값이 아무리 길어도 줄 수는 그대로고 폭을 넘지 않는다
+        let count = lines.len();
+        s.title = Some("아주 긴 제목 ".repeat(20));
+        s.project = Some(format!("C:\\{}\\api", "deep\\".repeat(30)));
+        s.tokens.output = 123_456_789;
+        s.activity.tools.insert("mcp_".repeat(30), 1_234_567);
+        let long = detail_lines(&s, Utc::now(), 40);
+        // 폴더 한 줄, 도구 묶음 세 줄(빈 줄 포함)
+        assert_eq!(long.len(), count + 4);
+        assert!(long.iter().all(|l| l.width() <= 40));
+        assert!(long[1].to_string().ends_with("\\api"));
+        assert_eq!(squeeze(long, 5).len(), count + 4 - 2);
 
         // 요약은 좁아도 잘리지 않게 줄을 나눈다
         let summary: Vec<String> = summary_lines(&session_stats(&s, Utc::now()), 20)
@@ -1302,10 +1401,10 @@ mod tests {
                 .insert("get".into(), 1);
         }
         app.handle_key(Key::Down);
-        let screen = draw(&app, 100, 14);
+        let screen = draw(&app, 100, 18);
         let all = squash(&screen);
-        assert!(all.contains("도구Bash3"), "{screen:#?}");
-        assert!(all.contains("MCPfigma:get1"), "{screen:#?}");
+        assert!(all.contains("Bash3"), "{screen:#?}");
+        assert!(all.contains("figma·get1"), "{screen:#?}");
         assert!(!all.contains("스킬"));
     }
 
