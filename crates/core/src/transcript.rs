@@ -2,7 +2,7 @@ use std::collections::HashSet;
 
 use chrono::{DateTime, Utc};
 
-use crate::model::{Activity, TokenUsage};
+use crate::model::{Activity, Cost, TokenUsage};
 use crate::prompt;
 use crate::record::{HookOutcome, LineFacts, split_mcp};
 
@@ -26,6 +26,9 @@ pub struct Transcript {
     pub tokens: TokenUsage,
     /// 마지막 응답이나 압축 뒤의 컨텍스트 크기
     pub context: Option<u64>,
+    pub cost: Option<Cost>,
+    /// PR 주소(중복 없음). 최근에 나온 것이 마지막.
+    pub prs: Vec<String>,
     pub activity: Activity,
     /// 마지막 대화가 사용자 중단으로 끝났다. 이후 응답이나 새 질문이 오면 풀린다.
     pub interrupted: bool,
@@ -52,6 +55,19 @@ impl Transcript {
         }
         if let Some(size) = f.compacted_to {
             self.context = Some(size);
+        }
+        // 세션을 이어서 열 때는 0이 적히기도 한다
+        if let Some(cost) = f.cost.filter(|c| c.usd > 0.0) {
+            self.cost = Some(cost);
+        } else if f.model.is_some()
+            && let Some(cost) = &mut self.cost
+        {
+            // 비용은 세션을 끝낼 때만 적히므로, 이어서 쓴 만큼은 아직 빠져 있다
+            cost.partial = true;
+        }
+        if let Some(url) = f.pr_url {
+            self.prs.retain(|u| *u != url);
+            self.prs.push(url);
         }
         // 오류 안내 같은 가짜 응답은 모델이 없고 사용량이 0이다
         if f.model.is_some()
@@ -255,6 +271,41 @@ mod tests {
             ..LineFacts::default()
         });
         assert_eq!(t.context, Some(50));
+    }
+
+    #[test]
+    fn cost_is_partial_while_a_session_goes_on() {
+        let mut t = Transcript::default();
+        let cost = |usd| LineFacts {
+            cost: Some(Cost {
+                usd,
+                partial: false,
+            }),
+            ..LineFacts::default()
+        };
+        let seen = |t: &Transcript| t.cost.map(|c| (c.usd, c.partial));
+        t.apply(assistant(1, "claude-opus-5-5", "m1"));
+        assert_eq!(seen(&t), None);
+        t.apply(cost(6.5));
+        assert_eq!(seen(&t), Some((6.5, false)));
+        t.apply(cost(0.0));
+        assert_eq!(seen(&t), Some((6.5, false)));
+        t.apply(assistant(2, "claude-opus-5-5", "m2"));
+        assert_eq!(seen(&t), Some((6.5, true)));
+        t.apply(cost(15.4));
+        assert_eq!(seen(&t), Some((15.4, false)));
+    }
+
+    #[test]
+    fn prs_are_unique_and_latest_last() {
+        let mut t = Transcript::default();
+        for url in ["a", "b", "a", "a"] {
+            t.apply(LineFacts {
+                pr_url: Some(url.into()),
+                ..LineFacts::default()
+            });
+        }
+        assert_eq!(t.prs, ["b", "a"]);
     }
 
     #[test]

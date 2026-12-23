@@ -2,7 +2,7 @@ use chrono::{DateTime, Duration, Utc};
 
 use std::collections::BTreeMap;
 
-use crate::model::{Activity, Node, Status, TokenUsage};
+use crate::model::{Activity, Cost, Node, Status, TokenUsage};
 
 /// "claude-opus-5-5" → "opus". 알파벳이 들어간 첫 조각을 쓴다.
 pub fn short_model(model: &str) -> &str {
@@ -189,6 +189,14 @@ pub fn format_tokens(n: u64) -> String {
     } else {
         format!("{:.1}M", n as f64 / 1e6)
     }
+}
+
+/// 상세 패널에 보여주는 PR 수. 최근 것부터 보여준다.
+pub const PR_ROWS: usize = 3;
+
+/// "$15.38". 빠진 비용이 있으면 "$15.38 이상".
+pub fn format_cost(c: &Cost) -> String {
+    format!("${:.2}{}", c.usd, if c.partial { " 이상" } else { "" })
 }
 
 /// "입력 1.2k · 출력 45.3k · 캐시 읽기 3.4M · 캐시 쓰기 120.0k". 쓴 것이 없으면 None.

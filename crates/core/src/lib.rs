@@ -21,6 +21,6 @@ mod testutil;
 /// 이 환경 변수가 있으면 TUI와 데스크톱 앱 모두 새 버전을 확인하지 않는다.
 pub const NO_UPDATE_ENV: &str = "AGENTREE_NO_UPDATE";
 
-pub use model::{Event, Node, NodeKind, Snapshot, Status, TokenUsage};
+pub use model::{Cost, Event, Node, NodeKind, Snapshot, Status, TokenUsage};
 pub use multi::start_all;
 pub use watch::{WatchError, Watcher, start, start_with_root};

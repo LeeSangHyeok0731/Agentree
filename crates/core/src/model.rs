@@ -42,6 +42,14 @@ impl TokenUsage {
     }
 }
 
+/// 세션에 쓴 비용(서브에이전트 포함).
+#[derive(Debug, Clone, Copy, PartialEq, Serialize)]
+pub struct Cost {
+    pub usd: f64,
+    /// 빠진 비용이 있어 실제로는 더 많다
+    pub partial: bool,
+}
+
 /// 훅 실행 결과별 횟수.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize)]
 pub struct HookCount {
@@ -84,6 +92,10 @@ pub struct Node {
     pub tokens: TokenUsage,
     /// 마지막 응답 때의 컨텍스트 크기(토큰). 아직 응답이 없으면 `None`.
     pub context: Option<u64>,
+    /// Claude Code가 세션을 끝낼 때 적은 비용. 적힌 적이 없으면 `None`.
+    pub cost: Option<Cost>,
+    /// 세션에서 만들거나 다룬 PR의 주소. 최근 것이 마지막.
+    pub prs: Vec<String>,
     pub activity: Activity,
     pub orphan: bool,
     pub children: Vec<Node>,
@@ -106,6 +118,8 @@ impl Node {
             last_active_at: None,
             tokens: TokenUsage::default(),
             context: None,
+            cost: None,
+            prs: Vec::new(),
             activity: Activity::default(),
             orphan: false,
             children: Vec::new(),
@@ -129,6 +143,8 @@ impl Node {
             last_active_at: self.last_active_at,
             tokens: self.tokens,
             context: self.context,
+            cost: self.cost,
+            prs: self.prs.clone(),
             activity: self.activity.clone(),
             orphan: self.orphan,
             children: Vec::new(),

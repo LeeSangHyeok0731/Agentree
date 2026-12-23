@@ -4,7 +4,7 @@ use chrono::{DateTime, Utc};
 use serde::de::{DeserializeSeed, Deserializer, Error, IgnoredAny, MapAccess, SeqAccess, Visitor};
 use serde_json::{Map, Value};
 
-use crate::model::TokenUsage;
+use crate::model::{Cost, TokenUsage};
 
 /// Agent(서브에이전트 실행) 도구의 이름. 예전 버전은 "Task"였다.
 pub const AGENT_TOOL_NAMES: &[&str] = &["Agent", "Task"];
@@ -31,6 +31,10 @@ pub struct LineFacts {
     pub usage: Option<TokenUsage>,
     /// 컨텍스트를 압축한 뒤 남은 토큰
     pub compacted_to: Option<u64>,
+    /// 세션이 끝날 때 적히는 누적 비용
+    pub cost: Option<Cost>,
+    /// 세션에서 만들거나 다룬 PR의 주소
+    pub pr_url: Option<String>,
     /// 호출한 도구 이름 (Skill 제외)
     pub tool_uses: Vec<String>,
     /// Skill 도구로 부른 스킬 이름
@@ -65,7 +69,16 @@ impl Part {
             (Part::Message, "usage") => Some(Part::Usage),
             (Part::Message, "content") => Some(Part::Content),
             (Part::Content, "input") => Some(Part::Input),
-            (Part::Line, "type" | "timestamp" | "cwd" | "aiTitle")
+            (
+                Part::Line,
+                "type"
+                | "timestamp"
+                | "cwd"
+                | "aiTitle"
+                | "prUrl"
+                | "totalCostUSD"
+                | "hasUnknownModelCost",
+            )
             | (Part::Message, "model" | "id")
             | (
                 Part::Usage,
@@ -182,6 +195,16 @@ fn facts(v: &Value) -> Option<LineFacts> {
         Some("assistant") => parse_assistant(v, &mut f),
         Some("user") => parse_user(v, &mut f),
         Some("attachment") => parse_hook(v, &mut f),
+        Some("cost-state") => {
+            f.cost = v
+                .get("totalCostUSD")
+                .and_then(Value::as_f64)
+                .map(|usd| Cost {
+                    usd,
+                    partial: v.get("hasUnknownModelCost").and_then(Value::as_bool) == Some(true),
+                });
+        }
+        Some("pr-link") => f.pr_url = str_field(v, "prUrl").filter(|u| is_web_url(u)),
         Some("system") => {
             f.compacted_to = v
                 .pointer("/compactMetadata/postTokens")
@@ -190,6 +213,16 @@ fn facts(v: &Value) -> Option<LineFacts> {
         _ => {}
     }
     Some(f)
+}
+
+/// 브라우저로 열어도 되는 주소인지. 기록에는 무엇이든 들어 있을 수 있다.
+fn is_web_url(url: &str) -> bool {
+    url.strip_prefix("https://").is_some_and(|rest| {
+        !rest.is_empty()
+            && rest
+                .chars()
+                .all(|c| c.is_ascii_alphanumeric() || "-._~/:?#=&%+".contains(c))
+    })
 }
 
 fn str_field(v: &Value, key: &str) -> Option<String> {
@@ -293,6 +326,8 @@ mod tests {
             r#"{"type":"user","toolUseResult":{"content":"big"},"message":{"content":[{"type":"tool_result","tool_use_id":"t","content":[{"type":"text","text":"안 씀"}]},{"type":"text","text":"씀"}]}}"#,
             r#"{"type":"attachment","attachment":{"type":"hook_success","hookEvent":"Stop","stdout":"x"}}"#,
             r#"{"type":"ai-title","aiTitle":"제목"}"#,
+            r#"{"type":"cost-state","totalCostUSD":1.5,"hasUnknownModelCost":true,"modelUsage":{"m":{"costUSD":1.5}}}"#,
+            r#"{"type":"pr-link","prNumber":7,"prUrl":"https://github.com/o/r/pull/7"}"#,
             r#"{"type":"system","subtype":"compact_boundary","compactMetadata":{"preTokens":9,"postTokens":5}}"#,
             // 자리마다 다른 형식이 와도 오류가 아니라 값이 없는 것으로 본다
             r#"{"type":1,"cwd":["x"],"timestamp":{},"message":[{"content":"x"}]}"#,
@@ -314,7 +349,7 @@ mod tests {
             (f.agent_calls, f.skills),
             (vec!["t".into()], vec!["k".into()])
         );
-        assert_eq!(parse_line(lines[5]).unwrap().compacted_to, Some(5));
+        assert_eq!(parse_line(lines[7]).unwrap().compacted_to, Some(5));
         assert!(!read_used(lines[2]).unwrap().to_string().contains("안 씀"));
     }
 
@@ -386,6 +421,31 @@ mod tests {
             Some(("PostToolUse".into(), HookOutcome::Blocked))
         );
         assert_eq!(hook("hook_additional_context"), None);
+    }
+
+    #[test]
+    fn cost_and_pr_links() {
+        let f = parse_line(r#"{"type":"cost-state","totalCostUSD":3}"#).unwrap();
+        let cost = Cost {
+            usd: 3.0,
+            partial: false,
+        };
+        assert_eq!(f.cost, Some(cost));
+        let pr = |url: &str| {
+            let line = serde_json::json!({"type":"pr-link","prUrl":url}).to_string();
+            parse_line(&line).unwrap().pr_url
+        };
+        let url = "https://github.com/o/r/pull/7";
+        assert_eq!(pr(url).as_deref(), Some(url));
+        for bad in [
+            "file:///c:/x.exe",
+            "http://a",
+            "https://",
+            "https://a b",
+            "https://a\"&x",
+        ] {
+            assert_eq!(pr(bad), None, "{bad}");
+        }
     }
 
     #[test]

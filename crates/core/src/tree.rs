@@ -159,6 +159,8 @@ fn fill_from_transcript(n: &mut Node, t: &Transcript) {
     n.last_active_at = t.last_active_at;
     n.tokens = t.tokens;
     n.context = t.context;
+    n.cost = t.cost;
+    n.prs.clone_from(&t.prs);
     n.activity = t.activity.clone();
 }
 
