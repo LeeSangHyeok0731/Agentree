@@ -195,7 +195,7 @@ export function headerHtml(project: string, v: View, onTop: boolean, notify = fa
     `<span class="buttons">` +
     `<button id="btn-mode" title="보기 바꾸기 (v)">${MODE_LABEL[v.mode]}</button>` +
     `<button id="btn-active">${v.activeOnly ? "활성만" : "전체"}</button>` +
-    `<button id="btn-all" class="${all ? "on" : ""}" title="켜져 있는 모든 프로젝트 보기 (p)">🗂</button>` +
+    `<button id="btn-all" class="${all ? "on" : ""}" title="켜져 있는 모든 프로젝트 보기 (p)">🗂️</button>` +
     `<button id="btn-top" class="${onTop ? "on" : ""}">📌</button>` +
     `<button id="btn-notify" class="${notify ? "on" : ""}" title="입력 대기 알림 (n)">🔔</button>` +
     `<button id="btn-check" title="업데이트 확인">⟳</button>` +
