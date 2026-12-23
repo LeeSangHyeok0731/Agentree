@@ -181,13 +181,18 @@ fn section(label: &'static str, mut rows: Vec<SectionRow>) -> Section {
 
 /// 1000 미만은 그대로, 그 이상은 "12.3k", "4.5M".
 pub fn format_tokens(n: u64) -> String {
+    // 소수 서식은 딱 절반인 값을 언어마다 다르게 반올림하므로, 0.1 단위의 정수로 반올림한다
+    let tenths = |unit: u64| {
+        let t = n / (unit / 10) + u64::from(n % (unit / 10) >= unit / 20);
+        format!("{}.{}", t / 10, t % 10)
+    };
     // 반올림해서 "1000.0k"가 되는 값부터 M으로 적는다
     if n < 1_000 {
         n.to_string()
     } else if n < 999_950 {
-        format!("{:.1}k", n as f64 / 1e3)
+        tenths(1_000) + "k"
     } else {
-        format!("{:.1}M", n as f64 / 1e6)
+        tenths(1_000_000) + "M"
     }
 }
 
@@ -196,7 +201,8 @@ pub const PR_ROWS: usize = 3;
 
 /// "$15.38". 빠진 비용이 있으면 "$15.38 이상".
 pub fn format_cost(c: &Cost) -> String {
-    format!("${:.2}{}", c.usd, if c.partial { " 이상" } else { "" })
+    let usd = (c.usd * 100.0).round() / 100.0;
+    format!("${usd:.2}{}", if c.partial { " 이상" } else { "" })
 }
 
 /// "입력 1.2k · 출력 45.3k · 캐시 읽기 3.4M · 캐시 쓰기 120.0k". 쓴 것이 없으면 None.

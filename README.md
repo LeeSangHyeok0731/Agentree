@@ -142,6 +142,7 @@ Rust(rustup이 `rust-toolchain.toml`의 버전을 알아서 설치합니다)와 
 | `crates/desktop` | Tauri 데스크톱 앱(Rust 쪽)과 설치 파일 설정 |
 | `desktop-ui` | 데스크톱 앱 화면(TypeScript) |
 | `site` | 다운로드 사이트(Next.js) |
+| `testdata` | Rust와 TypeScript 양쪽에 있는 규칙이 같은지 맞춰 보는 예제. `crates/core/src/parity.rs`가 만듭니다 |
 | `scripts/dev` | 개발 실행 명령(`./dev`) |
 | `scripts/clean-target` | 버전이 바뀌면 `target`에 남은 이전 빌드 결과물을 지우는 스크립트. 앱 버전이 바뀌면 우리 크레이트만, Rust 버전이 바뀌면 설치 파일(`release/bundle`)과 개발 로그를 뺀 전부를 지웁니다. Claude Code를 시작할 때 자동으로 돌고(`.claude/settings.json`), `node scripts/clean-target`으로 직접 돌릴 수도 있습니다 |
 

@@ -16,6 +16,8 @@ pub mod tree;
 pub mod watch;
 
 #[cfg(test)]
+mod parity;
+#[cfg(test)]
 mod testutil;
 
 /// 이 환경 변수가 있으면 TUI와 데스크톱 앱 모두 새 버전을 확인하지 않는다.

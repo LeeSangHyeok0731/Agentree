@@ -121,7 +121,7 @@ export function sampleConversation(): Entry[] {
     e("tool_call", "mcp__github__search_code", "repo:sample login", 5),
     e("tool_result", "mcp__github__search_code", "권한이 없습니다.", 6, true),
     e("hook", "PreToolUse:Bash", "실패: exit 127", 7),
-    e("compact", "", "컨텍스트 압축 367.1k → 70.7k", 8),
+    e("compact", "", "컨텍스트 압축 367.2k → 70.7k", 8),
     e("assistant", "", "로그인은 src/auth/login.ts에서 시작해 session.ts로 세션을 만듭니다.\n화면은 Login.tsx입니다.", 9),
   ];
 }

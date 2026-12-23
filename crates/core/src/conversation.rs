@@ -468,7 +468,7 @@ not json
         let es = Reader::open(&p).unwrap().entries();
         assert!(es.iter().all(|e| e.kind == EntryKind::Compact));
         let texts: Vec<&str> = es.iter().map(|e| e.text.as_str()).collect();
-        assert_eq!(texts, ["컨텍스트 압축 367.1k → 70.7k", "컨텍스트 압축"]);
+        assert_eq!(texts, ["컨텍스트 압축 367.2k → 70.7k", "컨텍스트 압축"]);
     }
 
     #[test]
