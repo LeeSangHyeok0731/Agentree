@@ -147,7 +147,7 @@ npm run tauri -- build --no-bundle         # 설치 파일 없이 실행 파일�
 git tag v0.2.0 && git push origin v0.2.0
 ```
 
-릴리스 빌드는 업데이트 파일을 서명하고 `latest.json`도 함께 올립니다. 앱은 `releases/latest/download/latest.json`을 확인하는데, 이 주소는 공개된 Release만 가리킵니다. 그래서 **초안을 공개하는 순간 업데이트가 나갑니다.**
+설치 파일은 서명 키 없이 빌드하고, 별도의 `release` job이 서명해서 `latest.json`과 함께 올립니다. 서명 키는 이 job만 씁니다(GitHub Environment `release`). 앱은 `releases/latest/download/latest.json`을 확인하는데, 이 주소는 공개된 Release만 가리킵니다. 그래서 **초안을 공개하는 순간 업데이트가 나갑니다.**
 
 서명 키:
 - 공개키는 `tauri.conf.json`의 `plugins.updater.pubkey`에 있습니다.

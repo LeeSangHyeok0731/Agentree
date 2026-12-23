@@ -15,8 +15,7 @@ jobs:
 
   build:
     needs: ci
-    permissions:
-      contents: write # 초안 Release에 파일을 올린다
+    # 의존성의 빌드 스크립트가 도는 곳이라 서명 키도 쓰기 권한도 주지 않는다
     name: build (${{ matrix.os }})
     strategy:
       fail-fast: false
@@ -63,96 +62,90 @@ jobs:
           package-manager-cache: false
 
       # 앱을 빌드하고, beforeBundleCommand로 CLI도 함께 빌드해 설치 파일에 넣는다
-      # 업데이트 파일(.sig) 서명에 쓰는 키. 공개키는 tauri.conf.json에 있다.
       - name: 설치 파일 빌드
         working-directory: desktop-ui
-        env:
-          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
-          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
         run: |
           npm ci
           npm run tauri build
 
-      - name: CLI 단독 압축 파일
+      # 압축 파일은 직접 내려받는 용도, 압축하지 않은 실행 파일은 TUI가 스스로 업데이트할 때 받는 용도
+      - name: 올릴 파일 모으기
         run: |
           mkdir -p dist
           name="agentree-$VERSION-${{ matrix.platform }}"
           if [ "$RUNNER_OS" = "Windows" ]; then
             7z a "dist/$name.zip" ./target/release/agentree.exe
+            cp target/release/agentree.exe "dist/$name.exe"
+            cp target/release/bundle/nsis/*-setup.exe dist/
           else
             tar -czf "dist/$name.tar.gz" -C target/release agentree
+            cp target/release/agentree "dist/$name"
+            cp target/release/bundle/deb/*.deb target/release/bundle/appimage/*.AppImage dist/
           fi
+          ls -l dist
 
-      # TUI가 스스로 업데이트할 때 받는 실행 파일. 앱 업데이트와 같은 키로 서명한다.
-      - name: CLI 업데이트용 실행 파일 서명
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: dist-${{ matrix.platform }}
+          if-no-files-found: error
+          path: dist/
+
+  # 서명 키를 쓰는 유일한 job. 빌드한 코드는 여기서 실행하지 않는다.
+  # 앱이 확인하는 releases/latest/download/latest.json은 공개된 Release만 가리키므로
+  # 초안을 공개해야 업데이트가 나간다.
+  release:
+    needs: build
+    environment: release
+    permissions:
+      contents: write # 초안 Release에 파일을 올린다
+    runs-on: ubuntu-22.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          package-manager-cache: false
+
+      - name: 서명 도구 설치 (설치 스크립트는 실행하지 않는다)
+        working-directory: desktop-ui
+        run: npm ci --ignore-scripts
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: dist-*
+          merge-multiple: true
+          path: dist
+
+      # 앱 업데이트와 TUI 자기 업데이트가 받는 파일. 공개키는 tauri.conf.json에 있다.
+      - name: 업데이트 파일 서명
+        working-directory: desktop-ui
         env:
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
         run: |
-          name="agentree-$VERSION-${{ matrix.platform }}"
-          if [ "$RUNNER_OS" = "Windows" ]; then
-            bin="dist/$name.exe"
-            cp target/release/agentree.exe "$bin"
-          else
-            bin="dist/$name"
-            cp target/release/agentree "$bin"
-          fi
-          (cd desktop-ui && npx tauri signer sign "../$bin")
-          test -s "$bin.sig"
-
-      - uses: softprops/action-gh-release@76df9a0d4636bcedaa4271df5a97749b18adabf5 # v3.0.6
-        with:
-          draft: true
-          name: Agentree ${{ github.ref_name }}
-          files: |
-            target/release/bundle/nsis/*-setup.exe
-            target/release/bundle/deb/*.deb
-            target/release/bundle/appimage/*.AppImage
-            dist/*
-
-      # 자동 업데이트용 서명. latest.json을 만드는 job이 읽는다.
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: sig-${{ matrix.platform }}
-          if-no-files-found: error
-          path: |
-            target/release/bundle/nsis/*-setup.exe.sig
-            target/release/bundle/appimage/*.AppImage.sig
-            dist/*.sig
-
-  # 앱이 확인하는 latest.json. releases/latest/download/latest.json은 공개된 Release만 가리키므로
-  # 초안을 공개해야 업데이트가 나간다.
-  latest-json:
-    needs: build
-    permissions:
-      contents: write # 초안 Release에 latest.json을 올린다
-    runs-on: ubuntu-22.04
-    timeout-minutes: 10
-    steps:
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          pattern: sig-*
-          merge-multiple: true
-          path: sig
+          for f in ../dist/*-setup.exe ../dist/*.AppImage ../dist/*-x86_64-windows.exe ../dist/*-x86_64-linux; do
+            ./node_modules/.bin/tauri signer sign --app-version "${GITHUB_REF_NAME#v}" "$f"
+            test -s "$f.sig"
+          done
 
       - name: latest.json 만들기
         env:
           REPO: ${{ github.repository }}
           TAG: ${{ github.ref_name }}
         run: |
-          ls -laR sig
           node - <<'JS'
           const fs = require("fs");
-          const path = require("path");
           const { REPO, TAG } = process.env;
-          // upload-artifact가 nsis/, appimage/ 하위 폴더를 그대로 남기므로 재귀로 찾는다
-          const files = fs.readdirSync("sig", { recursive: true }).map(String);
+          const files = fs.readdirSync("dist");
           const pick = (suffix) => {
             const sig = files.find((f) => f.endsWith(suffix + ".sig"));
             if (!sig) throw new Error(`${suffix}.sig 가 없습니다`);
-            const asset = path.basename(sig).slice(0, -".sig".length);
+            const asset = sig.slice(0, -".sig".length);
             return {
-              signature: fs.readFileSync(`sig/${sig}`, "utf8").trim(),
+              signature: fs.readFileSync(`dist/${sig}`, "utf8").trim(),
               url: `https://github.com/${REPO}/releases/download/${TAG}/${asset}`,
             };
           };
@@ -176,4 +169,6 @@ jobs:
         with:
           draft: true
           name: Agentree ${{ github.ref_name }}
-          files: latest.json
+          files: |
+            dist/*
+            latest.json

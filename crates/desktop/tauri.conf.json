@@ -43,8 +43,7 @@
       "icons/32x32.png"
     ],
     "shortDescription": "Claude Code 세션과 서브에이전트를 실시간 트리로 보여주는 도구",
-    "category": "DeveloperTool",
-    "createUpdaterArtifacts": true
+    "category": "DeveloperTool"
   },
   "plugins": {
     "updater": {
