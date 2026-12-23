@@ -33,7 +33,22 @@ pub enum WatchError {
 /// 살아 있는 동안 감시가 계속된다. drop하면 감시 스레드도 끝난다.
 /// 감시 스레드는 약한 참조만 들고 있어서, 이것이 drop되면 파일 감시도 닫힌다.
 pub struct Watcher {
-    _fs: Arc<Mutex<notify::RecommendedWatcher>>,
+    _alive: Alive,
+}
+
+#[expect(dead_code, reason = "drop될 때 감시를 끝내려고 들고만 있는다")]
+enum Alive {
+    Folder(Arc<Mutex<notify::RecommendedWatcher>>),
+    /// 여러 폴더를 묶은 감시(`multi`). 닫히면 묶음이 끝난다.
+    Group(Sender<()>),
+}
+
+impl Watcher {
+    pub(crate) fn group(stop: Sender<()>) -> Watcher {
+        Watcher {
+            _alive: Alive::Group(stop),
+        }
+    }
 }
 
 /// `~/.claude/projects`를 기준으로 project_dir의 세션을 감시한다.
@@ -81,7 +96,10 @@ pub fn start_with_root(
     let initial = snapshot.clone();
     let weak = Arc::downgrade(&fs);
     thread::spawn(move || worker(fs_rx, tx, store, initial, ctx, weak));
-    Ok((Watcher { _fs: fs }, snapshot, rx))
+    let watcher = Watcher {
+        _alive: Alive::Folder(fs),
+    };
+    Ok((watcher, snapshot, rx))
 }
 
 /// 감시 스레드가 필요로 하는 고정 정보.

@@ -40,6 +40,12 @@ pub fn plain(text: &str) -> String {
         .collect()
 }
 
+/// 세션이 속한 폴더의 이름(경로의 마지막 부분). 여러 폴더를 함께 볼 때만 있다.
+pub fn project_name(node: &Node) -> Option<&str> {
+    let path = node.project.as_deref()?;
+    path.rsplit(['/', '\\']).find(|p| !p.is_empty())
+}
+
 /// 상세 패널용 상태 이름.
 pub fn status_label(node: &Node) -> &'static str {
     if node.waiting {
@@ -154,6 +160,16 @@ fn counts(m: &BTreeMap<String, u32>) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn project_name_is_the_last_folder() {
+        let mut n = Node::new("s", NodeKind::Session);
+        assert_eq!(project_name(&n), None);
+        for (path, want) in [("C:\\work\\앱\\", "앱"), ("/home/me/api", "api")] {
+            n.project = Some(path.into());
+            assert_eq!(project_name(&n), Some(want));
+        }
+    }
     use crate::model::NodeKind;
     use chrono::TimeZone;
 

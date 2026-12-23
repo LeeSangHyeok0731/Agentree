@@ -62,6 +62,8 @@ pub struct Activity {
 pub struct Node {
     pub id: String,
     pub kind: NodeKind,
+    /// 여러 폴더를 함께 볼 때 세션이 속한 폴더. 폴더 하나만 볼 때와 서브에이전트는 `None`.
+    pub project: Option<String>,
     pub model: Option<String>,
     pub model_history: Vec<String>,
     pub title: Option<String>,
@@ -83,6 +85,7 @@ impl Node {
         Node {
             id: id.into(),
             kind,
+            project: None,
             model: None,
             model_history: Vec::new(),
             title: None,
@@ -104,6 +107,7 @@ impl Node {
         Node {
             id: self.id.clone(),
             kind: self.kind,
+            project: self.project.clone(),
             model: self.model.clone(),
             model_history: self.model_history.clone(),
             title: self.title.clone(),

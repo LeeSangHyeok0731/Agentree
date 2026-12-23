@@ -5,6 +5,7 @@ pub mod live;
 pub mod locate;
 pub mod meta;
 pub mod model;
+pub mod multi;
 pub mod record;
 pub mod stats;
 pub mod store;
@@ -20,4 +21,5 @@ mod testutil;
 pub const NO_UPDATE_ENV: &str = "AGENTREE_NO_UPDATE";
 
 pub use model::{Event, Node, NodeKind, Snapshot, Status, TokenUsage};
+pub use multi::start_all;
 pub use watch::{WatchError, Watcher, start, start_with_root};

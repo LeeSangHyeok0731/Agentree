@@ -43,6 +43,8 @@ struct Record {
     pid: u32,
     session_id: String,
     #[serde(default)]
+    cwd: Option<String>,
+    #[serde(default)]
     proc_start: Option<serde_json::Value>,
     #[serde(default)]
     status: Option<serde_json::Value>,
@@ -59,15 +61,44 @@ pub fn live_sessions() -> Option<Live> {
     read_live(&default_sessions_dir()?, process_alive)
 }
 
-/// `dir`의 `*.json`을 읽어, `alive(pid, 생성 시각, 파일을 마지막으로 쓴 시각)`이 참인
-/// 세션 id를 모은다.
-/// 읽거나 해석할 수 없는 파일은 건너뛴다.
-pub fn read_live(
-    dir: &Path,
-    alive: impl Fn(u32, Option<u64>, Option<SystemTime>) -> bool,
-) -> Option<Live> {
-    let entries = std::fs::read_dir(dir).ok()?;
+/// 살아 있는 Claude Code 프로세스를 실행한 폴더들(중복 없음). 알 수 없으면 비어 있다.
+pub fn live_projects() -> Vec<String> {
+    default_sessions_dir()
+        .and_then(|dir| read_projects(&dir, process_alive))
+        .unwrap_or_default()
+}
+
+fn read_projects(dir: &Path, alive: impl Alive) -> Option<Vec<String>> {
+    let mut cwds: Vec<String> = records(dir, alive)?
+        .into_iter()
+        .filter_map(|r| r.cwd)
+        .filter(|c| !c.is_empty())
+        .collect();
+    cwds.sort();
+    cwds.dedup();
+    Some(cwds)
+}
+
+/// pid, 생성 시각, 세션 파일을 마지막으로 쓴 시각으로 프로세스가 살아 있는지 답한다.
+pub trait Alive: Fn(u32, Option<u64>, Option<SystemTime>) -> bool {}
+impl<F: Fn(u32, Option<u64>, Option<SystemTime>) -> bool> Alive for F {}
+
+/// `dir`의 `*.json`을 읽어, `alive`가 참인 세션 id를 모은다.
+pub fn read_live(dir: &Path, alive: impl Alive) -> Option<Live> {
     let mut out = Live::new();
+    for rec in records(dir, alive)? {
+        let turn = Turn::parse(rec.status.as_ref().and_then(|s| s.as_str()));
+        out.entry(rec.session_id)
+            .and_modify(|t| *t = turn.min(*t))
+            .or_insert(turn);
+    }
+    Some(out)
+}
+
+/// 살아 있는 프로세스의 세션 파일 내용. 읽거나 해석할 수 없는 파일은 건너뛴다.
+fn records(dir: &Path, alive: impl Alive) -> Option<Vec<Record>> {
+    let entries = std::fs::read_dir(dir).ok()?;
+    let mut out = Vec::new();
     for entry in entries.flatten() {
         let path = entry.path();
         if path.extension().and_then(|e| e.to_str()) != Some("json") {
@@ -85,10 +116,7 @@ pub fn read_live(
         let written = entry.metadata().and_then(|m| m.modified()).ok();
         let started = rec.proc_start.as_ref().and_then(as_u64);
         if alive(rec.pid, started, written) {
-            let turn = Turn::parse(rec.status.as_ref().and_then(|s| s.as_str()));
-            out.entry(rec.session_id)
-                .and_modify(|t| *t = turn.min(*t))
-                .or_insert(turn);
+            out.push(rec);
         }
     }
     Some(out)
@@ -274,6 +302,22 @@ mod tests {
         ] {
             assert_eq!(live[id], want, "{id}");
         }
+    }
+
+    #[test]
+    fn lists_folders_of_live_sessions_once() {
+        let tmp = tempfile::tempdir().unwrap();
+        let d = tmp.path();
+        for (pid, cwd) in [(1, "/b"), (2, "/a"), (3, "/b"), (4, "/dead"), (5, "")] {
+            write(
+                d,
+                &format!("{pid}.json"),
+                &format!(r#"{{"pid":{pid},"sessionId":"s{pid}","cwd":"{cwd}"}}"#),
+            );
+        }
+        write(d, "6.json", r#"{"pid":6,"sessionId":"old"}"#);
+        let got = read_projects(d, |pid, _: Option<u64>, _: Option<SystemTime>| pid != 4);
+        assert_eq!(got, Some(vec!["/a".to_owned(), "/b".to_owned()]));
     }
 
     #[test]
