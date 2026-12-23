@@ -2,7 +2,7 @@ use chrono::{DateTime, Duration, Utc};
 
 use std::collections::BTreeMap;
 
-use crate::model::{Activity, Node, Status};
+use crate::model::{Activity, Node, Status, TokenUsage};
 
 /// "claude-opus-5-5" → "opus". 알파벳이 들어간 첫 조각을 쓴다.
 pub fn short_model(model: &str) -> &str {
@@ -110,6 +110,32 @@ pub fn activity_lines(a: &Activity) -> Vec<(&'static str, String)> {
     out
 }
 
+/// 1000 미만은 그대로, 그 이상은 "12.3k", "4.5M".
+pub fn format_tokens(n: u64) -> String {
+    // 반올림해서 "1000.0k"가 되는 값부터 M으로 적는다
+    if n < 1_000 {
+        n.to_string()
+    } else if n < 999_950 {
+        format!("{:.1}k", n as f64 / 1e3)
+    } else {
+        format!("{:.1}M", n as f64 / 1e6)
+    }
+}
+
+/// "입력 1.2k · 출력 45.3k · 캐시 읽기 3.4M · 캐시 쓰기 120.0k". 쓴 것이 없으면 None.
+pub fn token_line(t: &TokenUsage) -> Option<String> {
+    (*t != TokenUsage::default()).then(|| {
+        [
+            ("입력", t.input),
+            ("출력", t.output),
+            ("캐시 읽기", t.cache_read),
+            ("캐시 쓰기", t.cache_creation),
+        ]
+        .map(|(label, n)| format!("{label} {}", format_tokens(n)))
+        .join(" · ")
+    })
+}
+
 fn counts(m: &BTreeMap<String, u32>) -> String {
     let mut v: Vec<_> = m.iter().collect();
     v.sort_by(|a, b| b.1.cmp(a.1).then_with(|| a.0.cmp(b.0)));
@@ -124,6 +150,33 @@ mod tests {
     use super::*;
     use crate::model::NodeKind;
     use chrono::TimeZone;
+
+    #[test]
+    fn tokens_use_k_and_m() {
+        let cases = [
+            (0, "0"),
+            (999, "999"),
+            (1_000, "1.0k"),
+            (45_320, "45.3k"),
+            (999_949, "999.9k"),
+            (999_950, "1.0M"),
+            (3_400_000, "3.4M"),
+        ];
+        for (n, want) in cases {
+            assert_eq!(format_tokens(n), want);
+        }
+        assert_eq!(token_line(&TokenUsage::default()), None);
+        let t = TokenUsage {
+            input: 1_200,
+            output: 7,
+            cache_read: 3_400_000,
+            cache_creation: 0,
+        };
+        assert_eq!(
+            token_line(&t).as_deref(),
+            Some("입력 1.2k · 출력 7 · 캐시 읽기 3.4M · 캐시 쓰기 0")
+        );
+    }
 
     #[test]
     fn plain_blanks_terminal_commands_and_direction_marks() {

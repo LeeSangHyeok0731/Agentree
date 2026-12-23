@@ -3,7 +3,7 @@
 use chrono::{DateTime, Utc};
 
 use crate::display::{short_model, status_symbol};
-use crate::model::{Node, NodeKind, Status};
+use crate::model::{Node, NodeKind, Status, TokenUsage};
 
 /// 노드가 활동한 구간 [시작, 끝]. 끝은 실행 중이면 now, 아니면 마지막 활동 시각.
 pub fn interval(node: &Node, now: DateTime<Utc>) -> Option<(DateTime<Utc>, DateTime<Utc>)> {
@@ -68,10 +68,24 @@ pub struct SessionStats {
     pub done: usize,
     pub ended: usize,
     pub unknown: usize,
+    /// 세션 자신과 모든 자손이 쓴 토큰
+    pub tokens: TokenUsage,
+}
+
+/// 노드와 모든 자손이 쓴 토큰의 합.
+pub fn total_tokens(node: &Node) -> TokenUsage {
+    let mut sum = node.tokens;
+    for c in &node.children {
+        sum.add(&total_tokens(c));
+    }
+    sum
 }
 
 pub fn session_stats(session: &Node, now: DateTime<Utc>) -> SessionStats {
-    let mut st = SessionStats::default();
+    let mut st = SessionStats {
+        tokens: total_tokens(session),
+        ..SessionStats::default()
+    };
     let mut models: Vec<(String, usize)> = Vec::new();
     // (시각, +1 시작 / -1 끝)
     let mut edges: Vec<(DateTime<Utc>, i32)> = Vec::new();
@@ -147,6 +161,18 @@ mod tests {
         s.children
             .push(sub("b", "claude-sonnet-5-5", Status::Ended, 40, 50));
         s
+    }
+
+    #[test]
+    fn tokens_add_up_over_the_whole_subtree() {
+        let mut s = session();
+        s.tokens.output = 1;
+        s.children[0].tokens.output = 10;
+        s.children[0].children[0].tokens.output = 100;
+        s.children[1].tokens.input = 5;
+        assert_eq!(total_tokens(&s.children[0]).output, 110);
+        let sum = session_stats(&s, t(60)).tokens;
+        assert_eq!((sum.input, sum.output), (5, 111));
     }
 
     #[test]
