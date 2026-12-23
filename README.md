@@ -148,7 +148,7 @@ npm run tauri -- build --no-bundle         # 설치 파일 없이 실행 파일�
 
 ### 릴리스
 
-`crates/desktop/tauri.conf.json`의 `version`을 올리고, 같은 버전의 태그를 push합니다. 그러면 GitHub Actions가 Windows와 Linux 설치 파일, CLI 압축 파일을 만들어 **초안** Release에 올립니다. 내용을 확인한 뒤 Release 화면에서 공개하세요. 태그와 버전이 다르면 빌드가 멈춥니다.
+`crates/desktop/tauri.conf.json`의 `version`을 올리고, 같은 버전의 태그를 push합니다. 그러면 GitHub Actions가 Windows와 Linux 설치 파일, CLI 압축 파일을 만듭니다. Actions 화면에서 `release` job을 승인하면 서명해서 **초안** Release에 올립니다. 내용을 확인한 뒤 Release 화면에서 공개하세요. 태그와 버전이 다르면 빌드가 멈춥니다.
 
 ```bash
 git tag v0.2.0 && git push origin v0.2.0
