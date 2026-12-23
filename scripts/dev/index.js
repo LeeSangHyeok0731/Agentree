@@ -1,20 +1,20 @@
-// 개발 실행: node dev --website --tui --app (여러 개를 함께 고를 수 있다)
+// 개발 실행: ./dev --website --tui --app (여러 개를 함께 고를 수 있다)
 const { spawn, spawnSync } = require("node:child_process");
 const fs = require("node:fs");
 const path = require("node:path");
 const readline = require("node:readline");
 
-const root = path.join(__dirname, "..");
+const root = path.join(__dirname, "../..");
 const windows = process.platform === "win32";
 
-const USAGE = `사용법: node dev [--website] [--tui] [--app] [-- TUI 인자]
+const USAGE = `사용법: ./dev [--website] [--tui] [--app] [-- TUI 인자]
 
   --website  다운로드 사이트 (http://localhost:3000/)
   --tui      터미널 화면
   --app      데스크톱 앱
 
-예: node dev --website --app
-    node dev --tui -- --all`;
+예: ./dev --website --app
+    ./dev --tui -- --all`;
 
 // npm을 거치지 않고 node로 바로 띄운다. Windows에서 Ctrl+C 때 배치 파일이 되묻지 않게 하려는 것이다.
 const TARGETS = {

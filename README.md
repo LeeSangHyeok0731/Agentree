@@ -139,15 +139,15 @@ Rust(rustup이 `rust-toolchain.toml`의 버전을 알아서 설치합니다)와 
 | `crates/desktop` | Tauri 데스크톱 앱(Rust 쪽)과 설치 파일 설정 |
 | `desktop-ui` | 데스크톱 앱 화면(TypeScript) |
 | `site` | 다운로드 사이트(Next.js) |
-| `dev` | 개발 실행 명령 |
+| `scripts/dev` | 개발 실행 명령(`./dev`) |
 
 개발 실행은 저장소 루트에서 합니다. 필요한 것만 골라 함께 띄울 수 있고, `Ctrl+C`로 모두 끝냅니다.
 
 ```bash
-node dev --website                         # 다운로드 사이트 (http://localhost:3000/)
-node dev --tui                             # TUI (인자는 -- 뒤에: node dev --tui -- --all)
-node dev --app                             # 데스크톱 앱
-node dev --website --tui --app             # 모두 함께
+./dev --website                            # 다운로드 사이트 (http://localhost:3000/)
+./dev --tui                                # TUI (인자는 -- 뒤에: ./dev --tui -- --all)
+./dev --app                                # 데스크톱 앱
+./dev --website --tui --app                # 모두 함께
 ```
 
 `--tui`와 함께 띄우면 TUI가 화면을 다 쓰므로, 나머지의 출력은 `target/dev/*.log`에 남고 TUI를 끝내면 같이 끝납니다.

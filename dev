@@ -1,0 +1,4 @@
+#!/bin/sh
+# 개발 실행: ./dev --website --tui --app
+# Git Bash는 직접 친 node를 winpty로 감싸 TUI 화면이 깨진다. 스크립트 안에서는 그렇지 않다.
+exec node "$(dirname "$0")/scripts/dev/index.js" "$@"
