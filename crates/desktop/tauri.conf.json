@@ -48,6 +48,7 @@
   "plugins": {
     "updater": {
       "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDJGOTY0ODYyNzI4MkM2NTYKUldSV3hvSnlZa2lXTDVQL2VOeFg2dnhrWmhPY1RXZVlxWEtVc29jYUN5eWd3VTMrUmUrUVc1Wi8K",
+      "requireSignedVersion": true,
       "endpoints": [
         "https://github.com/LeeSangHyeok0731/Agentree/releases/latest/download/latest.json"
       ],

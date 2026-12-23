@@ -26,8 +26,6 @@ const CHECK_EVERY: Duration = Duration::from_hours(6);
 /// 설치된 exe가 버전을 답할 때까지 기다리는 최대 시간.
 const VERSION_TIMEOUT: Duration = Duration::from_secs(5);
 const MAX_DOWNLOAD: u64 = 128 * 1024 * 1024;
-/// 이 환경 변수가 있으면 새 버전을 확인하지 않는다.
-pub const OPT_OUT_ENV: &str = "AGENTREE_NO_UPDATE";
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct Release {
@@ -132,8 +130,9 @@ pub fn endpoint() -> String {
         .to_owned()
 }
 
-/// Tauri 서명 형식(minisign 문서를 base64로 한 번 더 감싼 것)을 확인한다.
-pub fn verify(data: &[u8], signature_b64: &str, pubkey_b64: &str) -> Result<(), String> {
+/// Tauri 서명 형식(minisign 문서를 base64로 한 번 더 감싼 것)을 확인하고,
+/// 서명이 함께 보증하는 설명(trusted comment)을 돌려준다.
+pub fn verify(data: &[u8], signature_b64: &str, pubkey_b64: &str) -> Result<String, String> {
     let text = |b64: &str| -> Result<String, String> {
         let raw = STANDARD
             .decode(b64.trim())
@@ -145,7 +144,22 @@ pub fn verify(data: &[u8], signature_b64: &str, pubkey_b64: &str) -> Result<(), 
     let sig = minisign_verify::Signature::decode(&text(signature_b64)?)
         .map_err(|e| format!("서명 형식 오류: {e}"))?;
     pk.verify(data, &sig, true)
-        .map_err(|_| "서명이 맞지 않습니다".to_owned())
+        .map_err(|_| "서명이 맞지 않습니다".to_owned())?;
+    Ok(sig.trusted_comment().to_owned())
+}
+
+/// 서명된 버전이 알림에 적힌 버전과 같은지 확인한다. `latest.json`은 서명되지 않으므로,
+/// 이것이 없으면 옛 버전의 올바른 서명을 새 버전인 것처럼 내밀 수 있다.
+/// 서명에는 0.6.0부터 `version:`이 들어 있다.
+fn check_signed_version(trusted_comment: &str, version: &str) -> Result<(), String> {
+    let signed = trusted_comment
+        .split('\t')
+        .find_map(|f| f.strip_prefix("version:"));
+    match signed {
+        Some(v) if v == version => Ok(()),
+        Some(v) => Err(format!("서명된 버전이 다릅니다 ({v})")),
+        None => Err("서명에 버전이 없습니다".to_owned()),
+    }
 }
 
 /// 데스크톱 설치 폴더에 있는 앱 실행 파일 이름 (설치 훅이 CLI를 그 아래 `bin`에 둔다).
@@ -299,7 +313,8 @@ fn download(url: &str) -> Result<Vec<u8>, String> {
 
 fn install(rel: &Release, exe: &Path, kind: InstallKind) -> Result<(), String> {
     let data = download(&rel.url)?;
-    verify(&data, &rel.signature, &pubkey())?;
+    let comment = verify(&data, &rel.signature, &pubkey())?;
+    check_signed_version(&comment, &rel.version)?;
     match kind {
         InstallKind::AppInstaller => run_app_installer(&data, &rel.version),
         _ => replace_exe(exe, &data).map_err(|e| format!("교체 실패: {e}")),
@@ -335,7 +350,7 @@ impl Updater {
     /// 확인을 시작한다. 개발 빌드, 끈 경우, 지원하지 않는 플랫폼이면 None.
     /// `exe`는 시작할 때의 실행 파일 경로.
     pub fn start(exe: PathBuf) -> Option<Updater> {
-        if cfg!(debug_assertions) || std::env::var_os(OPT_OUT_ENV).is_some() {
+        if cfg!(debug_assertions) || std::env::var_os(agentree_core::NO_UPDATE_ENV).is_some() {
             return None;
         }
         let kind = install_kind(&exe);
@@ -484,10 +499,21 @@ mod tests {
 
     #[test]
     fn verifies_tauri_signatures() {
-        assert_eq!(verify(TEST_DATA, TEST_SIG, TEST_PUBKEY), Ok(()));
+        assert!(verify(TEST_DATA, TEST_SIG, TEST_PUBKEY).is_ok());
         assert!(verify(b"tampered", TEST_SIG, TEST_PUBKEY).is_err());
         // 앱 공개키와 다른 키로 서명된 파일은 거부한다
         assert!(verify(TEST_DATA, TEST_SIG, &pubkey()).is_err());
+    }
+
+    #[test]
+    fn signed_version_must_match_the_announced_one() {
+        let comment = "timestamp:1797996366\tfile:agentree-0.6.0-x86_64-linux\tversion:0.6.0";
+        assert!(check_signed_version(comment, "0.6.0").is_ok());
+        assert!(check_signed_version(comment, "0.7.0").is_err());
+        assert!(check_signed_version("timestamp:1\tfile:version:0.7.0", "0.7.0").is_err());
+        // 검증된 서명에서 읽은 설명을 쓴다
+        let old = verify(TEST_DATA, TEST_SIG, TEST_PUBKEY).unwrap();
+        assert!(check_signed_version(&old, "0.7.0").is_err());
     }
 
     #[test]
