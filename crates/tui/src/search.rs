@@ -7,6 +7,7 @@ use ratatui::style::{Color, Style};
 use ratatui::text::{Line, Span};
 
 /// 화면 한 줄. 폭 때문에 나뉜 줄의 뒷부분은 `cont`가 참이고 첫 span이 들여쓰기다.
+#[derive(Debug)]
 pub struct TextLine {
     pub line: Line<'static>,
     pub cont: bool,

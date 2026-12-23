@@ -22,15 +22,15 @@ pub(super) const RESULT_LINES: usize = 8;
 pub(super) fn render_conversation(frame: &mut Frame, c: &Conversation, area: Rect) {
     let width = area.width.saturating_sub(2) as usize;
     let height = area.height.saturating_sub(2) as usize;
-    let line = |line| TextLine { line, cont: false };
-    let lines = match &c.entries {
-        Ok(es) if es.is_empty() => vec![line(Line::raw("대화 내용이 없습니다."))],
-        Ok(es) => conversation_lines(es, width),
-        Err(e) => vec![line(Line::styled(e.clone(), Style::new().fg(Color::Red)))],
-    };
+    // 줄을 펴는 데 가장 오래 걸리므로, 폭이나 내용이 바뀔 때만 다시 한다
+    let mut cache = c.lines.borrow_mut();
+    if cache.as_ref().is_none_or(|(w, _)| *w != width) {
+        *cache = Some((width, entry_lines(c, width)));
+    }
+    let lines = cache.as_ref().map_or(&[][..], |(_, lines)| lines);
     let max = lines.len().saturating_sub(height);
     let mut top = c.scroll.get().min(max);
-    let matches = search::find(&lines, &c.search.query);
+    let matches = search::find(lines, &c.search.query);
     if let Some(target) = c.search.settle(&matches)
         && !(top..top + height).contains(&target)
     {
@@ -65,6 +65,15 @@ pub(super) fn render_conversation(frame: &mut Frame, c: &Conversation, area: Rec
         .title(format!(" 대화 · {} ", c.title))
         .title_bottom(Line::from(pos).right_aligned());
     frame.render_widget(Paragraph::new(shown).block(block), area);
+}
+
+fn entry_lines(c: &Conversation, width: usize) -> Vec<TextLine> {
+    let line = |line| TextLine { line, cont: false };
+    match &c.entries {
+        Ok(es) if es.is_empty() => vec![line(Line::raw("대화 내용이 없습니다."))],
+        Ok(es) => conversation_lines(es, width),
+        Err(e) => vec![line(Line::styled(e.clone(), Style::new().fg(Color::Red)))],
+    }
 }
 
 /// 대화 보기의 아래 줄. 찾는 중이면 검색어와 일치 수를 보여준다.

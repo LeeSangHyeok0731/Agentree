@@ -274,6 +274,21 @@ fn conversation_error_and_ctrl_c() {
 }
 
 #[test]
+fn conversation_is_laid_out_again_when_the_width_changes() {
+    let mut app = sample(0);
+    let text = "가".repeat(30);
+    app.show_conversation(
+        "t".into(),
+        Ok(vec![entry(EntryKind::User, "", &text, false)]),
+    );
+    let rows = |w| {
+        let screen = draw(&app, w, 12);
+        screen.iter().filter(|l| l.contains('가')).count()
+    };
+    assert_eq!((rows(100), rows(40), rows(100)), (1, 2, 1));
+}
+
+#[test]
 fn long_results_are_cut_to_a_few_lines() {
     let text = (0..20).map(|i| format!("r{i}")).collect::<Vec<_>>().join(
         "

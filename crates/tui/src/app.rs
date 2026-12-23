@@ -1,11 +1,11 @@
-use std::cell::Cell;
+use std::cell::{Cell, RefCell};
 use std::collections::{HashMap, HashSet};
 use std::time::{Duration, Instant};
 
 use agentree_core::conversation::{Change, Entry};
 use agentree_core::{Event, Node, Snapshot, Status};
 
-use crate::search::{Jump, Search};
+use crate::search::{Jump, Search, TextLine};
 use crate::update::{self, Release};
 
 /// 새로 추가된 노드를 강조하는 시간.
@@ -83,6 +83,8 @@ pub struct Conversation {
     /// 맨 아래를 보고 있는지. render가 채운다. 그러면 새 내용을 따라간다.
     pub at_end: Cell<bool>,
     pub search: Search,
+    /// 화면 폭과 그 폭에 맞춰 편 줄. 항목이 바뀌면 비우고, render가 다시 채운다.
+    pub lines: RefCell<Option<(usize, Vec<TextLine>)>>,
 }
 
 /// 트리 창의 보기 방식. v 키로 차례로 바꾼다.
@@ -299,6 +301,7 @@ impl App {
             page: Cell::new(10),
             at_end: Cell::new(false),
             search: Search::default(),
+            lines: RefCell::new(None),
         });
     }
 
@@ -312,6 +315,7 @@ impl App {
             (Change::Appended(new), Ok(entries)) => entries.extend(new),
             (Change::Appended(es) | Change::Reset(es), entries) => *entries = Ok(es),
         }
+        c.lines.take();
         if c.at_end.get() {
             c.scroll.set(usize::MAX);
         }
