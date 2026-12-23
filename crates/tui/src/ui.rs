@@ -27,9 +27,8 @@ use crate::topdown::{self, Placed};
 pub const ACTIVE_EMPTY_MESSAGE: &str =
     "실행 중인 세션이 없습니다. a 키를 누르면 전체 세션을 봅니다.";
 const KEYS_HELP: &str =
-    " ↑↓ 이동  ←→ 접기/펼치기  Enter 대화  a 전체/활성  v 보기  c 업데이트 확인  q 종료";
-const TOPDOWN_HELP: &str =
-    " ↑↓ 부모/자식  ←→ 옆  Space 접기  Enter 대화  a 전체/활성  v 보기  c 업데이트 확인  q 종료";
+    " ↑↓ 이동  ←→ 접기/펼치기  Enter 대화  a 전체/활성  v 보기  n 알림  c 업데이트 확인  q 종료";
+const TOPDOWN_HELP: &str = " ↑↓ 부모/자식  ←→ 옆  Space 접기  Enter 대화  a 전체/활성  v 보기  n 알림  c 업데이트 확인  q 종료";
 /// "최신 버전입니다" 같은 확인 결과를 보여주는 시간.
 const UPDATE_RESULT_FOR: std::time::Duration = std::time::Duration::from_secs(5);
 const CONVERSATION_HELP: &str = " ↑↓ PgUp/PgDn Home/End 스크롤  Esc 닫기";
@@ -119,7 +118,8 @@ fn render_tree(frame: &mut Frame, app: &App, now: DateTime<Utc>, instant: Instan
     } else {
         "전체"
     };
-    let title = format!(" 세션 · {mode} · {} ", app.view.label());
+    let bell = if app.notify { "· 알림 " } else { "" };
+    let title = format!(" 세션 · {mode} · {} {bell}", app.view.label());
     let block = Block::bordered().title(title);
     let mut inner = block.inner(area);
     frame.render_widget(block, area);
@@ -562,6 +562,9 @@ fn highlight_style(selected: bool, flashing: bool) -> Option<Style> {
 fn status_style(n: &Node) -> Style {
     if n.orphan {
         return Style::new().fg(Color::Yellow);
+    }
+    if n.waiting {
+        return Style::new().fg(Color::Yellow).add_modifier(Modifier::BOLD);
     }
     match n.status {
         Status::Running => Style::new().fg(Color::Green).add_modifier(Modifier::BOLD),

@@ -1,4 +1,4 @@
-use std::io;
+use std::io::{self, Write};
 use std::sync::mpsc::Receiver;
 use std::time::{Duration, Instant};
 
@@ -37,6 +37,7 @@ pub fn map_key(k: KeyEvent) -> Option<Key> {
         KeyCode::End => Some(Key::End),
         KeyCode::Char(' ') => Some(Key::Fold),
         KeyCode::Char('a') => Some(Key::ToggleActive),
+        KeyCode::Char('n') => Some(Key::ToggleNotify),
         KeyCode::Char('v') => Some(Key::CycleView),
         KeyCode::Char('u') => Some(Key::Update),
         KeyCode::Char('c') => Some(Key::CheckUpdate),
@@ -73,6 +74,11 @@ fn event_loop(
         // 감시 스레드가 보낸 변경을 모두 반영한다
         while let Ok(ev) = rx.try_recv() {
             app.apply(&ev, Instant::now());
+        }
+        if std::mem::take(&mut app.bell_request) {
+            let mut out = io::stdout();
+            out.write_all(b"\x07")?;
+            out.flush()?;
         }
         match updater {
             Some(u) => {

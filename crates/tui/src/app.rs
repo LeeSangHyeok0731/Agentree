@@ -24,6 +24,8 @@ pub enum Key {
     CycleView,
     /// Space: 나무 보기에서 접기/펼치기
     Fold,
+    /// n: 입력 대기 알림 켜기/끄기
+    ToggleNotify,
     /// Enter: 선택한 노드의 대화 열기
     Open,
     PageUp,
@@ -121,6 +123,10 @@ pub struct App {
     /// 실행 중인 노드와 그 조상만 보인다
     pub active_only: bool,
     pub view: View,
+    /// 작업하던 세션이 입력을 기다리기 시작하면 터미널 벨을 울린다
+    pub notify: bool,
+    /// 벨을 울려 달라는 요청. 실행 루프가 울린다.
+    pub bell_request: bool,
     selected: Option<String>,
     collapsed: HashSet<String>,
     flash: HashMap<String, Instant>,
@@ -149,6 +155,8 @@ impl App {
             quit: false,
             active_only,
             view: View::default(),
+            notify: false,
+            bell_request: false,
             selected,
             collapsed: HashSet::new(),
             flash: HashMap::new(),
@@ -304,6 +312,10 @@ impl App {
             self.view = self.view.next();
             return;
         }
+        if key == Key::ToggleNotify {
+            self.notify = !self.notify;
+            return;
+        }
         if key == Key::ToggleActive {
             self.active_only = !self.active_only;
             self.fix_selection();
@@ -422,6 +434,14 @@ impl App {
             && find(&self.snapshot.sessions, &node.id).is_none()
         {
             self.flash.insert(node.id.clone(), now);
+        }
+        if self.notify
+            && let Event::NodeUpdated { node } = ev
+            && node.waiting
+            && find(&self.snapshot.sessions, &node.id)
+                .is_some_and(|old| old.status == Status::Running && !old.waiting)
+        {
+            self.bell_request = true;
         }
         self.snapshot.apply(ev);
         self.flash.retain(|_, t| now.duration_since(*t) < FLASH);
@@ -570,6 +590,31 @@ mod tests {
 
     fn selected(app: &App) -> String {
         app.selected_node().unwrap().id.clone()
+    }
+
+    #[test]
+    fn bell_rings_once_when_a_working_session_starts_waiting() {
+        use agentree_core::NodeKind;
+        let mut s = Node::new("s", NodeKind::Session);
+        s.status = Status::Running;
+        let snap = Snapshot {
+            sessions: vec![s.clone()],
+            warnings: 0,
+        };
+        let mut app = App::new("p", snap, false);
+        let mut send = |app: &mut App, waiting: bool| {
+            s.waiting = waiting;
+            app.apply(&Event::NodeUpdated { node: s.clone() }, Instant::now());
+            std::mem::take(&mut app.bell_request)
+        };
+        // 기본은 꺼짐
+        assert!(!send(&mut app, true));
+        assert!(!send(&mut app, false));
+        app.handle_key(Key::ToggleNotify);
+        assert!(send(&mut app, true));
+        assert!(!send(&mut app, true));
+        assert!(!send(&mut app, false));
+        assert!(send(&mut app, true));
     }
 
     #[test]

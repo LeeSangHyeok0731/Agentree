@@ -21,6 +21,8 @@ fn main() -> ExitCode {
     let dump = args.iter().any(|a| a == "--dump");
     // 기본은 실행 중인 것만, --all이면 전체 보기로 시작
     let all = args.iter().any(|a| a == "--all");
+    // 입력 대기 알림을 켠 채로 시작
+    let notify = args.iter().any(|a| a == "--notify");
     let path = match args.iter().find(|a| !a.starts_with("--")) {
         Some(p) => PathBuf::from(p),
         None => match std::env::current_dir() {
@@ -45,6 +47,7 @@ fn main() -> ExitCode {
         let exe = std::env::current_exe();
         let updater = exe.as_ref().ok().cloned().and_then(update::Updater::start);
         let mut app = app::App::new(path.display().to_string(), snapshot, !all);
+        app.notify = notify;
         let result = run::run(&mut app, &rx, updater.as_ref());
         drop(watcher);
         if let Err(e) = result {
