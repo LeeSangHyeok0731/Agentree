@@ -352,6 +352,19 @@ async function requestAttention(): Promise<void> {
   await getCurrentWindow().requestUserAttention(UserAttentionType.Critical);
 }
 
+/** PR을 브라우저로 연다. */
+async function openPr(url: string): Promise<void> {
+  if (!tauri) return;
+  const { invoke } = await import("@tauri-apps/api/core");
+  try {
+    await invoke("open_pr", { url });
+    error = "";
+  } catch (e) {
+    error = `PR을 열지 못했습니다: ${String(e)}`;
+  }
+  draw();
+}
+
 async function closeWindow(): Promise<void> {
   if (!tauri) return;
   const { getCurrentWindow } = await import("@tauri-apps/api/window");
@@ -422,7 +435,10 @@ treeEl.addEventListener("dblclick", (e) => {
   draw();
 });
 detailEl.addEventListener("click", (e) => {
-  if ((e.target as Element).closest("#btn-conv")) void openConversation();
+  const t = e.target as Element;
+  if (t.closest("#btn-conv")) void openConversation();
+  const pr = t.closest<HTMLElement>("[data-pr]")?.dataset.pr;
+  if (pr) void openPr(pr);
 });
 el("btn-conv-close").addEventListener("click", closeConversation);
 convSearchEl.addEventListener("input", () => {

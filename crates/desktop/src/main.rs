@@ -4,6 +4,7 @@ mod bridge;
 mod settings;
 
 use std::path::{Path, PathBuf};
+use std::process::Command;
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::Duration;
@@ -91,6 +92,35 @@ fn show_all(app: AppHandle, on: bool) -> Result<bool, String> {
 #[tauri::command]
 fn update_disabled() -> bool {
     std::env::var_os(agentree_core::NO_UPDATE_ENV).is_some()
+}
+
+/// PR을 브라우저로 연다. 화면이 보낸 주소를 그대로 믿지 않고, 지금 트리에 있는 것만 연다.
+#[tauri::command(async)]
+fn open_pr(state: State<'_, Shared>, url: String) -> Result<(), String> {
+    let known = lock(&state)
+        .snapshot
+        .sessions
+        .iter()
+        .any(|s| s.prs.contains(&url));
+    if !known {
+        return Err("모르는 주소입니다.".to_owned());
+    }
+    open_in_browser(&url).map_err(|e| e.to_string())
+}
+
+/// 기본 브라우저로 연다. 셸을 거치지 않으므로 주소가 명령으로 해석되지 않는다.
+fn open_in_browser(url: &str) -> std::io::Result<()> {
+    let mut command = if cfg!(windows) {
+        let mut c = Command::new("rundll32.exe");
+        c.arg("url.dll,FileProtocolHandler");
+        c
+    } else {
+        Command::new("xdg-open")
+    };
+    let mut child = command.arg(url).spawn()?;
+    // 브라우저가 닫힐 때까지 끝나지 않을 수도 있어 따로 기다린다
+    std::thread::spawn(move || child.wait());
+    Ok(())
 }
 
 /// 노드의 대화 내용. 파일을 통째로 읽으므로 메인 스레드 밖에서 돈다.
@@ -212,6 +242,7 @@ fn main() {
             open_project,
             show_all,
             update_disabled,
+            open_pr,
             get_conversation,
             poll_conversation,
             close_conversation

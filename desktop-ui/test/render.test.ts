@@ -83,6 +83,15 @@ describe("상세 패널", () => {
     expect(detailHtml(v, 0)).not.toContain("컨텍스트");
   });
 
+  it("비용과 최근 PR 세 개를 보여준다", () => {
+    const prs = [1, 2, 3, 4].map((i) => `https://x/pull/${i}`);
+    const s = n("s", { kind: "Session", cost: { usd: 11.857, partial: true }, prs });
+    const html = detailHtml(newView({ sessions: [s], warnings: 0 }, false), 0);
+    expect(html).toContain("$11.86 이상");
+    expect([...html.matchAll(/data-pr="([^"]*)"/g)].map((m) => m[1])).toEqual([prs[3], prs[2], prs[1]]);
+    expect(detailHtml(newView({ sessions: [n("t", { kind: "Session" })], warnings: 0 }, false), 0)).not.toContain("비용");
+  });
+
   it("긴 이름은 잘려도 전체를 툴팁으로 볼 수 있고 실패한 훅을 표시한다", () => {
     const activity = { tools: { "<t>": 3 }, mcp: {}, skills: {}, hooks: { Stop: { ok: 1, failed: 2, blocked: 0 } } };
     const html = detailHtml(newView({ sessions: [n("s", { kind: "Session", activity })], warnings: 0 }, false), 0);

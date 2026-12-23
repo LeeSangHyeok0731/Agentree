@@ -63,10 +63,12 @@ body { font: 13px ui-monospace, "Cascadia Mono", Consolas, "Malgun Gothic", mono
 
 #detail { min-height: 130px; max-height: 45vh; flex-shrink: 0; overflow: auto; padding: 8px 10px; border-top: 1px solid var(--border); line-height: 1.6; }
 #detail .fact { display: flex; gap: 8px; }
-#detail .label { color: var(--dim); flex-shrink: 0; }
+#detail .label { color: var(--dim); flex-shrink: 0; min-width: 2em; }
 #detail .value, #detail .name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* 경로처럼 끝이 중요한 값은 앞을 자른다 */
 #detail .value.tail { direction: rtl; text-align: left; }
+#detail .link { font: inherit; color: #61afef; background: none; border: 0; padding: 0; cursor: pointer; }
+#detail .link:hover { text-decoration: underline; }
 #detail .tables { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 8px 24px; margin-top: 8px; }
 #detail .table { min-width: 0; }
 #detail .tr { display: flex; gap: 8px; }
@@ -117,6 +119,8 @@ body { font: 13px ui-monospace, "Cascadia Mono", Consolas, "Malgun Gothic", mono
 #conv-body .result.err { color: #e06c75; }
 #conv-body .cut { padding-left: 32px; font-size: 12px; }
 #conv-body .hook { padding-left: 16px; }
+#conv-body .compact { display: flex; align-items: center; gap: 10px; margin: 14px 0; color: var(--dim); font-size: 12px; }
+#conv-body .compact::before, #conv-body .compact::after { content: ""; flex: 1; border-top: 1px solid var(--line); }
 #conv-body .omitted { color: var(--dim); padding: 4px 0 8px; }
 #updatebar { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 4px 10px; border-bottom: 1px solid var(--border); background: #23262c; font-size: 12px; }
 #updatebar:empty { display: none; }

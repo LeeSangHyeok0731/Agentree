@@ -1,4 +1,4 @@
-import { activitySections, elapsedMs, formatDuration, formatTokens, modelColor, nodeTitle, projectName, shortModel, statusLabel, statusSymbol, tokenLine, versionedModel, type Section } from "./format";
+import { PR_ROWS, activitySections, elapsedMs, formatCost, formatDuration, formatTokens, modelColor, nodeTitle, projectName, shortModel, statusLabel, statusSymbol, tokenLine, versionedModel, type Section } from "./format";
 import { ALL_PROJECTS, type Entry, type Node, type UpdateState } from "./types";
 import { barFraction, interval, sessionStats, timeRange, totalTokens, type SessionStats, type Span } from "./stats";
 import { BOX_H, BOX_W, layout, type Placed } from "./topdown";
@@ -199,6 +199,13 @@ export function detailHtml(v: View, now: number): string {
   rows.push(row("상태", statusLabel(n) + (n.orphan ? " · 부모 불명" : "")));
   const ms = elapsedMs(n, now);
   rows.push(row("시간", ms === null ? "-" : formatDuration(ms)));
+  if (n.cost) rows.push(row("비용", formatCost(n.cost)));
+  for (const url of (n.prs ?? []).slice(-PR_ROWS).reverse()) {
+    rows.push(
+      `<div class="fact"><span class="label">PR</span><button class="value tail link" data-pr="${esc(url)}" title="${esc(url)}">` +
+        `<bdi>${esc(url.replace(/^https:\/\//, ""))}</bdi></button></div>`,
+    );
+  }
   rows.push(`<div class="tables">${tokenTable(n)}${activitySections(n.activity).map(sectionTable).join("")}</div>`);
   rows.push(`<button id="btn-conv" class="conv">대화 보기 (Enter)</button>`);
   return rows.join("");
@@ -295,6 +302,8 @@ export function conversationHtml(entries: Entry[] | string | null, query = ""): 
           return `<div class="hook err">⚠ 훅 ${mark(e.label)} ${mark(e.text.split("\n")[0] ?? "")}</div>`;
         case "interrupt":
           return `<div class="hook err">⏹ ${mark(e.text)}</div>`;
+        case "compact":
+          return `<div class="compact">${mark(e.text)}</div>`;
         case "omitted":
           return `<div class="omitted">… ${esc(e.text)}</div>`;
       }

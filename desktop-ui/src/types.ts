@@ -29,7 +29,7 @@ export interface TokenUsage {
 /** 대화 항목 (core conversation::Entry). */
 export interface Entry {
   at: string | null;
-  kind: "user" | "assistant" | "tool_call" | "tool_result" | "hook" | "interrupt" | "omitted";
+  kind: "user" | "assistant" | "tool_call" | "tool_result" | "hook" | "interrupt" | "compact" | "omitted";
   label: string;
   text: string;
   error: boolean;
@@ -63,6 +63,10 @@ export interface Node {
   tokens?: TokenUsage;
   /** 마지막 응답 때의 컨텍스트 크기(토큰) */
   context?: number | null;
+  /** 세션을 끝낼 때 적힌 비용. partial이면 빠진 비용이 있다 (core Cost) */
+  cost?: { usd: number; partial: boolean } | null;
+  /** PR 주소. 최근 것이 마지막 */
+  prs?: string[];
   children: Node[];
 }
 

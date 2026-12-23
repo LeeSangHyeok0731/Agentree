@@ -82,6 +82,14 @@ export function formatTokens(n: number): string {
   return n < 999_950 ? `${(n / 1e3).toFixed(1)}k` : `${(n / 1e6).toFixed(1)}M`;
 }
 
+/** 상세 패널에 보여주는 PR 수 (core PR_ROWS). */
+export const PR_ROWS = 3;
+
+/** "$15.38". 빠진 비용이 있으면 "$15.38 이상" (core display::format_cost와 같음). */
+export function formatCost(c: { usd: number; partial: boolean }): string {
+  return `$${c.usd.toFixed(2)}${c.partial ? " 이상" : ""}`;
+}
+
 /** 토큰 한 줄. 쓴 것이 없으면 null. core display::token_line과 같은 모양. */
 export function tokenLine(t: TokenUsage | undefined): string | null {
   if (!t || (t.input === 0 && t.output === 0 && t.cache_read === 0 && t.cache_creation === 0)) return null;

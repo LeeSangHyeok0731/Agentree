@@ -52,6 +52,10 @@ describe("대화 보기", () => {
     expect(html.match(/<mark>/g)).toHaveLength(2);
   });
 
+  it("압축한 자리를 표시한다", () => {
+    expect(conversationHtml([e("compact", "", "컨텍스트 압축 367.1k → 70.7k")])).toContain('<div class="compact">컨텍스트 압축 367.1k → 70.7k</div>');
+  });
+
   it("생략된 앞부분을 안내한다", () => {
     const html = conversationHtml([e("omitted", "", "앞의 항목 3개는 생략했습니다."), e("user", "", "hi")]);
     expect(html).toContain('class="omitted"');
