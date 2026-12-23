@@ -27,6 +27,13 @@ pub struct TokenUsage {
 }
 
 impl TokenUsage {
+    /// 이 응답을 만들 때 모델이 읽은 토큰, 즉 컨텍스트 크기.
+    pub fn context(&self) -> u64 {
+        self.input
+            .saturating_add(self.cache_read)
+            .saturating_add(self.cache_creation)
+    }
+
     pub fn add(&mut self, other: &TokenUsage) {
         self.input = self.input.saturating_add(other.input);
         self.output = self.output.saturating_add(other.output);
@@ -75,6 +82,8 @@ pub struct Node {
     pub started_at: Option<DateTime<Utc>>,
     pub last_active_at: Option<DateTime<Utc>>,
     pub tokens: TokenUsage,
+    /// 마지막 응답 때의 컨텍스트 크기(토큰). 아직 응답이 없으면 `None`.
+    pub context: Option<u64>,
     pub activity: Activity,
     pub orphan: bool,
     pub children: Vec<Node>,
@@ -96,6 +105,7 @@ impl Node {
             started_at: None,
             last_active_at: None,
             tokens: TokenUsage::default(),
+            context: None,
             activity: Activity::default(),
             orphan: false,
             children: Vec::new(),
@@ -118,6 +128,7 @@ impl Node {
             started_at: self.started_at,
             last_active_at: self.last_active_at,
             tokens: self.tokens,
+            context: self.context,
             activity: self.activity.clone(),
             orphan: self.orphan,
             children: Vec::new(),

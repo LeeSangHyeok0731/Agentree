@@ -158,6 +158,7 @@ fn fill_from_transcript(n: &mut Node, t: &Transcript) {
     n.started_at = t.started_at;
     n.last_active_at = t.last_active_at;
     n.tokens = t.tokens;
+    n.context = t.context;
     n.activity = t.activity.clone();
 }
 

@@ -29,6 +29,8 @@ pub struct LineFacts {
     pub agent_calls: Vec<String>,
     pub tool_results: Vec<String>,
     pub usage: Option<TokenUsage>,
+    /// 컨텍스트를 압축한 뒤 남은 토큰
+    pub compacted_to: Option<u64>,
     /// 호출한 도구 이름 (Skill 제외)
     pub tool_uses: Vec<String>,
     /// Skill 도구로 부른 스킬 이름
@@ -48,6 +50,7 @@ enum Part {
     Content,
     Input,
     Attachment,
+    Compact,
     /// 더 들어갈 것이 없는 값
     Leaf,
 }
@@ -58,6 +61,7 @@ impl Part {
         match (self, key) {
             (Part::Line, "message") => Some(Part::Message),
             (Part::Line, "attachment") => Some(Part::Attachment),
+            (Part::Line, "compactMetadata") => Some(Part::Compact),
             (Part::Message, "usage") => Some(Part::Usage),
             (Part::Message, "content") => Some(Part::Content),
             (Part::Content, "input") => Some(Part::Input),
@@ -72,6 +76,7 @@ impl Part {
             )
             | (Part::Content, "type" | "name" | "id" | "tool_use_id" | "text")
             | (Part::Input, "skill")
+            | (Part::Compact, "postTokens")
             | (Part::Attachment, "type" | "hookEvent") => Some(Part::Leaf),
             _ => None,
         }
@@ -177,6 +182,11 @@ fn facts(v: &Value) -> Option<LineFacts> {
         Some("assistant") => parse_assistant(v, &mut f),
         Some("user") => parse_user(v, &mut f),
         Some("attachment") => parse_hook(v, &mut f),
+        Some("system") => {
+            f.compacted_to = v
+                .pointer("/compactMetadata/postTokens")
+                .and_then(Value::as_u64);
+        }
         _ => {}
     }
     Some(f)
@@ -283,6 +293,7 @@ mod tests {
             r#"{"type":"user","toolUseResult":{"content":"big"},"message":{"content":[{"type":"tool_result","tool_use_id":"t","content":[{"type":"text","text":"안 씀"}]},{"type":"text","text":"씀"}]}}"#,
             r#"{"type":"attachment","attachment":{"type":"hook_success","hookEvent":"Stop","stdout":"x"}}"#,
             r#"{"type":"ai-title","aiTitle":"제목"}"#,
+            r#"{"type":"system","subtype":"compact_boundary","compactMetadata":{"preTokens":9,"postTokens":5}}"#,
             // 자리마다 다른 형식이 와도 오류가 아니라 값이 없는 것으로 본다
             r#"{"type":1,"cwd":["x"],"timestamp":{},"message":[{"content":"x"}]}"#,
             r#"{"type":"assistant","message":{"id":-1,"model":1.5,"usage":[1],"content":{"type":"text"}}}"#,
@@ -303,6 +314,7 @@ mod tests {
             (f.agent_calls, f.skills),
             (vec!["t".into()], vec!["k".into()])
         );
+        assert_eq!(parse_line(lines[5]).unwrap().compacted_to, Some(5));
         assert!(!read_used(lines[2]).unwrap().to_string().contains("안 씀"));
     }
 

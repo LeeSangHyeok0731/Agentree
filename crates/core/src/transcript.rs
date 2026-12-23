@@ -24,6 +24,8 @@ pub struct Transcript {
     pub agent_calls: Vec<String>,
     pub tool_results: HashSet<String>,
     pub tokens: TokenUsage,
+    /// 마지막 응답이나 압축 뒤의 컨텍스트 크기
+    pub context: Option<u64>,
     pub activity: Activity,
     /// 마지막 대화가 사용자 중단으로 끝났다. 이후 응답이나 새 질문이 오면 풀린다.
     pub interrupted: bool,
@@ -47,6 +49,15 @@ impl Transcript {
             if self.last_active_at.is_none_or(|l| ts > l) {
                 self.last_active_at = Some(ts);
             }
+        }
+        if let Some(size) = f.compacted_to {
+            self.context = Some(size);
+        }
+        // 오류 안내 같은 가짜 응답은 모델이 없고 사용량이 0이다
+        if f.model.is_some()
+            && let Some(u) = &f.usage
+        {
+            self.context = Some(u.context());
         }
         if let Some(m) = f.model
             && self.model_history.last() != Some(&m)
@@ -215,6 +226,35 @@ mod tests {
         t.apply(assistant(1, "claude-opus-5-5", "m1")); // 같은 메시지의 다른 블록
         t.apply(assistant(2, "claude-opus-5-5", "m2"));
         assert_eq!(t.tokens.input, 20);
+    }
+
+    #[test]
+    fn context_follows_last_reply_and_compaction() {
+        let mut t = Transcript::default();
+        assert_eq!(t.context, None);
+        let reply = |read: u64| {
+            let mut f = assistant(1, "claude-opus-5-5", "m");
+            f.usage = Some(TokenUsage {
+                input: 1,
+                output: 100,
+                cache_read: read,
+                cache_creation: 20,
+            });
+            f
+        };
+        t.apply(reply(500));
+        t.apply(reply(700));
+        assert_eq!(t.context, Some(721));
+        t.apply(LineFacts {
+            usage: Some(TokenUsage::default()),
+            ..LineFacts::default()
+        });
+        assert_eq!(t.context, Some(721));
+        t.apply(LineFacts {
+            compacted_to: Some(50),
+            ..LineFacts::default()
+        });
+        assert_eq!(t.context, Some(50));
     }
 
     #[test]
