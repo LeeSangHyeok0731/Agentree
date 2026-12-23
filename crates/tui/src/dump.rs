@@ -1,9 +1,14 @@
-use agentree_core::display::{elapsed, format_duration, plain, short_model, status_symbol};
+use agentree_core::display::{
+    elapsed, format_duration, plain, project_name, short_model, status_symbol,
+};
 use agentree_core::{Event, Node, NodeKind, Snapshot};
 use chrono::{DateTime, Utc};
 
 pub const EMPTY_MESSAGE: &str =
     "아직 이 폴더에서 실행된 Claude Code 세션이 없습니다. 세션이 시작되면 표시됩니다.";
+
+/// 여러 폴더를 함께 볼 때의 안내.
+pub const ALL_EMPTY_MESSAGE: &str = "켜져 있는 Claude Code가 없습니다. 실행하면 표시됩니다.";
 
 pub fn render_dump(snapshot: &Snapshot, now: DateTime<Utc>) -> String {
     if snapshot.sessions.is_empty() {
@@ -36,7 +41,11 @@ fn render_children(nodes: &[Node], prefix: &str, now: DateTime<Utc>, out: &mut S
 fn node_line(n: &Node, now: DateTime<Utc>) -> String {
     let model = n.model.as_deref().map(short_model).unwrap_or("?");
     let label = match n.kind {
-        NodeKind::Session => n.title.clone().unwrap_or_default(),
+        NodeKind::Session => [project_name(n), n.title.as_deref()]
+            .into_iter()
+            .flatten()
+            .collect::<Vec<_>>()
+            .join(" · "),
         NodeKind::Subagent => [n.agent_type.as_deref(), n.description.as_deref()]
             .into_iter()
             .flatten()

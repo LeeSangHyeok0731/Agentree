@@ -4,8 +4,8 @@ use std::time::{Duration, Instant};
 
 use std::path::Path;
 
-use agentree_core::Event;
 use agentree_core::conversation::{self, Reader};
+use agentree_core::{Event, Snapshot, WatchError, Watcher};
 use chrono::Utc;
 use ratatui::DefaultTerminal;
 use ratatui::crossterm::event::{
@@ -66,6 +66,7 @@ pub fn map_key(k: KeyEvent) -> Option<Key> {
         KeyCode::Char('v') => Some(Key::CycleView),
         KeyCode::Char('u') => Some(Key::Update),
         KeyCode::Char('c') => Some(Key::CheckUpdate),
+        KeyCode::Char('p') => Some(Key::ToggleProjects),
         KeyCode::Char('/') => Some(Key::Search),
         KeyCode::Char('N') => Some(Key::SearchPrev),
         KeyCode::Char('q') | KeyCode::Esc => Some(Key::Quit),
@@ -74,9 +75,13 @@ pub fn map_key(k: KeyEvent) -> Option<Key> {
 }
 
 /// 터미널을 전체 화면 모드로 바꾸고 종료할 때까지 그린다. 끝나면 항상 원래대로 돌려놓는다.
-pub fn run(app: &mut App, rx: &Receiver<Event>, updater: Option<&Updater>) -> io::Result<()> {
+pub fn run(
+    app: &mut App,
+    source: (Watcher, Receiver<Event>),
+    updater: Option<&Updater>,
+) -> io::Result<()> {
     let mut terminal = ratatui::try_init()?;
-    let result = event_loop(&mut terminal, app, rx, updater);
+    let result = event_loop(&mut terminal, app, source, updater);
     ratatui::restore();
     result
 }
@@ -84,7 +89,7 @@ pub fn run(app: &mut App, rx: &Receiver<Event>, updater: Option<&Updater>) -> io
 fn event_loop(
     terminal: &mut DefaultTerminal,
     app: &mut App,
-    rx: &Receiver<Event>,
+    mut source: (Watcher, Receiver<Event>),
     updater: Option<&Updater>,
 ) -> io::Result<()> {
     let mut reader: Option<Reader> = None;
@@ -117,8 +122,18 @@ fn event_loop(
             }
             last_read = Instant::now();
         }
+        if std::mem::take(&mut app.projects_request) {
+            let all = !app.all_projects;
+            match start(all, Path::new(&app.project)) {
+                Ok((watcher, snapshot, rx)) => {
+                    source = (watcher, rx);
+                    app.switch(all, snapshot);
+                }
+                Err(e) => app.error = Some(e.to_string()),
+            }
+        }
         // 감시 스레드가 보낸 변경을 모두 반영한다
-        while let Ok(ev) = rx.try_recv() {
+        while let Ok(ev) = source.1.try_recv() {
             app.apply(&ev, Instant::now());
         }
         if std::mem::take(&mut app.bell_request) {
@@ -148,13 +163,22 @@ fn event_loop(
     Ok(())
 }
 
+/// `all`이면 켜져 있는 모든 폴더를, 아니면 `folder` 하나를 감시한다.
+pub fn start(all: bool, folder: &Path) -> Result<(Watcher, Snapshot, Receiver<Event>), WatchError> {
+    if all {
+        agentree_core::start_all()
+    } else {
+        agentree_core::start(folder)
+    }
+}
+
 /// 노드의 기록 파일을 찾아 읽고 대화 보기를 연다.
 fn open_conversation(app: &mut App, id: &str) -> Option<Reader> {
     let title = app
         .selected_node()
         .map(ui::node_title)
         .unwrap_or_else(|| id.to_owned());
-    let reader = conversation::find(Path::new(&app.project), id)
+    let reader = conversation::find(Path::new(app.selected_project()), id)
         .ok_or_else(|| "기록 파일을 찾지 못했습니다.".to_owned())
         .and_then(|p| Reader::open(&p).map_err(|e| format!("기록을 읽지 못했습니다: {e}")));
     app.show_conversation(

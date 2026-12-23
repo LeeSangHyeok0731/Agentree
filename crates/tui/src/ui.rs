@@ -2,8 +2,8 @@ use std::collections::HashMap;
 use std::time::Instant;
 
 use agentree_core::display::{
-    activity_lines, elapsed, format_duration, plain, short_model, status_label, status_symbol,
-    token_line,
+    activity_lines, elapsed, format_duration, plain, project_name, short_model, status_label,
+    status_symbol, token_line,
 };
 use agentree_core::stats::{
     SessionStats, bar_cells, interval, session_stats, time_range, total_tokens,
@@ -21,16 +21,15 @@ use unicode_width::{UnicodeWidthChar, UnicodeWidthStr};
 use agentree_core::conversation::{Entry, EntryKind};
 
 use crate::app::{App, Conversation, Row, UpdateState, View, scroll_offset};
-use crate::dump::EMPTY_MESSAGE;
+use crate::dump::{ALL_EMPTY_MESSAGE, EMPTY_MESSAGE};
 use crate::search::{self, TextLine};
 use crate::topdown::{self, Placed};
 
 /// 활성만 보기에서 보일 세션이 없을 때의 안내.
 pub const ACTIVE_EMPTY_MESSAGE: &str =
     "실행 중인 세션이 없습니다. a 키를 누르면 전체 세션을 봅니다.";
-const KEYS_HELP: &str =
-    " ↑↓ 이동  ←→ 접기/펼치기  Enter 대화  a 전체/활성  v 보기  n 알림  c 업데이트 확인  q 종료";
-const TOPDOWN_HELP: &str = " ↑↓ 부모/자식  ←→ 옆  Space 접기  Enter 대화  a 전체/활성  v 보기  n 알림  c 업데이트 확인  q 종료";
+const KEYS_HELP: &str = " ↑↓ 이동  ←→ 접기/펼치기  Enter 대화  a 전체/활성  v 보기  p 프로젝트  n 알림  c 업데이트  q 종료";
+const TOPDOWN_HELP: &str = " ↑↓ 부모/자식  ←→ 옆  Space 접기  Enter 대화  a 전체/활성  v 보기  p 프로젝트  n 알림  c 업데이트  q 종료";
 /// "최신 버전입니다" 같은 확인 결과를 보여주는 시간.
 const UPDATE_RESULT_FOR: std::time::Duration = std::time::Duration::from_secs(5);
 const CONVERSATION_HELP: &str = " ↑↓ PgUp/PgDn Home/End 스크롤  / 찾기  Esc 닫기";
@@ -44,8 +43,13 @@ pub fn render(frame: &mut Frame, app: &App, now: DateTime<Utc>, instant: Instant
         Constraint::Length(1),
     ])
     .areas(frame.area());
+    let place = if app.all_projects {
+        "켜져 있는 모든 프로젝트"
+    } else {
+        &app.project
+    };
     frame.render_widget(
-        Paragraph::new(format!(" Agentree · {}", app.project))
+        Paragraph::new(format!(" Agentree · {place}"))
             .style(Style::new().add_modifier(Modifier::BOLD)),
         header,
     );
@@ -61,6 +65,10 @@ pub fn render(frame: &mut Frame, app: &App, now: DateTime<Utc>, instant: Instant
     render_detail(frame, app, now, detail_area);
 
     let mut right = Vec::new();
+    if let Some(e) = &app.error {
+        let red = Style::new().fg(Color::Red);
+        right.push(Span::styled(format!("{} ", shorten(e)), red));
+    }
     if let Some(n) = update_notice(&app.update, instant) {
         right.push(Span::styled(n, Style::new().fg(Color::Yellow)));
     }
@@ -141,7 +149,9 @@ fn render_tree(frame: &mut Frame, app: &App, now: DateTime<Utc>, instant: Instan
     let rows = app.rows();
     if rows.is_empty() {
         // 전체 보기에서 행이 비는 것은 세션이 아예 없을 때뿐이다
-        let message = if app.snapshot.sessions.is_empty() {
+        let message = if app.snapshot.sessions.is_empty() && app.all_projects {
+            ALL_EMPTY_MESSAGE
+        } else if app.snapshot.sessions.is_empty() {
             EMPTY_MESSAGE
         } else {
             ACTIVE_EMPTY_MESSAGE
@@ -305,14 +315,18 @@ fn box_lines(row: &Row) -> [Line<'static>; 2] {
         ));
     }
     let name = match n.kind {
-        NodeKind::Session => n.title.as_deref().unwrap_or("세션"),
+        NodeKind::Session => {
+            let title = n.title.as_deref().unwrap_or("세션");
+            project_name(n).map_or_else(|| title.to_owned(), |p| format!("{p} · {title}"))
+        }
         NodeKind::Subagent => n
             .description
             .as_deref()
             .or(n.agent_type.as_deref())
-            .unwrap_or("서브에이전트"),
+            .unwrap_or("서브에이전트")
+            .to_owned(),
     };
-    [Line::from(head), Line::raw(ellipsize(name, BOX_TEXT.1))]
+    [Line::from(head), Line::raw(ellipsize(&name, BOX_TEXT.1))]
 }
 
 /// 폭을 넘으면 잘라 `…`를 붙인다. 줄바꿈 같은 제어 문자는 공백으로 바꾼다.
@@ -519,6 +533,13 @@ fn label_spans(row: &Row, compact: bool) -> Vec<Span<'static>> {
     }
     // 세션은 제목, 서브에이전트는 "역할 — 설명" (--dump와 같은 모양)
     if n.kind == NodeKind::Session {
+        if let Some(p) = project_name(n) {
+            let sep = if n.title.is_some() { " ·" } else { "" };
+            spans.push(Span::styled(
+                format!(" {p}{sep}"),
+                Style::new().fg(Color::Cyan),
+            ));
+        }
         if let Some(t) = &n.title {
             spans.push(Span::raw(format!(" {t}")));
         }
@@ -816,6 +837,9 @@ pub fn detail_lines(n: &Node, now: DateTime<Utc>) -> Vec<Line<'static>> {
     match n.kind {
         NodeKind::Session => {
             lines.push(field("제목", dash(&n.title)));
+            if let Some(p) = &n.project {
+                lines.push(field("폴더", p.clone()));
+            }
             lines.push(field("모델", model));
             if n.model_history.len() > 1 {
                 let hist: Vec<&str> = n.model_history.iter().map(|m| short_model(m)).collect();
@@ -1004,6 +1028,25 @@ mod tests {
         range
             .map(|i| entry(EntryKind::User, "", &format!("내용 {i}"), false))
             .collect()
+    }
+
+    #[test]
+    fn all_projects_show_the_folder_of_each_session() {
+        let mut app = sample(0);
+        app.handle_key(Key::ToggleProjects);
+        assert!(app.projects_request);
+        assert_eq!(app.selected_project(), "C:\\proj");
+        let mut snap = app.snapshot.clone();
+        snap.sessions[0].project = Some("C:\\work\\api".into());
+        app.switch(true, snap);
+        assert_eq!(app.selected_project(), "C:\\work\\api");
+        let s = squash(&draw(&app, 110, 14));
+        assert!(s.contains("켜져있는모든프로젝트"), "{s}");
+        assert!(s.contains("api·설계회의"), "{s}");
+        assert!(s.contains("폴더C:\\work\\api"), "{s}");
+
+        app.switch(true, Snapshot::default());
+        assert!(squash(&draw(&app, 110, 14)).contains("켜져있는ClaudeCode가없습니다"));
     }
 
     #[test]

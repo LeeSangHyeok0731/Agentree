@@ -39,6 +39,8 @@ pub enum Key {
     CheckUpdate,
     /// /: 대화에서 찾기
     Search,
+    /// p: 이 폴더 / 켜져 있는 모든 폴더
+    ToggleProjects,
     /// N: 이전 일치
     SearchPrev,
     /// 검색어 입력
@@ -128,7 +130,14 @@ pub struct Row<'a> {
 }
 
 pub struct App {
+    /// 시작한 폴더
     pub project: String,
+    /// 켜져 있는 모든 폴더를 함께 보는 중
+    pub all_projects: bool,
+    /// p 키로 보는 범위를 바꿔 달라는 요청. 실행 루프가 감시를 바꾼다.
+    pub projects_request: bool,
+    /// 아래 줄에 띄우는 오류
+    pub error: Option<String>,
     pub snapshot: Snapshot,
     pub quit: bool,
     /// 실행 중인 노드와 그 조상만 보인다
@@ -162,6 +171,9 @@ impl App {
         let selected = snapshot.sessions.first().map(|n| n.id.clone());
         let mut app = App {
             project: project.into(),
+            all_projects: false,
+            projects_request: false,
+            error: None,
             snapshot,
             quit: false,
             active_only,
@@ -182,6 +194,26 @@ impl App {
         };
         app.fix_selection();
         app
+    }
+
+    /// 보는 범위를 바꾸고 새 트리로 처음부터 시작한다. 보기 방식은 그대로 둔다.
+    pub fn switch(&mut self, all_projects: bool, snapshot: Snapshot) {
+        self.all_projects = all_projects;
+        self.selected = snapshot.sessions.first().map(|n| n.id.clone());
+        self.snapshot = snapshot;
+        self.error = None;
+        self.collapsed.clear();
+        self.flash.clear();
+        self.scroll.set(0);
+        self.topdown_scroll.set((0, 0));
+        self.fix_selection();
+    }
+
+    /// 선택한 노드의 기록이 있는 프로젝트 폴더.
+    pub fn selected_project(&self) -> &str {
+        self.selected_session()
+            .and_then(|s| s.project.as_deref())
+            .unwrap_or(&self.project)
     }
 
     pub fn rows(&self) -> Vec<Row<'_>> {
@@ -390,6 +422,10 @@ impl App {
         }
         if key == Key::ToggleNotify {
             self.notify = !self.notify;
+            return;
+        }
+        if key == Key::ToggleProjects {
+            self.projects_request = true;
             return;
         }
         if key == Key::ToggleActive {

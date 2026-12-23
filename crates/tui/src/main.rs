@@ -24,6 +24,8 @@ fn main() -> ExitCode {
     let all = args.iter().any(|a| a == "--all");
     // 입력 대기 알림을 켠 채로 시작
     let notify = args.iter().any(|a| a == "--notify");
+    // 이 폴더 대신 켜져 있는 모든 폴더
+    let projects = args.iter().any(|a| a == "--projects");
     let path = match args.iter().find(|a| !a.starts_with("--")) {
         Some(p) => PathBuf::from(p),
         None => match std::env::current_dir() {
@@ -35,7 +37,7 @@ fn main() -> ExitCode {
         },
     };
 
-    let (watcher, snapshot, rx) = match agentree_core::start(&path) {
+    let (watcher, snapshot, rx) = match run::start(projects, &path) {
         Ok(v) => v,
         Err(e) => {
             eprintln!("{e}");
@@ -49,8 +51,8 @@ fn main() -> ExitCode {
         let updater = exe.as_ref().ok().cloned().and_then(update::Updater::start);
         let mut app = app::App::new(path.display().to_string(), snapshot, !all);
         app.notify = notify;
-        let result = run::run(&mut app, &rx, updater.as_ref());
-        drop(watcher);
+        app.all_projects = projects;
+        let result = run::run(&mut app, (watcher, rx), updater.as_ref());
         if let Err(e) = result {
             eprintln!("화면을 그리는 중 오류가 났습니다: {e}");
             return ExitCode::from(1);
@@ -63,7 +65,12 @@ fn main() -> ExitCode {
 
     // 출력 파이프가 닫히면(`| head` 등) 패닉 대신 조용히 정상 종료한다
     let mut stdout = std::io::stdout().lock();
-    if write!(stdout, "{}", dump::render_dump(&snapshot, Utc::now())).is_err() {
+    let text = if projects && snapshot.sessions.is_empty() {
+        format!("{}\n", dump::ALL_EMPTY_MESSAGE)
+    } else {
+        dump::render_dump(&snapshot, Utc::now())
+    };
+    if write!(stdout, "{text}").is_err() {
         return ExitCode::SUCCESS;
     }
     if events {
