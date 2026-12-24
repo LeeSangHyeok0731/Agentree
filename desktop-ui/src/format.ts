@@ -87,9 +87,9 @@ export function formatTokens(n: number): string {
 /** 상세 패널에 보여주는 PR 수 (core PR_ROWS). */
 export const PR_ROWS = 3;
 
-/** "$15.38". 빠진 비용이 있으면 "$15.38 이상" (core display::format_cost와 같음). */
+/** "API 기준 $15.38". 빠진 비용이 있으면 "API 기준 $15.38 이상" (core display::format_cost와 같음). */
 export function formatCost(c: { usd: number; partial: boolean }): string {
-  return `$${(Math.round(c.usd * 100) / 100).toFixed(2)}${c.partial ? " 이상" : ""}`;
+  return `API 기준 $${(Math.round(c.usd * 100) / 100).toFixed(2)}${c.partial ? " 이상" : ""}`;
 }
 
 /** 토큰 한 줄. 쓴 것이 없으면 null. core display::token_line과 같은 모양. */

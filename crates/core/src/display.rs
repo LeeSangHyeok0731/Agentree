@@ -199,10 +199,10 @@ pub fn format_tokens(n: u64) -> String {
 /// 상세 패널에 보여주는 PR 수. 최근 것부터 보여준다.
 pub const PR_ROWS: usize = 3;
 
-/// "$15.38". 빠진 비용이 있으면 "$15.38 이상".
+/// "API 기준 $15.38". 빠진 비용이 있으면 "API 기준 $15.38 이상".
 pub fn format_cost(c: &Cost) -> String {
     let usd = (c.usd * 100.0).round() / 100.0;
-    format!("${usd:.2}{}", if c.partial { " 이상" } else { "" })
+    format!("API 기준 ${usd:.2}{}", if c.partial { " 이상" } else { "" })
 }
 
 /// "입력 1.2k · 출력 45.3k · 캐시 읽기 3.4M · 캐시 쓰기 120.0k". 쓴 것이 없으면 None.
