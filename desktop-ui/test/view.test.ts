@@ -13,6 +13,7 @@ import {
   visibleForest,
   type Key,
   type View,
+  shortcut,
 } from "../src/view";
 
 function node(
@@ -57,6 +58,15 @@ function mixedSnapshot(a2Status: Status = "Running"): Snapshot {
 const ids = (v: View) => order(visibleForest(v)).map((r) => r.node.id);
 const sel = (v: View) => selectedNode(v)?.id;
 const press = (v: View, ...keys: Key[]) => keys.forEach((k) => handleKey(v, k));
+
+describe("shortcut", () => {
+  it("Caps Lock으로 온 대문자도 같은 키로 본다", () => {
+    expect(["Q", "q", " ", "/"].map(shortcut)).toEqual(["q", "q", " ", "/"]);
+  });
+  it("이름이 있는 키는 그대로 둔다", () => {
+    expect(["Escape", "ArrowUp"].map(shortcut)).toEqual(["Escape", "ArrowUp"]);
+  });
+});
 
 describe("view", () => {
   it("active-only shows running nodes and ancestors, selecting s1", () => {
