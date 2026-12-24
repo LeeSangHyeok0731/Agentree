@@ -104,6 +104,7 @@ pub fn update_notice(state: &UpdateState, now: Instant) -> Option<String> {
         UpdateState::CheckFailed(e) => format!("확인 실패: {} · c 다시 확인 ", shorten(e)),
         UpdateState::Available(r) => format!("새 버전 v{} · u 업데이트 ", r.version),
         UpdateState::Manual(v) => format!("새 버전 v{v} · Release에서 받아 설치하세요 "),
+        UpdateState::InApp(v) => format!("새 버전 v{v} · 데스크톱 앱에서 업데이트하세요 "),
         UpdateState::Installing(r) => format!("v{} 받는 중… ", r.version),
         UpdateState::Failed(_, e) => format!("업데이트 실패: {} · u 다시 시도 ", shorten(e)),
     })

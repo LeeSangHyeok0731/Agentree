@@ -551,6 +551,8 @@ fn footer_shows_update_notice_next_to_warnings() {
         "{notice}"
     );
     assert_eq!(update_notice(&UpdateState::Idle, now), None);
+    let in_app = update_notice(&UpdateState::InApp("0.5.0".into()), now).unwrap();
+    assert!(in_app.contains("데스크톱 앱에서"));
 
     // 최신이라는 결과는 잠깐만 보여준다
     let up = UpdateState::UpToDate(now);
