@@ -81,6 +81,38 @@ pub fn map_key(k: KeyEvent) -> Option<Key> {
     }
 }
 
+/// Caps Lock이 켜져 있는지 확인해 화면에 알린다.
+#[cfg(windows)]
+fn check_caps_lock(app: &mut App, _: Option<KeyEvent>) {
+    use windows_sys::Win32::UI::Input::KeyboardAndMouse::{GetKeyState, VK_CAPITAL};
+    // SAFETY: 키 번호만 받고 상태를 돌려주는 함수다
+    let state = unsafe { GetKeyState(i32::from(VK_CAPITAL)) };
+    // 맨 아래 비트가 켜짐, 맨 위 비트는 누르고 있는 중
+    app.caps_lock = state & 1 == 1;
+}
+
+#[cfg(not(windows))]
+fn check_caps_lock(app: &mut App, pressed: Option<KeyEvent>) {
+    if let Some(on) = pressed.and_then(|k| caps_from_key(k, app.typing())) {
+        app.caps_lock = on;
+    }
+}
+
+/// Unix 터미널은 Caps Lock을 알려 주지 않으므로, 단축키가 대문자로 왔는지로 짐작한다.
+/// Shift를 눌러 넣는 일이 흔한 검색어와 Shift+n으로는 알 수 없다.
+#[cfg(any(not(windows), test))]
+fn caps_from_key(k: KeyEvent, typing: bool) -> Option<bool> {
+    match k.code {
+        KeyCode::Char('N') => None,
+        KeyCode::Char(c) if c.is_ascii_uppercase() => (!typing).then_some(true),
+        KeyCode::Char(c) if c.is_ascii_lowercase() => {
+            // Ctrl과 함께 누른 글자는 Caps Lock과 상관없이 소문자로 온다
+            (!k.modifiers.contains(KeyModifiers::CONTROL)).then_some(false)
+        }
+        _ => None,
+    }
+}
+
 /// 터미널을 전체 화면 모드로 바꾸고 종료할 때까지 그린다. 끝나면 항상 원래대로 돌려놓는다.
 pub fn run(
     app: &mut App,
@@ -103,8 +135,15 @@ fn event_loop(
     let mut last_read = Instant::now();
     while !app.quit {
         terminal.draw(|f| ui::render(f, app, Utc::now(), Instant::now()))?;
-        if event::poll(POLL)?
+        let pressed = if event::poll(POLL)?
             && let TermEvent::Key(k) = event::read()?
+        {
+            Some(k)
+        } else {
+            None
+        };
+        check_caps_lock(app, pressed);
+        if let Some(k) = pressed
             && let Some(key) = if app.typing() {
                 map_typing(k)
             } else {
@@ -272,6 +311,24 @@ mod tests {
         assert_eq!(map_typing(ctrl_c), Some(Key::ForceQuit));
         // 검색어는 친 그대로 받는다
         assert_eq!(map_typing(press(KeyCode::Char('Q'))), Some(Key::Char('Q')));
+    }
+
+    #[test]
+    fn guesses_caps_lock_from_letters() {
+        let guess = |c, typing| caps_from_key(press(KeyCode::Char(c)), typing);
+        assert_eq!(guess('A', false), Some(true));
+        assert_eq!(guess('a', false), Some(false));
+        // Shift+n과 검색어의 대문자로는 모른다
+        assert_eq!(guess('N', false), None);
+        assert_eq!(guess('A', true), None);
+        assert_eq!(guess('a', true), Some(false));
+        assert_eq!(guess('/', false), None);
+        let ctrl_c = key(
+            KeyCode::Char('c'),
+            KeyModifiers::CONTROL,
+            KeyEventKind::Press,
+        );
+        assert_eq!(caps_from_key(ctrl_c, false), None);
     }
 
     #[test]

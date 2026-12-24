@@ -144,6 +144,8 @@ pub struct App {
     pub error: Option<String>,
     pub snapshot: Snapshot,
     pub quit: bool,
+    /// Caps Lock이 켜져 있어 맨 위 줄에 알린다
+    pub caps_lock: bool,
     /// 실행 중인 노드와 그 조상만 보인다
     pub active_only: bool,
     pub view: View,
@@ -180,6 +182,7 @@ impl App {
             error: None,
             snapshot,
             quit: false,
+            caps_lock: false,
             active_only,
             view: View::default(),
             notify: false,
