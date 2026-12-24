@@ -69,7 +69,7 @@ export const KIND_INFO: Record<AssetKind, { os: string; label: string; install: 
     install: (name) => `chmod +x ${name} 후 실행합니다.`,
   },
   "macos-dmg": {
-    os: "macOS 12 이상 (실험적)",
+    os: "macOS 12.3 이상 (실험적)",
     label: ".dmg",
     install: () => "열어서 Agentree를 Applications로 끌어 넣습니다.",
   },

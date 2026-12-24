@@ -23,7 +23,7 @@ Claude Code 세션과 서브에이전트를 실시간 트리로 보여주는 도
 | Windows | `Agentree_<버전>_x64-setup.exe` | 실행하면 됩니다. 관리자 권한 없이 `%LOCALAPPDATA%\Agentree`에 설치됩니다 |
 | Linux (Debian/Ubuntu) | `Agentree_<버전>_amd64.deb` | `sudo apt install ./Agentree_<버전>_amd64.deb` |
 | Linux (그 밖의 배포판) | `Agentree_<버전>_amd64.AppImage` | `chmod +x`로 실행 권한을 준 뒤 실행합니다 (앱만 들어 있으며, CLI는 아래 압축 파일을 쓰세요) |
-| macOS 12 이상 (실험적) | `Agentree_<버전>_universal.dmg` | 열어서 Agentree를 Applications로 끌어 넣습니다. Apple Silicon과 Intel 모두 됩니다. 처음 열 때는 아래 설명을 보세요 |
+| macOS 12.3 이상 (실험적) | `Agentree_<버전>_universal.dmg` | 열어서 Agentree를 Applications로 끌어 넣습니다. Apple Silicon과 Intel 모두 됩니다. 처음 열 때는 아래 설명을 보세요 |
 | CLI만 | `agentree-<버전>-x86_64-windows.zip` / `-x86_64-linux.tar.gz` / `-universal-macos.tar.gz` | 압축을 풀어 PATH에 있는 폴더에 넣습니다 |
 
 - **Windows:** 시작 메뉴에 **Agentree**가 생기고, `agentree` 명령이 사용자 PATH에 등록됩니다. 설치한 뒤 **새로 연 터미널**에서 쓸 수 있습니다. 이미 열려 있던 터미널(VS Code 안의 터미널 포함)은 바뀐 PATH를 모르므로 프로그램을 다시 켜 주세요. 제거는 "설정 → 앱"에서 할 수 있으며, PATH에 넣은 항목도 함께 지워집니다.
