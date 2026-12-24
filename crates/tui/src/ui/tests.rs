@@ -265,6 +265,16 @@ fn search_jumps_between_matches_and_esc_clears_first() {
 }
 
 #[test]
+fn caps_lock_is_shown_in_every_screen() {
+    let mut app = sample(0);
+    assert!(!squash(&draw(&app, 70, 12)).contains("CapsLock"));
+    app.caps_lock = true;
+    assert!(squash(&draw(&app, 70, 12)[..1]).contains("CapsLock켜짐"));
+    app.show_conversation("x".into(), Ok(many(0..3)));
+    assert!(squash(&draw(&app, 70, 12)[..1]).contains("CapsLock켜짐"));
+}
+
+#[test]
 fn conversation_error_and_ctrl_c() {
     let mut app = sample(0);
     app.show_conversation("x".into(), Err("기록 파일을 찾지 못했습니다.".into()));

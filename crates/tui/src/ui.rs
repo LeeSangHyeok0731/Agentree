@@ -48,6 +48,13 @@ pub fn render(frame: &mut Frame, app: &App, now: DateTime<Utc>, instant: Instant
             .style(Style::new().add_modifier(Modifier::BOLD)),
         header,
     );
+    if app.caps_lock {
+        let on = Line::styled("Caps Lock 켜짐 ", Style::new().fg(Color::Yellow));
+        let [_, right] =
+            Layout::horizontal([Constraint::Min(0), Constraint::Length(on.width() as u16)])
+                .areas(header);
+        frame.render_widget(on, right);
+    }
     let dim = Style::new().fg(Color::DarkGray);
     if let Some(c) = &app.conversation {
         render_conversation(frame, c, body);
