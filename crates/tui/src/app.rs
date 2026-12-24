@@ -41,7 +41,7 @@ pub enum Key {
     Search,
     /// p: 이 폴더 / 켜져 있는 모든 폴더
     ToggleProjects,
-    /// N: 이전 일치
+    /// Shift+n: 이전 일치. 대화 보기 밖에서는 n과 같다
     SearchPrev,
     /// 검색어 입력
     Char(char),
@@ -426,7 +426,7 @@ impl App {
             self.view = self.view.next();
             return;
         }
-        if key == Key::ToggleNotify {
+        if matches!(key, Key::ToggleNotify | Key::SearchPrev) {
             self.notify = !self.notify;
             return;
         }
@@ -734,6 +734,9 @@ mod tests {
         assert!(!send(&mut app, true));
         assert!(!send(&mut app, false));
         assert!(send(&mut app, true));
+        // Unix 터미널은 Caps Lock을 켠 n을 Shift+n으로 알린다
+        app.handle_key(Key::SearchPrev);
+        assert!(!app.notify);
     }
 
     #[test]
