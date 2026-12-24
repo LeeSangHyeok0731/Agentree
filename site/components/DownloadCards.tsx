@@ -5,6 +5,10 @@ import { formatBytes } from "../lib/format";
 import { detectPlatform, type Platform } from "../lib/platform";
 import { KIND_INFO, RELEASES_URL, cardFiles, type Download, type LatestRelease } from "../lib/release";
 
+// 앱 안의 CLI를 PATH에 연결한다
+const MAC_LINK =
+  "sudo mkdir -p /usr/local/bin && sudo ln -sf /Applications/Agentree.app/Contents/MacOS/agentree /usr/local/bin/agentree";
+
 function FileButton({ file, label }: { file: Download | null; label: string }) {
   return (
     <a className="btn primary file-btn" href={file?.url ?? RELEASES_URL}>
@@ -111,13 +115,37 @@ export function DownloadCards({ release }: { release: LatestRelease | null }) {
           )}
         </article>
 
-        <article className="os-card off">
-          <header>
-            <h3>macOS</h3>
-          </header>
-          <p className="os-note">아직 지원하지 않습니다.</p>
-          <p className="os-alt">지금은 Windows와 Linux용 파일만 만들고 있습니다.</p>
-        </article>
+        {f.mac ? (
+          <article className={`os-card${mine("macos")}`}>
+            <header>
+              <h3>macOS</h3>
+              {badge("macos")}
+            </header>
+            <p className="os-note">macOS 12 이상, Apple Silicon·Intel. 실험적 지원이라 문제가 있을 수 있습니다.</p>
+            <FileButton file={f.mac} label=".dmg 받기" />
+            <ol className="os-steps">
+              <li>
+                받은 파일을 열어 Agentree를 <b>Applications</b>로 끌어 넣습니다.
+              </li>
+              <li>
+                Agentree를 한 번 엽니다. Apple 개발자 인증서로 서명하지 않아 처음에는 열리지 않습니다.{" "}
+                <b>시스템 설정 → 개인정보 보호 및 보안 → 그래도 열기</b>를 누르세요.
+              </li>
+              <li>
+                <code>agentree</code> 명령을 쓰려면 앱이 열린 뒤에 터미널에서 아래 명령으로 연결합니다.
+                <CopyLine text={MAC_LINK} />
+              </li>
+            </ol>
+          </article>
+        ) : (
+          <article className="os-card off">
+            <header>
+              <h3>macOS</h3>
+            </header>
+            <p className="os-note">아직 지원하지 않습니다.</p>
+            <p className="os-alt">지금은 Windows와 Linux용 파일만 만들고 있습니다.</p>
+          </article>
+        )}
       </div>
 
       {f.cli.length > 0 ? (
@@ -126,6 +154,7 @@ export function DownloadCards({ release }: { release: LatestRelease | null }) {
           <p>
             앱 없이 <code>agentree</code> 명령만 필요하면 압축 파일을 받아 풀고, 안의 실행 파일을 PATH에 있는 폴더에
             넣으세요. 이렇게 설치해도 TUI는 스스로 업데이트합니다.
+            {f.mac && " macOS에서 처음 실행이 막히면 앱과 같이 시스템 설정에서 허용하세요."}
           </p>
           <ul>
             {f.cli.map((d) => (

@@ -124,6 +124,8 @@ main { max-width: 1120px; margin: 0 auto; padding: 0 24px; }
 .os-card { min-width: 0; padding: 22px; border: 1px solid var(--border); border-radius: 12px; background: var(--panel); }
 .os-card.mine { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
 .os-card.off { opacity: 0.6; }
+/* macOS 카드에도 설치 안내가 있으면 세 칸을 같은 너비로 */
+@media (min-width: 901px) { .os-cards:not(:has(.off)) { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 .os-card header { display: flex; align-items: center; gap: 10px; }
 .os-card h3 { margin: 0; font-size: 20px; }
 .badge { padding: 2px 8px; border-radius: 999px; background: rgba(152, 195, 121, 0.15); color: var(--accent); font-size: 12px; }
