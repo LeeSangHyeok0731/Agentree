@@ -6,7 +6,7 @@ import { applyEvents, classify } from "./patch";
 import { pipHtml } from "./pip";
 import { inside } from "./topdown";
 import { ALL_PROJECTS, type ConversationChange, type Entry, type Message, type Update, type UpdateState } from "./types";
-import { applyUpdate, handleKey, newView, selectedNode, selectedSession, startedWaiting, toggleCollapse, type Key, type View } from "./view";
+import { applyUpdate, handleKey, newView, selectedNode, selectedSession, shortcut, startedWaiting, toggleCollapse, type Key, type View } from "./view";
 
 const tauri = "__TAURI_INTERNALS__" in window;
 const el = (id: string) => document.getElementById(id)!;
@@ -237,7 +237,8 @@ function conversationKey(e: KeyboardEvent): void {
   // 한글을 조합하는 중의 Enter와 Esc는 입력기가 쓴다
   if (e.isComposing) return;
   const typing = e.target === convSearchEl;
-  const find = e.key.toLowerCase() === "f" && (e.ctrlKey || e.metaKey) && !e.altKey;
+  const pressed = shortcut(e.key);
+  const find = pressed === "f" && (e.ctrlKey || e.metaKey) && !e.altKey;
   if (!find && (e.ctrlKey || e.metaKey || e.altKey)) return;
   const searching = convSearchEl.value !== "";
   if (find || (!typing && e.key === "/")) {
@@ -247,9 +248,9 @@ function conversationKey(e: KeyboardEvent): void {
     convSearchEl.value = "";
     drawConversation();
     convBodyEl.focus();
-  } else if (searching && (e.key === "Enter" || (!typing && e.key.toLowerCase() === "n"))) {
+  } else if (searching && (e.key === "Enter" || (!typing && pressed === "n"))) {
     moveHit(e.shiftKey ? -1 : 1);
-  } else if (!typing && (e.key === "Escape" || e.key === "q" || e.key === "Enter")) {
+  } else if (!typing && (e.key === "Escape" || pressed === "q" || e.key === "Enter")) {
     closeConversation();
   } else {
     return;
@@ -407,10 +408,11 @@ const KEYS: Record<string, Key> = {
 };
 
 window.addEventListener("keydown", (e) => {
+  const pressed = shortcut(e.key);
   if (pip) {
     if (e.ctrlKey || e.metaKey || e.altKey) return;
     // 길게 눌러 반복되는 키로는 창을 거듭 바꾸지 않는다
-    if (!e.repeat && (e.key === "t" || e.key === "Escape")) void togglePip();
+    if (!e.repeat && (pressed === "t" || e.key === "Escape")) void togglePip();
     // 아래에 가려진 화면이 키를 받지 않게 한다
     e.preventDefault();
     return;
@@ -426,19 +428,19 @@ window.addEventListener("keydown", (e) => {
     return;
   }
   // Space는 나무 보기에서만 쓴다. 다른 보기에서는 포커스된 버튼을 누르는 기본 동작을 남긴다
-  const key = e.key === " " && view.mode !== "topdown" ? undefined : KEYS[e.key];
+  const key = e.key === " " && view.mode !== "topdown" ? undefined : KEYS[pressed];
   if (key) {
     handleKey(view, key);
     draw();
-  } else if (e.key === "o") {
+  } else if (pressed === "o") {
     void pickFolder();
-  } else if (e.key === "p") {
+  } else if (pressed === "p") {
     void toggleAll();
-  } else if (e.key === "t") {
+  } else if (pressed === "t") {
     if (!e.repeat) void togglePip();
-  } else if (e.key === "n") {
+  } else if (pressed === "n") {
     toggleNotify();
-  } else if (e.key === "q") {
+  } else if (pressed === "q") {
     // 대화 보기를 닫으려고 길게 누른 q가 이어져 앱이 닫히면 안 된다
     if (!tauri || e.repeat) return;
     void closeWindow();

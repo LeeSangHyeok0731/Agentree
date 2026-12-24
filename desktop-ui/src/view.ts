@@ -3,6 +3,11 @@ import type { Node, Snapshot, Update } from "./types";
 /** 새로 추가된 노드를 강조하는 시간. */
 export const FLASH_MS = 1500;
 
+/** 단축키로 비교할 키 이름. Caps Lock이 켜져 있어도 되도록 글자는 소문자로 맞춘다. */
+export function shortcut(key: string): string {
+  return key.length === 1 ? key.toLowerCase() : key;
+}
+
 export type Key = "up" | "down" | "left" | "right" | "toggleActive" | "cycleView" | "fold";
 
 /** 트리 창의 보기 방식. v 키로 차례로 바꾼다. */
