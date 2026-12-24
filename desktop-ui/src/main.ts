@@ -247,7 +247,7 @@ function conversationKey(e: KeyboardEvent): void {
   if (find || (!typing && e.key === "/")) {
     convSearchEl.focus();
     convSearchEl.select();
-  } else if (e.key === "Escape" && (searching || typing)) {
+  } else if ((e.key === "Escape" && (searching || typing)) || (pressed === "q" && searching && !typing)) {
     convSearchEl.value = "";
     drawConversation();
     convBodyEl.focus();
