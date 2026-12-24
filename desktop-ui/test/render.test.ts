@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { detailHtml, headerHtml, pickHtml, statusHtml, treeHtml } from "../src/render";
+import { detailHtml, headerHtml, helpHtml, pickHtml, statusHtml, treeHtml } from "../src/render";
 import type { Node } from "../src/types";
 import { handleKey, newView, toggleCollapse } from "../src/view";
 
@@ -24,12 +24,18 @@ describe("폴더 선택 표시", () => {
     expect(s).toContain('class="error"');
     expect(s).toContain("&#60;x&#62;");
     expect(s).not.toContain("경고 2");
-    expect(s).toContain("o 폴더");
+    expect(s).toContain("? 도움말");
+  });
+
+  it("아래 줄에는 도움말 키만 두고 나머지는 도움말에 모은다", () => {
+    expect(statusHtml(empty())).toContain('<button id="btn-help">? 도움말</button>');
+    expect(statusHtml(empty())).not.toContain("이동");
+    expect(helpHtml()).toContain("<dt>Space</dt><dd>접기 / 펼치기</dd>");
   });
 
   it("고정 대신 PiP 버튼과 키를 안내한다", () => {
     expect(headerHtml("C:/p", empty())).toContain('id="btn-pip"');
-    expect(statusHtml(empty())).toContain("t PiP");
+    expect(helpHtml()).toContain("<dt>t</dt><dd>PiP");
   });
 });
 
