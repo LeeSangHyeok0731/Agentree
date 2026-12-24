@@ -43,6 +43,8 @@ pub enum Key {
     ToggleProjects,
     /// Shift+n: 이전 일치. 대화 보기 밖에서는 n과 같다
     SearchPrev,
+    /// ?: 단축키 도움말 열기/닫기
+    Help,
     /// 검색어 입력
     Char(char),
     Backspace,
@@ -161,6 +163,10 @@ pub struct App {
     /// 나무 보기의 이전 스크롤 위치 (가로, 세로)
     pub topdown_scroll: Cell<(i32, i32)>,
     pub conversation: Option<Conversation>,
+    /// 도움말 화면이 열려 있다. 닫으면 보던 화면으로 돌아간다.
+    pub help: bool,
+    /// 도움말의 스크롤 위치. 넘친 값은 그릴 때 맞춘다.
+    pub help_scroll: Cell<usize>,
     /// Enter로 대화를 열어 달라는 노드 id. 실행 루프가 파일을 읽고 show_conversation을 부른다.
     pub open_request: Option<String>,
     pub update: UpdateState,
@@ -193,6 +199,8 @@ impl App {
             scroll: Cell::new(0),
             topdown_scroll: Cell::new((0, 0)),
             conversation: None,
+            help: false,
+            help_scroll: Cell::new(0),
             open_request: None,
             update: UpdateState::Idle,
             install_request: None,
@@ -393,9 +401,36 @@ impl App {
         c.scroll.set(next);
     }
 
+    fn help_key(&mut self, key: Key) {
+        let s = self.help_scroll.get();
+        self.help_scroll.set(match key {
+            Key::Up => s.saturating_sub(1),
+            Key::Down => s + 1,
+            Key::PageUp => s.saturating_sub(10),
+            Key::PageDown => s + 10,
+            Key::Home => 0,
+            // 그릴 때 줄 수에 맞춘다
+            Key::End => usize::MAX,
+            Key::Help | Key::Quit | Key::Open => {
+                self.help = false;
+                return;
+            }
+            _ => s,
+        });
+    }
+
     pub fn handle_key(&mut self, key: Key) {
         if key == Key::ForceQuit {
             self.quit = true;
+            return;
+        }
+        if self.help {
+            self.help_key(key);
+            return;
+        }
+        if key == Key::Help {
+            self.help = true;
+            self.help_scroll.set(0);
             return;
         }
         if self.conversation.is_some() {

@@ -76,6 +76,7 @@ pub fn map_key(k: KeyEvent) -> Option<Key> {
         KeyCode::Char('c') => Some(Key::CheckUpdate),
         KeyCode::Char('p') => Some(Key::ToggleProjects),
         KeyCode::Char('/') => Some(Key::Search),
+        KeyCode::Char('?') => Some(Key::Help),
         KeyCode::Char('q') | KeyCode::Esc => Some(Key::Quit),
         _ => None,
     }
@@ -286,6 +287,8 @@ mod tests {
         assert_eq!(map_typing(ctrl('c')), Some(Key::ForceQuit));
         assert_eq!(map_typing(ctrl('w')), None);
         assert_eq!(map_key(press(KeyCode::Char('/'))), Some(Key::Search));
+        assert_eq!(map_key(press(KeyCode::Char('?'))), Some(Key::Help));
+        assert_eq!(map_typing(press(KeyCode::Char('?'))), Some(Key::Char('?')));
     }
 
     #[test]
