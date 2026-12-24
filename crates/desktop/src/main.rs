@@ -114,6 +114,8 @@ fn open_in_browser(url: &str) -> std::io::Result<()> {
         let mut c = Command::new("rundll32.exe");
         c.arg("url.dll,FileProtocolHandler");
         c
+    } else if cfg!(target_os = "macos") {
+        Command::new("open")
     } else {
         Command::new("xdg-open")
     };
