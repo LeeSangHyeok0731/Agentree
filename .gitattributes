@@ -1,2 +1,3 @@
 # Unix 셸 스크립트는 CRLF면 실행되지 않는다
 /dev text eol=lf
+*.sh text eol=lf
