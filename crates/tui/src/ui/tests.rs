@@ -479,7 +479,7 @@ fn detail_shows_cost_and_recent_prs() {
         .iter()
         .map(ToString::to_string)
         .collect();
-    assert!(lines.contains(&"비용  $11.86 이상".to_owned()));
+    assert!(lines.contains(&"비용  API 기준 $11.86 이상".to_owned()));
     let prs: Vec<&String> = lines.iter().filter(|l| l.starts_with("PR")).collect();
     assert_eq!(
         prs,

@@ -795,28 +795,28 @@
         "partial": false,
         "usd": 0.004
       },
-      "$0.00"
+      "API 기준 $0.00"
     ],
     [
       {
         "partial": false,
         "usd": 0.125
       },
-      "$0.13"
+      "API 기준 $0.13"
     ],
     [
       {
         "partial": true,
         "usd": 11.857
       },
-      "$11.86 이상"
+      "API 기준 $11.86 이상"
     ],
     [
       {
         "partial": false,
         "usd": 1234.5
       },
-      "$1234.50"
+      "API 기준 $1234.50"
     ]
   ],
   "formatDuration": [
