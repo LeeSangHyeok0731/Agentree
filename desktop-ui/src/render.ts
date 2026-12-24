@@ -242,8 +242,50 @@ export function statusHtml(v: View, error = ""): string {
   const right = error
     ? `<span class="error" title="${esc(error)}">${esc(error)}</span>`
     : `<span>${w > 0 ? `경고 ${w}` : ""}</span>`;
-  const move = v.mode === "topdown" ? "↑↓←→ 이동  Space 접기" : "↑↓ 이동  ←→ 접기";
-  return `<span>${move}  Enter 대화  a 전체/활성  v 보기  o 폴더  t PiP</span>${right}`;
+  return `<button id="btn-help">? 도움말</button>${right}`;
+}
+
+/** 도움말 화면에 보여줄 단축키. */
+const HELP: [string, [string, string][]][] = [
+  [
+    "세션 목록",
+    [
+      ["↑ ↓ (k j)", "이동"],
+      ["← → (h l)", "접기 / 펼치기"],
+      ["Enter", "대화 보기"],
+      ["a", "실행 중인 것만 / 전체"],
+      ["v", "보기 바꾸기 (트리, 나무, 타임라인, 요약)"],
+      ["o", "폴더 고르기"],
+      ["p", "이 폴더 / 켜져 있는 모든 폴더"],
+      ["t", "PiP: 작은 창에 상황만 보기"],
+      ["n", "입력 대기 알림 켜기 / 끄기"],
+      ["q", "종료"],
+    ],
+  ],
+  [
+    "나무 보기",
+    [
+      ["↑ ↓ (k j)", "부모 / 자식"],
+      ["← → (h l)", "옆으로 이동"],
+      ["Space", "접기 / 펼치기"],
+    ],
+  ],
+  [
+    "대화 보기",
+    [
+      ["/ Ctrl+F", "찾기"],
+      ["n Enter", "다음 찾기"],
+      ["Shift+n", "이전 찾기"],
+      ["Esc", "찾기 지우기, 대화 닫기"],
+      ["q", "대화 닫기"],
+    ],
+  ],
+];
+
+export function helpHtml(): string {
+  return HELP.map(
+    ([title, keys]) => `<h2>${esc(title)}</h2><dl>${keys.map(([k, d]) => `<dt>${esc(k)}</dt><dd>${esc(d)}</dd>`).join("")}</dl>`,
+  ).join("");
 }
 
 /** 도구 결과는 이 줄 수까지만 보여준다 (TUI와 같음). */

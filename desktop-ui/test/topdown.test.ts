@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { headerHtml, statusHtml, treeHtml } from "../src/render";
+import { headerHtml, treeHtml } from "../src/render";
 import { BOX_W, inside, layout, type Layout } from "../src/topdown";
 import type { Node } from "../src/types";
 import { applyUpdate, handleKey, newView, selectedNode, visibleForest, type Key, type View } from "../src/view";
@@ -138,6 +138,5 @@ describe("나무 그리기", () => {
     expect(treeHtml(v, 1000).match(/class="flash"/g)).toHaveLength(1);
     expect(treeHtml(v, 9000)).not.toContain('class="flash"');
     expect(headerHtml("C:/p", v, false)).toContain(">나무<");
-    expect(statusHtml(v)).toContain("Space 접기");
   });
 });

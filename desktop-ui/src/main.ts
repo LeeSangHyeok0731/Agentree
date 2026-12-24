@@ -1,6 +1,6 @@
 import "./style.css";
 import { nodeTitle } from "./format";
-import { conversationHtml, detailHtml, headerHtml, pickHtml, statusHtml, treeHtml, updateBarHtml } from "./render";
+import { conversationHtml, detailHtml, headerHtml, helpHtml, pickHtml, statusHtml, treeHtml, updateBarHtml } from "./render";
 import { SAMPLE_PROJECT, fakeTick, sampleConversation, sampleSnapshot } from "./sample";
 import { applyEvents, classify } from "./patch";
 import { pipHtml } from "./pip";
@@ -20,6 +20,8 @@ const convTitleEl = el("conv-title");
 const convBodyEl = el("conv-body");
 const convSearchEl = el("conv-search") as HTMLInputElement;
 const convCountEl = el("conv-count");
+const helpEl = el("help");
+const helpBodyEl = el("help-body");
 const capsEl = el("caps");
 const pipEl = el("pip");
 const pipBodyEl = el("pip-body");
@@ -408,6 +410,21 @@ const KEYS: Record<string, Key> = {
   " ": "fold",
 };
 
+helpBodyEl.innerHTML = helpHtml();
+
+function openHelp(): void {
+  helpEl.hidden = false;
+  helpBodyEl.scrollTop = 0;
+  helpBodyEl.focus();
+}
+
+/** 도움말을 닫고 보던 화면으로 돌아간다. */
+function closeHelp(): void {
+  helpEl.hidden = true;
+  if (convEl.hidden) helpBodyEl.blur();
+  else convBodyEl.focus();
+}
+
 /** Caps Lock 상태는 키보드나 마우스 이벤트가 올 때만 알 수 있다. */
 function showCaps(e: KeyboardEvent | MouseEvent): void {
   capsEl.hidden = !e.getModifierState("CapsLock");
@@ -424,6 +441,19 @@ window.addEventListener("keydown", (e) => {
     // 길게 눌러 반복되는 키로는 창을 거듭 바꾸지 않는다
     if (!e.repeat && (pressed === "t" || e.key === "Escape")) void togglePip();
     // 아래에 가려진 화면이 키를 받지 않게 한다
+    e.preventDefault();
+    return;
+  }
+  if (!helpEl.hidden) {
+    // 스크롤 키는 브라우저에 맡기고, 가려진 화면의 단축키는 막는다
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    if (!["?", "Escape", "Enter", "q"].includes(pressed)) return;
+    if (!e.repeat) closeHelp();
+    e.preventDefault();
+    return;
+  }
+  if (pressed === "?" && e.target !== convSearchEl && !e.ctrlKey && !e.metaKey && !e.altKey) {
+    openHelp();
     e.preventDefault();
     return;
   }
@@ -497,6 +527,10 @@ updateEl.addEventListener("click", (e) => {
   if (t.closest("#btn-update")) void installUpdate();
   else if (t.closest("#btn-recheck")) void checkUpdate(true);
 });
+statusEl.addEventListener("click", (e) => {
+  if ((e.target as Element).closest("#btn-help")) openHelp();
+});
+el("btn-help-close").addEventListener("click", closeHelp);
 headerEl.addEventListener("click", (e) => {
   const id = (e.target as Element).closest("button")?.id;
   if (id === "btn-mode") {

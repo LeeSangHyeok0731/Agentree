@@ -90,9 +90,9 @@ body { font: 13px ui-monospace, "Cascadia Mono", Consolas, "Malgun Gothic", mono
 
 /* 대화 보기: 창 전체를 덮는 패널 */
 #app { position: relative; }
-#conv { position: absolute; inset: 0; display: flex; flex-direction: column; background: var(--bg); z-index: 10; }
-#conv[hidden] { display: none; }
-#conv .conv-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 6px 10px; border-bottom: 1px solid var(--border); font-weight: bold; }
+#conv, #help { position: absolute; inset: 0; display: flex; flex-direction: column; background: var(--bg); z-index: 10; }
+#conv[hidden], #help[hidden] { display: none; }
+.conv-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 6px 10px; border-bottom: 1px solid var(--border); font-weight: bold; }
 #conv-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .row .proj { color: #56b6c2; }
 #conv-title { flex: 1; min-width: 0; }
@@ -100,8 +100,8 @@ body { font: 13px ui-monospace, "Cascadia Mono", Consolas, "Malgun Gothic", mono
 #conv-count { color: var(--dim); font-weight: normal; font-size: 12px; white-space: nowrap; }
 #conv-body mark { background: #5c5320; color: inherit; border-radius: 2px; }
 #conv-body mark.cur { background: #e5c07b; color: #1e1e1e; }
-#conv .conv-head button { font: inherit; color: var(--dim); background: transparent; border: 1px solid var(--border); border-radius: 4px; padding: 0 8px; cursor: pointer; }
-#conv .conv-head button:hover { color: var(--fg); }
+.conv-head button { font: inherit; color: var(--dim); background: transparent; border: 1px solid var(--border); border-radius: 4px; padding: 0 8px; cursor: pointer; }
+.conv-head button:hover { color: var(--fg); }
 #conv-body { flex: 1; overflow: auto; padding: 8px 12px 24px; outline: none; line-height: 1.5; }
 #conv-body .empty { color: var(--dim); }
 #conv-body .empty.error, #conv-body .err { color: #e06c75; }
@@ -126,6 +126,16 @@ body { font: 13px ui-monospace, "Cascadia Mono", Consolas, "Malgun Gothic", mono
 #updatebar:empty { display: none; }
 #updatebar .error { color: #e06c75; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #updatebar button { font: inherit; color: #e5c07b; background: transparent; border: 1px solid #e5c07b; border-radius: 4px; padding: 1px 10px; cursor: pointer; flex-shrink: 0; }
+
+/* 도움말: 대화 보기에서도 열 수 있게 그 위에 덮는다 */
+#help { z-index: 12; }
+#help-body { flex: 1; overflow: auto; padding: 4px 12px 24px; outline: none; }
+#help-body h2 { margin: 12px 0 4px; font-size: 13px; }
+#help-body dl { display: grid; grid-template-columns: 150px 1fr; gap: 4px 12px; margin: 0; }
+#help-body dt { color: #e5c07b; }
+#help-body dd { margin: 0; }
+#status button { font: inherit; color: var(--dim); background: transparent; border: 0; padding: 0; cursor: pointer; }
+#status button:hover { color: var(--fg); }
 
 /* 대화 보기 위에도 보이고, 아래 줄과 겹치지 않게 띄운다 */
 #caps { position: absolute; right: 24px; bottom: 32px; padding: 2px 8px; border: 1px solid #e5c07b; border-radius: 4px; background: var(--bg); color: #e5c07b; font-size: 12px; z-index: 15; pointer-events: none; }
