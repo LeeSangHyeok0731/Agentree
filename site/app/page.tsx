@@ -14,7 +14,7 @@ const faq = (mac: boolean): { q: ReactNode; a: ReactNode }[] => [
     q: "macOS에서도 쓸 수 있나요?",
     a: mac ? (
       <p>
-        macOS 12 이상에서 실험적으로 지원합니다. Apple 개발자 인증서로 서명하지 않아 처음 한 번은{" "}
+        macOS 12.3 이상에서 실험적으로 지원합니다. Apple 개발자 인증서로 서명하지 않아 처음 한 번은{" "}
         <b>시스템 설정 → 개인정보 보호 및 보안 → 그래도 열기</b>로 허용해야 합니다. 설치 방법은{" "}
         <a href="#download">다운로드</a>에 있습니다.
       </p>

@@ -4,7 +4,7 @@ macOS용 데스크톱 앱과 CLI를 만들어 Release에 함께 올린다. 개�
 
 ## 배포 파일
 
-- Apple Silicon과 Intel을 모두 담은 유니버설 `Agentree_<버전>_universal.dmg` 하나. 최소 macOS 12.
+- Apple Silicon과 Intel을 모두 담은 유니버설 `Agentree_<버전>_universal.dmg` 하나. 최소 macOS 12.3(화면이 쓰는 기능이 Safari 15.4부터 있다).
 - Apple Developer 서명과 공증은 하지 않고 ad-hoc 서명만 한다. 처음 열 때 사용자가 "시스템 설정 → 개인정보 보호 및 보안 → 그래도 열기"를 눌러야 한다.
 - CLI는 `Agentree.app/Contents/MacOS/agentree`에 넣는다. 터미널에서는 `/usr/local/bin`에 링크를 걸어 쓴다.
 - CLI만 쓰는 사람을 위해 `agentree-<버전>-universal-macos.tar.gz`도 낸다.

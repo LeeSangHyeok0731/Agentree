@@ -17,7 +17,7 @@ codesign --verify --deep --strict --verbose=2 "$app"
 for bin in "$cli" "$app/Contents/MacOS/agentree-desktop"; do
   lipo "$bin" -verify_arch arm64 x86_64
 done
-test "$(plutil -extract LSMinimumSystemVersion raw "$app/Contents/Info.plist")" = 12.0
+test "$(plutil -extract LSMinimumSystemVersion raw "$app/Contents/Info.plist")" = 12.3
 
 # 업데이트할 때 받는 파일도 풀어서 확인한다
 dist=$(dirname "$dmg")

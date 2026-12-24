@@ -121,7 +121,7 @@ export function DownloadCards({ release }: { release: LatestRelease | null }) {
               <h3>macOS</h3>
               {badge("macos")}
             </header>
-            <p className="os-note">macOS 12 이상, Apple Silicon·Intel. 실험적 지원이라 문제가 있을 수 있습니다.</p>
+            <p className="os-note">macOS 12.3 이상, Apple Silicon·Intel. 실험적 지원이라 문제가 있을 수 있습니다.</p>
             <FileButton file={f.mac} label=".dmg 받기" />
             <ol className="os-steps">
               <li>

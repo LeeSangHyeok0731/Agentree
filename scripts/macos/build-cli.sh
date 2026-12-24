@@ -1,7 +1,7 @@
 #!/bin/sh
 # 두 아키텍처의 CLI를 하나로 묶는다. Tauri가 .app을 만들기 직전에 부른다.
 set -eu
-export MACOSX_DEPLOYMENT_TARGET=12.0
+export MACOSX_DEPLOYMENT_TARGET=12.3
 out=target/universal-apple-darwin/release
 rustup target add aarch64-apple-darwin x86_64-apple-darwin
 for arch in aarch64 x86_64; do
