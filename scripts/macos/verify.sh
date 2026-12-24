@@ -19,6 +19,15 @@ for bin in "$cli" "$app/Contents/MacOS/agentree-desktop"; do
 done
 test "$(plutil -extract LSMinimumSystemVersion raw "$app/Contents/Info.plist")" = 12.0
 
+# 업데이트할 때 받는 파일도 풀어서 확인한다
+dist=$(dirname "$dmg")
+mkdir "$work/update"
+tar -xzf "$dist/Agentree_${version}_universal.app.tar.gz" -C "$work/update"
+codesign --verify --deep --strict "$work/update/Agentree.app"
+tar -xzf "$dist/agentree-$version-universal-macos.tar.gz" -C "$work/update"
+test "$("$work/update/agentree" --version)" = "agentree $version"
+cmp "$work/update/agentree" "$dist/agentree-$version-universal-macos"
+
 # README가 안내하는 대로 링크로 실행한다
 sudo mkdir -p /usr/local/bin
 sudo ln -sf "$cli" /usr/local/bin/agentree
@@ -41,7 +50,8 @@ cat > "$HOME/.claude/projects/smoke/smoke.jsonl" <<JSON
 JSON
 echo "{\"pid\":$$,\"sessionId\":\"smoke\",\"cwd\":\"$real\",\"status\":\"busy\"}" > "$HOME/.claude/sessions/$$.json"
 /usr/local/bin/agentree "$project" --dump | tee "$work/dump.txt"
-grep -q "macOS smoke" "$work/dump.txt"
+# ●는 pid가 살아 있다고 판단했을 때만 나온다
+grep -q "● .*macOS smoke" "$work/dump.txt"
 
 open --env AGENTREE_DIR="$project" --env AGENTREE_NO_UPDATE=1 "$app"
 sleep 10
