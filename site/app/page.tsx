@@ -5,13 +5,22 @@ import { DownloadCards } from "../components/DownloadCards";
 import { Playground } from "../components/Playground";
 import { TreeDemo } from "../components/TreeDemo";
 import { formatDate } from "../lib/format";
-import { REPO_URL, RELEASES_URL, fetchLatestRelease } from "../lib/release";
+import { REPO_URL, RELEASES_URL, cardFiles, fetchLatestRelease } from "../lib/release";
 import logo from "./logo.png";
 
-const FAQ: { q: ReactNode; a: ReactNode }[] = [
+// mac: 최신 Release에 macOS 파일이 있는지
+const faq = (mac: boolean): { q: ReactNode; a: ReactNode }[] => [
   {
     q: "macOS에서도 쓸 수 있나요?",
-    a: <p>아직은 안 됩니다. 지금은 Windows와 Linux(x86_64)용 파일만 만들고 있습니다.</p>,
+    a: mac ? (
+      <p>
+        macOS 12 이상에서 실험적으로 지원합니다. Apple 개발자 인증서로 서명하지 않아 처음 한 번은{" "}
+        <b>시스템 설정 → 개인정보 보호 및 보안 → 그래도 열기</b>로 허용해야 합니다. 설치 방법은{" "}
+        <a href="#download">다운로드</a>에 있습니다.
+      </p>
+    ) : (
+      <p>아직은 안 됩니다. 지금은 Windows와 Linux(x86_64)용 파일만 만들고 있습니다.</p>
+    ),
   },
   {
     q: "설치할 때 'Windows의 PC 보호' 창이 떠요.",
@@ -32,6 +41,12 @@ const FAQ: { q: ReactNode; a: ReactNode }[] = [
       <p>
         설치하기 전에 열어 둔 터미널이라 바뀐 PATH를 모르는 경우입니다. 터미널을 새로 여세요. VS Code처럼 터미널을 품은
         프로그램이라면 그 프로그램을 다시 켜야 합니다.
+        {mac && (
+          <>
+            {" "}
+            macOS에서는 <a href="#download">다운로드</a>의 명령으로 <code>agentree</code>를 연결해야 합니다.
+          </>
+        )}
       </p>
     ),
   },
@@ -72,6 +87,12 @@ const FAQ: { q: ReactNode; a: ReactNode }[] = [
           TUI는 아래 줄에 알림을 띄웁니다. 막대를 누르거나 TUI에서 <kbd>u</kbd>를 누르면 서명을 확인한 파일로 바꾼 뒤 다시
           켜집니다. 바로 확인하려면 앱의 ⟳ 버튼이나 TUI의 <kbd>c</kbd>를 누르세요.
         </p>
+        {mac && (
+          <p>
+            macOS에서 앱에 든 <code>agentree</code>를 링크로 실행하면 TUI는 알림만 띄웁니다. 앱을 업데이트하면 함께
+            바뀝니다.
+          </p>
+        )}
         <p>
           .deb로 설치했다면 자동으로 바뀌지 않으니 새 .deb를 받아 다시 설치하세요. TUI의 확인을 끄려면 환경 변수{" "}
           <code>AGENTREE_NO_UPDATE=1</code>을 설정합니다. 0.2.0 이하를 쓰고 있다면 한 번은 새 버전을 직접 설치해야 합니다.
@@ -85,6 +106,13 @@ const FAQ: { q: ReactNode; a: ReactNode }[] = [
       <p>
         Windows는 <b>설정 → 앱</b>에서 Agentree를 제거합니다. PATH에 넣은 항목도 함께 지워집니다. .deb로 설치했다면{" "}
         <code>sudo apt remove agentree</code>, AppImage와 CLI 압축 파일은 파일을 지우면 됩니다.
+        {mac && (
+          <>
+            {" "}
+            macOS는 Applications에서 Agentree.app을 지우고, 명령을 연결했다면{" "}
+            <code>sudo rm /usr/local/bin/agentree</code>를 실행합니다.
+          </>
+        )}
       </p>
     ),
   },
@@ -93,6 +121,7 @@ const FAQ: { q: ReactNode; a: ReactNode }[] = [
 export default async function Home() {
   const release = await fetchLatestRelease();
   const notesUrl = release?.notesUrl ?? RELEASES_URL;
+  const mac = cardFiles(release).mac !== null;
 
   return (
     <main>
@@ -123,7 +152,8 @@ export default async function Home() {
             기록을 읽어 그 구조를 실시간 트리로 그립니다.
           </p>
           <p className="sub">
-            터미널용 <code>agentree</code> 명령과 작은 데스크톱 앱이 함께 설치됩니다. Windows와 Linux를 지원합니다.
+            터미널용 <code>agentree</code> 명령과 작은 데스크톱 앱이 함께 설치됩니다.{" "}
+            {mac ? "Windows와 Linux, macOS(실험적)를 지원합니다." : "Windows와 Linux를 지원합니다."}
           </p>
           <DownloadButton release={release} />
         </div>
@@ -299,7 +329,7 @@ export default async function Home() {
       <section id="faq" className="block">
         <h2>자주 묻는 질문</h2>
         <div className="faq">
-          {FAQ.map(({ q, a }, i) => (
+          {faq(mac).map(({ q, a }, i) => (
             <details key={i}>
               <summary>{q}</summary>
               {a}

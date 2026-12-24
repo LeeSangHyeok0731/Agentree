@@ -10,7 +10,7 @@ const CROS = "Mozilla/5.0 (X11; CrOS x86_64 14541.0.0) AppleWebKit/537.36 (KHTML
 describe("detectPlatform", () => {
   it("Windows", () => expect(detectPlatform(WIN, "Win32")).toBe("windows"));
   it("Linux 데스크톱", () => expect(detectPlatform(LINUX, "Linux x86_64")).toBe("linux"));
-  it("macOS는 지원하지 않으므로 other", () => expect(detectPlatform(MAC, "MacIntel")).toBe("other"));
+  it("macOS", () => expect(detectPlatform(MAC, "MacIntel")).toBe("macos"));
   it("Android와 ChromeOS는 Linux로 보지 않는다", () => {
     expect(detectPlatform(ANDROID, "Linux armv8l")).toBe("other");
     expect(detectPlatform(CROS)).toBe("other");

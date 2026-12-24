@@ -66,6 +66,28 @@ describe("primaryDownload", () => {
   });
 });
 
+describe("macOS 파일", () => {
+  const r = toLatestRelease({
+    ...RELEASE,
+    assets: [
+      ...RELEASE.assets,
+      asset("Agentree_0.3.2_universal.dmg"),
+      asset("Agentree_0.3.2_universal.app.tar.gz"),
+      asset("agentree-0.3.2-universal-macos"),
+      asset("agentree-0.3.2-universal-macos.tar.gz"),
+    ],
+  });
+  it(".dmg와 CLI 압축만 보여준다", () => {
+    expect(primaryDownload(r, "macos")?.name).toBe("Agentree_0.3.2_universal.dmg");
+    expect(cardFiles(r).mac?.kind).toBe("macos-dmg");
+    expect(cardFiles(r).cli.map((d) => d.kind)).toEqual(["cli-windows", "cli-linux", "cli-macos"]);
+    expect(r.downloads.map((d) => d.name)).not.toContain("Agentree_0.3.2_universal.app.tar.gz");
+  });
+  it("macOS 파일이 없는 Release면 null", () => {
+    expect(primaryDownload(toLatestRelease(RELEASE), "macos")).toBeNull();
+  });
+});
+
 describe("fetchLatestRelease", () => {
   it("API 응답을 분류하고 토큰이 있으면 붙인다", async () => {
     const f = vi.fn(async () => new Response(JSON.stringify(RELEASE), { status: 200 }));
@@ -107,6 +129,6 @@ describe("cardFiles", () => {
   });
 
   it("Release를 못 읽으면 모두 비어 있다", () => {
-    expect(cardFiles(null)).toEqual({ windows: null, deb: null, appImage: null, cli: [] });
+    expect(cardFiles(null)).toEqual({ windows: null, deb: null, appImage: null, mac: null, cli: [] });
   });
 });

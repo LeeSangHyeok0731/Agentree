@@ -5,7 +5,14 @@ export const REPO_URL = `https://github.com/${REPO}`;
 /** API를 읽지 못했을 때 모든 다운로드 버튼이 가는 곳 */
 export const RELEASES_URL = `${REPO_URL}/releases/latest`;
 
-export type AssetKind = "windows-setup" | "linux-deb" | "linux-appimage" | "cli-windows" | "cli-linux";
+export type AssetKind =
+  | "windows-setup"
+  | "linux-deb"
+  | "linux-appimage"
+  | "macos-dmg"
+  | "cli-windows"
+  | "cli-linux"
+  | "cli-macos";
 
 export interface GithubAsset {
   name: string;
@@ -39,8 +46,10 @@ const PATTERNS: [AssetKind, RegExp][] = [
   ["windows-setup", /_x64-setup\.exe$/],
   ["linux-deb", /_amd64\.deb$/],
   ["linux-appimage", /_amd64\.AppImage$/],
+  ["macos-dmg", /_universal\.dmg$/],
   ["cli-windows", /^agentree-.*-x86_64-windows\.zip$/],
   ["cli-linux", /^agentree-.*-x86_64-linux\.tar\.gz$/],
+  ["cli-macos", /^agentree-.*-universal-macos\.tar\.gz$/],
 ];
 
 export const KIND_INFO: Record<AssetKind, { os: string; label: string; install: (name: string) => string }> = {
@@ -59,6 +68,11 @@ export const KIND_INFO: Record<AssetKind, { os: string; label: string; install: 
     label: "AppImage (앱만)",
     install: (name) => `chmod +x ${name} 후 실행합니다.`,
   },
+  "macos-dmg": {
+    os: "macOS 12 이상 (실험적)",
+    label: ".dmg",
+    install: () => "열어서 Agentree를 Applications로 끌어 넣습니다.",
+  },
   "cli-windows": {
     os: "Windows",
     label: "CLI만 (zip)",
@@ -66,6 +80,11 @@ export const KIND_INFO: Record<AssetKind, { os: string; label: string; install: 
   },
   "cli-linux": {
     os: "Linux",
+    label: "CLI만 (tar.gz)",
+    install: () => "압축을 풀어 PATH에 있는 폴더에 넣습니다.",
+  },
+  "cli-macos": {
+    os: "macOS",
     label: "CLI만 (tar.gz)",
     install: () => "압축을 풀어 PATH에 있는 폴더에 넣습니다.",
   },
@@ -109,11 +128,16 @@ export async function fetchLatestRelease(
   }
 }
 
+const PRIMARY: Partial<Record<Platform, AssetKind>> = {
+  windows: "windows-setup",
+  linux: "linux-deb",
+  macos: "macos-dmg",
+};
+
 /** 첫 화면의 주 버튼이 가리킬 파일. 설치 파일이 없는 OS면 null. */
 export function primaryDownload(release: LatestRelease | null, platform: Platform): Download | null {
   if (!release) return null;
-  const kind: AssetKind | null = platform === "windows" ? "windows-setup" : platform === "linux" ? "linux-deb" : null;
-  return kind ? (release.downloads.find((d) => d.kind === kind) ?? null) : null;
+  return release.downloads.find((d) => d.kind === PRIMARY[platform]) ?? null;
 }
 
 /** 다운로드 카드에 들어갈 파일. 없는 파일은 null. */
@@ -121,6 +145,7 @@ export interface CardFiles {
   windows: Download | null;
   deb: Download | null;
   appImage: Download | null;
+  mac: Download | null;
   cli: Download[];
 }
 
@@ -130,6 +155,7 @@ export function cardFiles(release: LatestRelease | null): CardFiles {
     windows: pick("windows-setup"),
     deb: pick("linux-deb"),
     appImage: pick("linux-appimage"),
-    cli: release?.downloads.filter((d) => d.kind === "cli-windows" || d.kind === "cli-linux") ?? [],
+    mac: pick("macos-dmg"),
+    cli: release?.downloads.filter((d) => d.kind.startsWith("cli-")) ?? [],
   };
 }
