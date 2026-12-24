@@ -16,7 +16,7 @@ Claude Code 세션과 서브에이전트를 실시간 트리로 보여주는 도
 
 ## 설치
 
-[Releases](https://github.com/LeeSangHyeok0731/Agentree/releases)에서 OS에 맞는 파일을 내려받으세요. 데스크톱 앱과 터미널 명령 `agentree`가 함께 설치됩니다. macOS는 0.11.0부터 **실험적으로** 지원합니다. 자동 테스트로만 확인했고 실제 Mac에서 써 보지는 못했으니, 문제가 있으면 [Issues](https://github.com/LeeSangHyeok0731/Agentree/issues)에 알려 주세요.
+[Releases](https://github.com/LeeSangHyeok0731/Agentree/releases)에서 OS에 맞는 파일을 내려받으세요. 데스크톱 앱과 터미널 명령 `agentree`가 함께 설치됩니다(macOS는 명령을 따로 연결합니다). macOS는 0.11.0부터 **실험적으로** 지원합니다. 자동 테스트로만 확인했고 실제 Mac에서 써 보지는 못했으니, 문제가 있으면 [Issues](https://github.com/LeeSangHyeok0731/Agentree/issues)에 알려 주세요.
 
 | OS | 파일 | 설치 방법 |
 |---|---|---|
@@ -28,13 +28,13 @@ Claude Code 세션과 서브에이전트를 실시간 트리로 보여주는 도
 
 - **Windows:** 시작 메뉴에 **Agentree**가 생기고, `agentree` 명령이 사용자 PATH에 등록됩니다. 설치한 뒤 **새로 연 터미널**에서 쓸 수 있습니다. 이미 열려 있던 터미널(VS Code 안의 터미널 포함)은 바뀐 PATH를 모르므로 프로그램을 다시 켜 주세요. 제거는 "설정 → 앱"에서 할 수 있으며, PATH에 넣은 항목도 함께 지워집니다.
 - **Linux (.deb):** 앱 메뉴에 Agentree가 생기고, `agentree` 명령이 `/usr/bin`에 설치됩니다.
-- **macOS:** Apple 개발자 인증서로 서명하지 않아서 처음 열 때 막힙니다. 한 번 열어 본 뒤 **시스템 설정 → 개인정보 보호 및 보안**에서 **그래도 열기**를 누르세요. 터미널에서 `agentree` 명령을 쓰려면 앱을 연 다음 아래 명령으로 링크를 겁니다. 지울 때는 Applications에서 Agentree를 지우고 `sudo rm /usr/local/bin/agentree`를 실행합니다.
+- **macOS:** Apple 개발자 인증서로 서명하지 않아서 처음 열 때 막힙니다. 한 번 열어 본 뒤 **시스템 설정 → 개인정보 보호 및 보안**에서 **그래도 열기**를 누르세요(macOS 12는 **시스템 환경설정 → 보안 및 개인 정보 보호**). 터미널에서 `agentree` 명령을 쓰려면 앱을 연 다음 아래 명령으로 링크를 겁니다. 지울 때는 Applications에서 Agentree를 지우고 `sudo rm /usr/local/bin/agentree`를 실행합니다.
 
   ```bash
   sudo mkdir -p /usr/local/bin && sudo ln -sf /Applications/Agentree.app/Contents/MacOS/agentree /usr/local/bin/agentree
   ```
 
-  CLI 압축 파일을 브라우저로 받았다면, 푼 뒤에 `xattr -d com.apple.quarantine agentree`를 한 번 실행해야 열립니다.
+  앱을 열었는데도 `agentree`가 막히면 `xattr -dr com.apple.quarantine /Applications/Agentree.app`을 실행하세요. CLI 압축 파일을 브라우저로 받았다면, 푼 뒤에 `xattr -d com.apple.quarantine agentree`를 한 번 실행해야 열립니다.
 
 ### 업데이트
 
@@ -42,7 +42,7 @@ Claude Code 세션과 서브에이전트를 실시간 트리로 보여주는 도
 
 - 창 위쪽 ⟳ 버튼(TUI는 `c` 키)으로 지금 바로 확인할 수도 있습니다. 새 버전이 있으면 업데이트 버튼(TUI는 `u` 알림)이 뜨고, 없으면 "최신 버전입니다"를 잠깐 보여줍니다.
 - TUI를 켜 둔 채 데스크톱 앱이나 다른 TUI에서 업데이트했다면, `c`를 누르면 새 버전으로 바로 다시 시작합니다.
-- 앱 자동 업데이트는 Windows 설치 파일, Linux AppImage, macOS `.dmg`로 설치한 경우에 됩니다. `.deb`와 CLI 압축 파일은 새 버전을 직접 받아 설치하세요.
+- 앱 자동 업데이트는 Windows 설치 파일, Linux AppImage, macOS `.dmg`로 설치한 경우에 됩니다. macOS에서는 아직 실제로 확인하지 못했으니, 업데이트가 안 되면 새 `.dmg`를 받아 앱을 바꿔 주세요. macOS는 앱을 Applications로 옮긴 뒤에 업데이트해야 합니다. `.deb`와 CLI 압축 파일은 새 버전을 직접 받아 설치하세요.
 - 0.3.2부터는 TUI(`agentree`)도 켜져 있는 동안 6시간마다 새 버전을 확인합니다. 새 버전이 있으면 아래 줄에 **새 버전 x.y.z · u 업데이트**가 뜨고, `u`를 누르면 서명을 확인한 새 실행 파일로 바꾼 뒤 같은 인자로 다시 실행합니다. 설치 파일과 CLI 압축 파일로 설치한 경우 모두 되고, `.deb`(`/usr/bin`)는 알림만 띄웁니다. Windows 설치 파일로 앱과 함께 설치한 CLI는 앱 설치 파일을 받아 실행해서 앱과 CLI를 같이 바꿉니다(0.4.1부터). CLI 압축 파일만 쓰는 경우에는 CLI만 바꾸고 앱을 설치하지 않습니다.
 - macOS에서 앱에 든 CLI를 쓰면 TUI는 알림만 띄웁니다. 데스크톱 앱에서 업데이트하면 CLI도 함께 바뀝니다. 따로 받은 CLI는 `u`로 바꾸며, 쓰기 권한이 없는 폴더에 두었다면 실패하니 새 파일을 직접 받아 바꾸세요.
 - 업데이트 확인을 끄려면 환경 변수 `AGENTREE_NO_UPDATE=1`을 설정하세요. TUI와 데스크톱 앱 모두 확인하지 않습니다(데스크톱 앱은 0.7.0부터).
@@ -132,7 +132,7 @@ Agentree 앱을 실행한 뒤, 창 왼쪽 위의 📁 버튼이나 `o` 키로 Cl
 
 ### 입력 대기 알림
 
-`n`을 누르면(데스크톱은 🔔 버튼) 작업하던 세션이 입력을 기다리기 시작할 때 알려줍니다. TUI는 터미널 벨을 울리고, 데스크톱 앱은 작업 표시줄 아이콘을 깜빡입니다. 기본은 꺼져 있습니다. 데스크톱 앱은 켜고 끈 것을 기억하고, TUI는 `--notify`로 켠 채 시작할 수 있습니다.
+`n`을 누르면(데스크톱은 🔔 버튼) 작업하던 세션이 입력을 기다리기 시작할 때 알려줍니다. TUI는 터미널 벨을 울리고, 데스크톱 앱은 작업 표시줄 아이콘을 깜빡입니다(macOS는 Dock 아이콘이 튑니다). 기본은 꺼져 있습니다. 데스크톱 앱은 켜고 끈 것을 기억하고, TUI는 `--notify`로 켠 채 시작할 수 있습니다.
 
 ## 문제 해결
 

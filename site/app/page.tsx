@@ -90,7 +90,7 @@ const faq = (mac: boolean): { q: ReactNode; a: ReactNode }[] => [
         {mac && (
           <p>
             macOS에서 앱에 든 <code>agentree</code>를 링크로 실행하면 TUI는 알림만 띄웁니다. 앱을 업데이트하면 함께
-            바뀝니다.
+            바뀝니다. macOS의 앱 업데이트는 아직 실제로 확인하지 못했으니, 안 되면 새 .dmg를 받아 앱을 바꿔 주세요.
           </p>
         )}
         <p>
@@ -153,7 +153,7 @@ export default async function Home() {
           </p>
           <p className="sub">
             터미널용 <code>agentree</code> 명령과 작은 데스크톱 앱이 함께 설치됩니다.{" "}
-            {mac ? "Windows와 Linux, macOS(실험적)를 지원합니다." : "Windows와 Linux를 지원합니다."}
+            {mac ? "Windows와 Linux, macOS(실험적)를 지원합니다. macOS는 명령을 따로 연결합니다." : "Windows와 Linux를 지원합니다."}
           </p>
           <DownloadButton release={release} />
         </div>
