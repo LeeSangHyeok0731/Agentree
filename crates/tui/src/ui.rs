@@ -3,6 +3,7 @@
 mod boxes;
 mod conversation;
 mod detail;
+mod help;
 mod style;
 #[cfg(test)]
 mod tests;
@@ -21,12 +22,9 @@ use ratatui::widgets::Paragraph;
 
 use self::conversation::{conversation_help, render_conversation};
 use self::detail::render_detail;
+use self::help::{HELP_CLOSE, HELP_HINT, render_help};
 use self::tree::render_tree;
-use crate::app::{App, UpdateState, View};
-
-const KEYS_HELP: &str = " ↑↓ 이동  ←→ 접기/펼치기  Enter 대화  a 전체/활성  v 보기  p 프로젝트  n 알림  c 업데이트  q 종료";
-
-const TOPDOWN_HELP: &str = " ↑↓ 부모/자식  ←→ 옆  Space 접기  Enter 대화  a 전체/활성  v 보기  p 프로젝트  n 알림  c 업데이트  q 종료";
+use crate::app::{App, UpdateState};
 
 /// "최신 버전입니다" 같은 확인 결과를 보여주는 시간.
 const UPDATE_RESULT_FOR: std::time::Duration = std::time::Duration::from_secs(5);
@@ -56,6 +54,11 @@ pub fn render(frame: &mut Frame, app: &App, now: DateTime<Utc>, instant: Instant
         frame.render_widget(on, right);
     }
     let dim = Style::new().fg(Color::DarkGray);
+    if app.help {
+        render_help(frame, app, body);
+        frame.render_widget(Paragraph::new(HELP_CLOSE).style(dim), footer);
+        return;
+    }
     if let Some(c) = &app.conversation {
         render_conversation(frame, c, body);
         frame.render_widget(Paragraph::new(conversation_help(c)).style(dim), footer);
@@ -84,12 +87,7 @@ pub fn render(frame: &mut Frame, app: &App, now: DateTime<Utc>, instant: Instant
     let [help_area, right_area] =
         Layout::horizontal([Constraint::Min(0), Constraint::Length(right.width() as u16)])
             .areas(footer);
-    let help = if app.view == View::TopDown {
-        TOPDOWN_HELP
-    } else {
-        KEYS_HELP
-    };
-    frame.render_widget(Paragraph::new(help).style(dim), help_area);
+    frame.render_widget(Paragraph::new(HELP_HINT).style(dim), help_area);
     frame.render_widget(Paragraph::new(right), right_area);
 }
 

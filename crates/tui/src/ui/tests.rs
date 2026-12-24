@@ -17,7 +17,7 @@ use super::style::model_color;
 use super::text::wrap;
 use super::tree::{ACTIVE_EMPTY_MESSAGE, summary_lines};
 use super::*;
-use crate::app::Key;
+use crate::app::{Key, View};
 use crate::dump::EMPTY_MESSAGE;
 
 fn t0() -> DateTime<Utc> {
@@ -171,7 +171,7 @@ fn enter_opens_conversation_screen_and_esc_closes() {
     assert!(all.contains("▶지시"));
     assert!(all.contains("⚙Bashls-la"));
     assert!(all.contains("⚠훅PreToolUse:Bash실패:exit127"));
-    assert!(all.contains("Esc닫기"));
+    assert!(all.contains("?도움말"));
     assert!(!all.contains("상세"));
 
     // End는 마지막 화면으로, 범위를 넘지 않게 고쳐진다
@@ -265,6 +265,32 @@ fn search_jumps_between_matches_and_esc_clears_first() {
 }
 
 #[test]
+fn help_lists_keys_and_returns_to_the_same_screen() {
+    let mut app = sample(0);
+    let screen = draw(&app, 70, 30);
+    assert_eq!(screen.last().unwrap().trim_end(), " ? 도 움 말");
+    app.handle_key(Key::Help);
+    let s = squash(&draw(&app, 70, 30));
+    assert!(s.contains("a실행중인것만/전체"), "{s}");
+    assert!(s.contains("Esc닫기") && !s.contains("설계회의"), "{s}");
+    app.handle_key(Key::ToggleActive);
+    assert!(!app.active_only);
+    // q는 앱이 아니라 도움말을 닫는다
+    app.handle_key(Key::Quit);
+    assert!(!app.help && !app.quit);
+
+    app.show_conversation("x".into(), Ok(many(0..3)));
+    app.handle_key(Key::Help);
+    // 창이 작으면 스크롤한다
+    assert!(!squash(&draw(&app, 70, 12)).contains("이전찾기"));
+    app.handle_key(Key::End);
+    assert!(squash(&draw(&app, 70, 12)).contains("이전찾기"));
+    app.handle_key(Key::Up);
+    app.handle_key(Key::Help);
+    assert!(app.conversation.is_some());
+}
+
+#[test]
 fn caps_lock_is_shown_in_every_screen() {
     let mut app = sample(0);
     assert!(!squash(&draw(&app, 70, 12)).contains("CapsLock"));
@@ -324,7 +350,7 @@ fn shows_header_tree_and_session_details() {
     assert!(all.contains("제목설계회의"));
     assert!(all.contains("이력opus-5-5→sonnet-5-5"));
     assert!(all.contains("상태실행중"));
-    assert!(all.contains("↑↓이동"));
+    assert!(all.contains("?도움말"));
     assert!(!all.contains("경고"));
 }
 
@@ -340,7 +366,6 @@ fn v_cycles_all_views_in_title() {
     assert!(squash(&draw(&app, 80, 12)).contains("세션·전체·요약"));
     app.handle_key(Key::CycleView);
     assert_eq!(app.view, View::Tree);
-    assert!(squash(&draw(&app, 80, 12)).contains("v보기"));
 }
 
 #[test]
@@ -435,7 +460,6 @@ fn topdown_folds_and_shortens() {
     assert!(all.contains("●sonnet▸4"), "{all}");
     assert!(all.contains("아주긴제목이라서…"), "{all}");
     assert!(!all.contains("✓opus"), "{all}");
-    assert!(all.contains("Space접기"), "{all}");
 }
 
 #[test]
@@ -694,11 +718,10 @@ fn selected_and_flashing_node_shows_both_highlights() {
 }
 
 #[test]
-fn title_shows_mode_and_help_mentions_toggle() {
+fn title_shows_mode() {
     let mut app = App::new("p", sample(0).snapshot, true);
     let all = squash(&draw(&app, 100, 12));
     assert!(all.contains("세션·활성만"), "{all}");
-    assert!(all.contains("a전체/활성"));
     app.handle_key(Key::ToggleActive);
     let all = squash(&draw(&app, 100, 12));
     assert!(all.contains("세션·전체"));

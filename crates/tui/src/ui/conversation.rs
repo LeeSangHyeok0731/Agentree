@@ -10,11 +10,10 @@ use ratatui::style::{Color, Modifier, Style};
 use ratatui::text::{Line, Span};
 use ratatui::widgets::{Block, Paragraph};
 
+use super::help::HELP_HINT;
 use super::text::{fit, wrap_parts};
 use crate::app::Conversation;
 use crate::search::{self, TextLine};
-
-const CONVERSATION_HELP: &str = " ↑↓ PgUp/PgDn Home/End 스크롤  / 찾기  Esc 닫기";
 
 /// 도구 결과는 이 줄 수까지만 보여준다.
 pub(super) const RESULT_LINES: usize = 8;
@@ -87,9 +86,9 @@ pub(super) fn conversation_help(c: &Conversation) -> String {
     if s.typing {
         format!(" 찾기: {}▏ {at}  Enter 확정  Esc 취소", s.query)
     } else if s.query.is_empty() {
-        CONVERSATION_HELP.to_owned()
+        HELP_HINT.to_owned()
     } else {
-        format!(" 찾기: {} {at}  n 다음  Shift+n 이전  Esc 지우기", s.query)
+        format!(" 찾기: {} {at} {HELP_HINT}", s.query)
     }
 }
 
