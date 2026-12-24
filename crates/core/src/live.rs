@@ -173,7 +173,7 @@ pub fn process_alive(pid: u32, proc_start: Option<u64>, _written: Option<SystemT
 }
 
 /// pid 프로세스가 살아 있는지. unix의 procStart 형식은 알 수 없어 쓰지 않는다. 대신
-/// Linux에서는 세션 파일을 마지막으로 쓴 뒤에 시작한 프로세스를 pid가 재사용된 것으로 본다.
+/// Linux와 macOS에서는 세션 파일을 마지막으로 쓴 뒤에 시작한 프로세스를 pid가 재사용된 것으로 본다.
 #[cfg(unix)]
 pub fn process_alive(pid: u32, _proc_start: Option<u64>, written: Option<SystemTime>) -> bool {
     let Ok(pid) = libc::pid_t::try_from(pid) else {
@@ -184,8 +184,8 @@ pub fn process_alive(pid: u32, _proc_start: Option<u64>, written: Option<SystemT
     if r != 0 && std::io::Error::last_os_error().raw_os_error() != Some(libc::EPERM) {
         return false;
     }
-    #[cfg(target_os = "linux")]
-    if let (Some(written), Some(started)) = (written, linux_start(pid)) {
+    #[cfg(any(target_os = "linux", target_os = "macos"))]
+    if let (Some(written), Some(started)) = (written, process_start(pid)) {
         return !reused(started, written);
     }
     let _ = written;
@@ -193,11 +193,11 @@ pub fn process_alive(pid: u32, _proc_start: Option<u64>, written: Option<SystemT
 }
 
 /// 시계 보정이나 반올림 때문에 시작 시각이 조금 늦게 계산돼도 재사용으로 보지 않는 여유.
-#[cfg(any(target_os = "linux", test))]
+#[cfg(any(target_os = "linux", target_os = "macos", test))]
 const START_SLACK: std::time::Duration = std::time::Duration::from_secs(5);
 
 /// 파일을 쓴 프로세스라면 쓰기 전에 시작했어야 한다.
-#[cfg(any(target_os = "linux", test))]
+#[cfg(any(target_os = "linux", target_os = "macos", test))]
 fn reused(started: SystemTime, written: SystemTime) -> bool {
     started
         .duration_since(written)
@@ -205,12 +205,27 @@ fn reused(started: SystemTime, written: SystemTime) -> bool {
 }
 
 #[cfg(target_os = "linux")]
-fn linux_start(pid: libc::pid_t) -> Option<SystemTime> {
+fn process_start(pid: libc::pid_t) -> Option<SystemTime> {
     let stat = std::fs::read_to_string(format!("/proc/{pid}/stat")).ok()?;
     let boot = std::fs::read_to_string("/proc/stat").ok()?;
     // SAFETY: 상수 하나를 묻는 호출로, 메모리를 건드리지 않는다.
     let hz = u64::try_from(unsafe { libc::sysconf(libc::_SC_CLK_TCK) }).ok()?;
     start_time(&stat, &boot, hz)
+}
+
+/// `proc_pidinfo`가 알려 주는 프로세스 시작 시각(초).
+#[cfg(target_os = "macos")]
+fn process_start(pid: libc::pid_t) -> Option<SystemTime> {
+    // SAFETY: 정수와 바이트 배열뿐인 C 구조체라 0으로 채워도 올바른 값이다.
+    let mut info: libc::proc_bsdinfo = unsafe { std::mem::zeroed() };
+    let size = libc::c_int::try_from(size_of::<libc::proc_bsdinfo>()).ok()?;
+    // SAFETY: 크기를 함께 넘긴 지역 변수에만 쓴다.
+    let n =
+        unsafe { libc::proc_pidinfo(pid, libc::PROC_PIDTBSDINFO, 0, (&raw mut info).cast(), size) };
+    if n != size {
+        return None;
+    }
+    SystemTime::UNIX_EPOCH.checked_add(std::time::Duration::from_secs(info.pbi_start_tvsec))
 }
 
 /// `/proc/<pid>/stat`의 22번째 값(부팅 뒤 지난 틱)과 `/proc/stat`의 `btime`으로 시작 시각을 구한다.
@@ -335,7 +350,7 @@ mod tests {
         assert!(!process_alive(std::process::id(), Some(1), None));
     }
 
-    #[cfg(target_os = "linux")]
+    #[cfg(any(target_os = "linux", target_os = "macos"))]
     #[test]
     fn process_started_after_the_file_means_reused_pid() {
         let old = SystemTime::now() - std::time::Duration::from_hours(24);
