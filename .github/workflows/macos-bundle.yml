@@ -1,0 +1,83 @@
+name: macOS bundle
+
+# Mac이 없는 곳에서 개발하므로, 태그를 올리기 전에도 .dmg를 만들어 확인할 수 있게 한다.
+# release.yml도 이것을 불러 같은 방법으로 만든 파일을 올린다.
+on:
+  push:
+    branches: ["**"]
+    paths:
+      - "crates/desktop/tauri*.conf.json"
+      - "crates/desktop/icons/**"
+      - "scripts/macos/**"
+      - ".github/workflows/macos-bundle.yml"
+  workflow_dispatch:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  bundle:
+    name: macOS bundle
+    runs-on: macos-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: 버전 읽기 (태그라면 같은지 확인)
+        run: |
+          app=$(node -p "require('./crates/desktop/tauri.conf.json').version")
+          if [ "$GITHUB_REF_TYPE" = tag ] && [ "v$app" != "$GITHUB_REF_NAME" ]; then
+            echo "::error::태그 $GITHUB_REF_NAME 와 tauri.conf.json 버전 v$app 이 다릅니다"
+            exit 1
+          fi
+          echo "VERSION=$app" >> "$GITHUB_ENV"
+
+      - name: Rust 설치 (rust-toolchain.toml)
+        run: |
+          rustup toolchain install
+          rustup target add aarch64-apple-darwin x86_64-apple-darwin
+
+      # 배포 파일에는 캐시를 쓰지 않는다. 오염된 캐시가 서명된 파일에 섞이지 않게 한다.
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          package-manager-cache: false
+
+      - name: .dmg 빌드
+        working-directory: desktop-ui
+        run: |
+          npm ci
+          npm run tauri -- build --target universal-apple-darwin
+
+      # .app.tar.gz는 앱 업데이트용, 압축하지 않은 실행 파일은 TUI 업데이트용
+      - name: 올릴 파일 모으기
+        env:
+          COPYFILE_DISABLE: 1
+        run: |
+          mkdir -p dist
+          out=target/universal-apple-darwin/release
+          name="agentree-$VERSION-universal-macos"
+          cp "$out/bundle/dmg/Agentree_${VERSION}_universal.dmg" dist/
+          tar -czf "dist/Agentree_${VERSION}_universal.app.tar.gz" -C "$out/bundle/macos" Agentree.app
+          tar -czf "dist/$name.tar.gz" -C "$out" agentree
+          cp "$out/agentree" "dist/$name"
+          ls -l dist
+
+      - name: 설치해서 확인
+        run: bash scripts/macos/verify.sh "dist/Agentree_${VERSION}_universal.dmg" "$VERSION" "$RUNNER_TEMP/macos.png"
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: macos-screenshot
+          if-no-files-found: ignore
+          path: ${{ runner.temp }}/macos.png
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: dist-universal-macos
+          if-no-files-found: error
+          path: dist/
