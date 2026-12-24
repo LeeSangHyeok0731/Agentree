@@ -1,6 +1,6 @@
 # cargo-deny 설정. CI의 deps job이 push·PR·매주 확인한다.
 [graph]
-targets = ["x86_64-pc-windows-msvc", "x86_64-unknown-linux-gnu"]
+targets = ["x86_64-pc-windows-msvc", "x86_64-unknown-linux-gnu", "aarch64-apple-darwin", "x86_64-apple-darwin"]
 all-features = true
 
 [advisories]
