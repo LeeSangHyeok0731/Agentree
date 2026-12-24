@@ -96,6 +96,8 @@ async function restore(): Promise<void> {
 /** 제목 표시줄 없는 작은 창으로 바꿔 항상 위에 둔다. 실패하면 되돌리고 오류를 던진다. */
 export async function enterPip(): Promise<void> {
   const w = getCurrentWindow();
+  // macOS의 전체 화면에서는 제목 표시줄을 없앨 수 없고, 화면 전체가 PiP 자리로 저장된다
+  if (await w.isFullscreen()) throw new Error("전체 화면을 끝낸 뒤 다시 누르세요");
   const maximized = await w.isMaximized();
   // 최대화를 풀어야 돌아갈 크기를 알 수 있다
   if (maximized) await w.unmaximize();

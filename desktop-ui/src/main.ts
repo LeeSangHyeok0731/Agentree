@@ -357,7 +357,7 @@ async function togglePip(): Promise<void> {
     error = "";
   } catch (e) {
     pip = false;
-    error = `창을 바꾸지 못했습니다: ${String(e)}`;
+    error = `창을 바꾸지 못했습니다: ${e instanceof Error ? e.message : String(e)}`;
   } finally {
     pipBusy = false;
   }
