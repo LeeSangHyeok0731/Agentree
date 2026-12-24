@@ -57,6 +57,8 @@ pub enum UpdateState {
     Available(Release),
     /// 새 버전이 있지만 직접 바꿀 수 없는 설치(.deb)
     Manual(String),
+    /// 새 버전이 있지만 데스크톱 앱이 바꿔야 하는 설치(macOS의 .app)
+    InApp(String),
     Installing(Release),
     /// 실패. u 키로 다시 시도한다
     Failed(Release, String),
@@ -511,6 +513,7 @@ impl App {
                         UpdateState::Available(rel)
                     }
                     update::InstallKind::Manual => UpdateState::Manual(rel.version),
+                    update::InstallKind::AppBundle => UpdateState::InApp(rel.version),
                 };
             }
             update::Msg::UpToDate => {
@@ -877,6 +880,11 @@ mod tests {
         let mut app = sample();
         app.apply_update(Msg::Available(release("0.4.0")), InstallKind::Manual);
         assert_eq!(app.update, UpdateState::Manual("0.4.0".into()));
+        app.handle_key(Key::Update);
+        assert_eq!(app.install_request, None);
+
+        app.apply_update(Msg::Available(release("0.5.0")), InstallKind::AppBundle);
+        assert_eq!(app.update, UpdateState::InApp("0.5.0".into()));
         app.handle_key(Key::Update);
         assert_eq!(app.install_request, None);
     }

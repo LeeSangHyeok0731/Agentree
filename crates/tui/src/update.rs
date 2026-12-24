@@ -55,6 +55,8 @@ pub enum InstallKind {
     AppInstaller,
     /// 패키지(.deb)처럼 직접 바꾸면 안 되는 경우. 알림만 띄운다.
     Manual,
+    /// macOS의 `.app` 안에 있다. 직접 바꾸면 앱 서명이 깨지므로 앱 업데이트에 맡기고 알림만 띄운다.
+    AppBundle,
 }
 
 /// latest.json에서 받을 파일 항목의 키. 앱과 함께 설치됐으면 앱 설치 파일 항목을 쓴다.
@@ -63,6 +65,7 @@ pub fn platform_key(kind: InstallKind) -> Option<&'static str> {
         ("windows", "x86_64", InstallKind::AppInstaller) => Some("windows-x86_64"),
         ("windows", "x86_64", _) => Some("cli-windows-x86_64"),
         ("linux", "x86_64", _) => Some("cli-linux-x86_64"),
+        ("macos", "aarch64" | "x86_64", _) => Some("cli-darwin-universal"),
         _ => None,
     }
 }
@@ -200,16 +203,30 @@ fn newer_on_disk(exe: &Path, current: &str) -> Option<String> {
     parse_version(&output).filter(|v| is_newer(v, current))
 }
 
-/// 패키지 관리자가 둔 파일(/usr 아래)은 건드리지 않는다.
+/// 패키지 관리자가 둔 파일(Linux의 /usr 아래)은 건드리지 않는다.
 /// Windows에서 앱 설치 폴더의 `bin` 안이면 앱 설치 파일로 같이 바꾼다.
+/// macOS에서는 링크로 실행했을 수 있어 진짜 위치로 판단한다.
 pub fn install_kind(exe: &Path) -> InstallKind {
-    if cfg!(unix) && exe.starts_with("/usr") {
+    if cfg!(target_os = "linux") && exe.starts_with("/usr") {
         InstallKind::Manual
     } else if cfg!(windows) && installed_with_app(exe) {
         InstallKind::AppInstaller
+    } else if cfg!(target_os = "macos")
+        && in_app_bundle(&exe.canonicalize().unwrap_or_else(|_| exe.to_path_buf()))
+    {
+        InstallKind::AppBundle
     } else {
         InstallKind::SelfReplace
     }
+}
+
+/// exe가 `<이름>.app/Contents/MacOS/`에 있는지.
+fn in_app_bundle(exe: &Path) -> bool {
+    exe.parent()
+        .filter(|dir| dir.ends_with("Contents/MacOS"))
+        .and_then(|dir| dir.ancestors().nth(2))
+        .and_then(Path::extension)
+        .is_some_and(|e| e == "app")
 }
 
 /// exe가 `<설치 폴더>\bin\`에 있고 설치 폴더에 앱 실행 파일이 있는지.
@@ -599,7 +616,7 @@ mod tests {
 
     #[test]
     fn package_installs_are_manual() {
-        if cfg!(unix) {
+        if cfg!(target_os = "linux") {
             assert_eq!(
                 install_kind(Path::new("/usr/bin/agentree")),
                 InstallKind::Manual
@@ -608,6 +625,35 @@ mod tests {
         assert_eq!(
             install_kind(Path::new("/home/u/.local/bin/agentree")),
             InstallKind::SelfReplace
+        );
+    }
+
+    #[test]
+    fn detects_cli_inside_the_app_bundle() {
+        assert!(in_app_bundle(Path::new(
+            "/Applications/Agentree.app/Contents/MacOS/agentree"
+        )));
+        assert!(!in_app_bundle(Path::new("/usr/local/bin/agentree")));
+        assert!(!in_app_bundle(Path::new("/Users/me/my.app/agentree")));
+    }
+
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn a_link_to_the_bundled_cli_is_updated_by_the_app() {
+        let tmp = tempfile::tempdir().unwrap();
+        let dir = tmp.path().join("Agentree.app/Contents/MacOS");
+        fs::create_dir_all(&dir).unwrap();
+        fs::write(dir.join("agentree"), "").unwrap();
+        let link = tmp.path().join("agentree");
+        std::os::unix::fs::symlink(dir.join("agentree"), &link).unwrap();
+        assert_eq!(install_kind(&link), InstallKind::AppBundle);
+        assert_eq!(
+            install_kind(Path::new("/usr/local/bin/agentree-none")),
+            InstallKind::SelfReplace
+        );
+        assert_eq!(
+            platform_key(InstallKind::SelfReplace),
+            Some("cli-darwin-universal")
         );
     }
 }
