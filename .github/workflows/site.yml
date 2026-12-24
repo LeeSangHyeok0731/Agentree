@@ -18,7 +18,21 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  # release 이벤트로 한 Pages 배포는 같은 커밋이 이미 배포돼 있으면 성공으로 끝나고도 반영되지 않는다
+  # (actions/deploy-pages#383). 그래서 Release를 공개하면 main에서 이 워크플로를 다시 실행한다.
+  redispatch:
+    if: github.event_name == 'release'
+    permissions:
+      actions: write # 워크플로 다시 실행
+    runs-on: ubuntu-22.04
+    timeout-minutes: 5
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run site.yml --repo "$GITHUB_REPOSITORY" --ref main
+
   build:
+    if: github.event_name != 'release'
     runs-on: ubuntu-22.04
     timeout-minutes: 15
     defaults:
