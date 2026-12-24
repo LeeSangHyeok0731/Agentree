@@ -89,7 +89,7 @@ pub(super) fn conversation_help(c: &Conversation) -> String {
     } else if s.query.is_empty() {
         CONVERSATION_HELP.to_owned()
     } else {
-        format!(" 찾기: {} {at}  n 다음  N 이전  Esc 지우기", s.query)
+        format!(" 찾기: {} {at}  n 다음  Shift+n 이전  Esc 지우기", s.query)
     }
 }
 

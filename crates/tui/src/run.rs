@@ -28,7 +28,9 @@ fn map_typing(k: KeyEvent) -> Option<Key> {
         return None;
     }
     match k.code {
-        KeyCode::Char('c') if k.modifiers.contains(KeyModifiers::CONTROL) => Some(Key::ForceQuit),
+        KeyCode::Char('c' | 'C') if k.modifiers.contains(KeyModifiers::CONTROL) => {
+            Some(Key::ForceQuit)
+        }
         // AltGr로 넣는 글자는 Ctrl+Alt로 온다
         KeyCode::Char(_)
             if k.modifiers.contains(KeyModifiers::CONTROL)
@@ -45,11 +47,16 @@ fn map_typing(k: KeyEvent) -> Option<Key> {
 }
 
 /// 터미널 키 입력 → App 키. 누를 때(Press)만 처리한다.
+/// Caps Lock이 켜져 있어도 되도록 대소문자는 가리지 않는다.
 pub fn map_key(k: KeyEvent) -> Option<Key> {
     if k.kind != KeyEventKind::Press {
         return None;
     }
-    match k.code {
+    let code = match k.code {
+        KeyCode::Char(c) => KeyCode::Char(c.to_ascii_lowercase()),
+        code => code,
+    };
+    match code {
         KeyCode::Up | KeyCode::Char('k') => Some(Key::Up),
         KeyCode::Down | KeyCode::Char('j') => Some(Key::Down),
         KeyCode::Left | KeyCode::Char('h') => Some(Key::Left),
@@ -62,13 +69,13 @@ pub fn map_key(k: KeyEvent) -> Option<Key> {
         KeyCode::End => Some(Key::End),
         KeyCode::Char(' ') => Some(Key::Fold),
         KeyCode::Char('a') => Some(Key::ToggleActive),
+        KeyCode::Char('n') if k.modifiers.contains(KeyModifiers::SHIFT) => Some(Key::SearchPrev),
         KeyCode::Char('n') => Some(Key::ToggleNotify),
         KeyCode::Char('v') => Some(Key::CycleView),
         KeyCode::Char('u') => Some(Key::Update),
         KeyCode::Char('c') => Some(Key::CheckUpdate),
         KeyCode::Char('p') => Some(Key::ToggleProjects),
         KeyCode::Char('/') => Some(Key::Search),
-        KeyCode::Char('N') => Some(Key::SearchPrev),
         KeyCode::Char('q') | KeyCode::Esc => Some(Key::Quit),
         _ => None,
     }
@@ -240,7 +247,31 @@ mod tests {
         assert_eq!(map_typing(ctrl('c')), Some(Key::ForceQuit));
         assert_eq!(map_typing(ctrl('w')), None);
         assert_eq!(map_key(press(KeyCode::Char('/'))), Some(Key::Search));
-        assert_eq!(map_key(press(KeyCode::Char('N'))), Some(Key::SearchPrev));
+    }
+
+    #[test]
+    fn caps_lock_does_not_change_shortcuts() {
+        for c in "kjhlanvucpq".chars() {
+            assert_eq!(
+                map_key(press(KeyCode::Char(c.to_ascii_uppercase()))),
+                map_key(press(KeyCode::Char(c))),
+                "{c}"
+            );
+        }
+        // Caps Lock과 Shift를 함께 누르면 소문자가 온다
+        for c in ['n', 'N'] {
+            let shift = key(KeyCode::Char(c), KeyModifiers::SHIFT, KeyEventKind::Press);
+            assert_eq!(map_key(shift), Some(Key::SearchPrev));
+        }
+        let ctrl_c = key(
+            KeyCode::Char('C'),
+            KeyModifiers::CONTROL,
+            KeyEventKind::Press,
+        );
+        assert_eq!(map_key(ctrl_c), Some(Key::ForceQuit));
+        assert_eq!(map_typing(ctrl_c), Some(Key::ForceQuit));
+        // 검색어는 친 그대로 받는다
+        assert_eq!(map_typing(press(KeyCode::Char('Q'))), Some(Key::Char('Q')));
     }
 
     #[test]
