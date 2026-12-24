@@ -12,9 +12,27 @@ pub fn default_projects_root() -> Option<PathBuf> {
     dirs::home_dir().map(|h| h.join(".claude").join("projects"))
 }
 
-/// 비교용 경로 문자열: 구분자를 `/`로, 끝의 `/` 제거, Windows에서는 소문자.
+/// 심볼릭 링크를 푼 경로. Claude Code는 푼 경로를 cwd로 적고, macOS는 푼 경로로 변경을 알린다.
+/// 풀 수 없으면(폴더가 없음 등) 그대로 돌려준다. Windows는 `\\?\` 경로가 되므로 풀지 않는다.
+pub fn resolve(p: &Path) -> PathBuf {
+    if cfg!(unix) {
+        p.canonicalize().unwrap_or_else(|_| p.to_path_buf())
+    } else {
+        p.to_path_buf()
+    }
+}
+
+/// 기록의 cwd와 비교할 프로젝트 폴더 문자열.
+pub fn target_key(project_dir: &Path) -> String {
+    normalize_path(&resolve(project_dir).to_string_lossy())
+}
+
+/// 비교용 경로 문자열: 구분자를 `/`로, 끝의 `/` 제거, Windows에서는 소문자, macOS에서는 NFC.
 pub fn normalize_path(p: &str) -> String {
     let s = p.replace('\\', "/");
+    // 한글 폴더 이름이 자모로 나뉘어(NFD) 올 수 있다
+    #[cfg(target_os = "macos")]
+    let s: String = unicode_normalization::UnicodeNormalization::nfc(s.as_str()).collect();
     let s = s.trim_end_matches('/');
     if cfg!(windows) {
         s.to_lowercase()
@@ -36,7 +54,7 @@ pub fn session_cwd(jsonl: &Path) -> Option<String> {
 /// projects 루트 아래에서 cwd가 project_dir와 같은 기록 디렉터리를 찾는다.
 /// 디렉터리마다 cwd가 확인되는 첫 세션 파일 하나로 판단한다.
 pub fn find_log_dir(root: &Path, project_dir: &Path) -> Option<PathBuf> {
-    let target = normalize_path(&project_dir.to_string_lossy());
+    let target = target_key(project_dir);
     let entries = std::fs::read_dir(root).ok()?;
     for dir in entries.flatten().map(|e| e.path()).filter(|p| p.is_dir()) {
         let Ok(files) = std::fs::read_dir(&dir) else {
@@ -94,6 +112,31 @@ mod tests {
             Some(root.join("C--a-b"))
         );
         assert_eq!(find_log_dir(root, Path::new("C:\\zzz")), None);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn finds_log_dir_through_a_symlink() {
+        let tmp = tempfile::tempdir().unwrap();
+        let base = tmp.path().canonicalize().unwrap();
+        let real = base.join("real");
+        std::fs::create_dir_all(&real).unwrap();
+        std::os::unix::fs::symlink(&real, base.join("link")).unwrap();
+        let root = base.join("projects");
+        write_session(&root.join("enc"), "s.jsonl", &real.to_string_lossy());
+        assert_eq!(
+            find_log_dir(&root, &base.join("link")),
+            Some(root.join("enc"))
+        );
+    }
+
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn decomposed_hangul_is_the_same_path() {
+        assert_eq!(
+            normalize_path("/Users/me/\u{1112}\u{1161}\u{11ab}"),
+            normalize_path("/Users/me/한")
+        );
     }
 
     #[test]
