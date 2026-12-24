@@ -127,6 +127,10 @@ body { font: 13px ui-monospace, "Cascadia Mono", Consolas, "Malgun Gothic", mono
 #updatebar .error { color: #e06c75; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #updatebar button { font: inherit; color: #e5c07b; background: transparent; border: 1px solid #e5c07b; border-radius: 4px; padding: 1px 10px; cursor: pointer; flex-shrink: 0; }
 
+/* 대화 보기 위에도 보이고, 아래 줄과 겹치지 않게 띄운다 */
+#caps { position: absolute; right: 24px; bottom: 32px; padding: 2px 8px; border: 1px solid #e5c07b; border-radius: 4px; background: var(--bg); color: #e5c07b; font-size: 12px; z-index: 15; pointer-events: none; }
+#caps[hidden] { display: none; }
+
 /* PiP: 창 전체를 덮고 실행 상황만 보여준다 */
 #pip { position: absolute; inset: 0; background: var(--bg); border: 1px solid var(--border); z-index: 20; cursor: default; user-select: none; -webkit-user-select: none; }
 #pip[hidden] { display: none; }

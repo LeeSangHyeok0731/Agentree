@@ -20,6 +20,7 @@ const convTitleEl = el("conv-title");
 const convBodyEl = el("conv-body");
 const convSearchEl = el("conv-search") as HTMLInputElement;
 const convCountEl = el("conv-count");
+const capsEl = el("caps");
 const pipEl = el("pip");
 const pipBodyEl = el("pip-body");
 /** 마지막으로 연 대화 요청 번호. 늦게 도착한 이전 결과는 버린다. */
@@ -406,6 +407,15 @@ const KEYS: Record<string, Key> = {
   v: "cycleView",
   " ": "fold",
 };
+
+/** Caps Lock 상태는 키보드나 마우스 이벤트가 올 때만 알 수 있다. */
+function showCaps(e: KeyboardEvent | MouseEvent): void {
+  capsEl.hidden = !e.getModifierState("CapsLock");
+}
+// Caps Lock 키 자체는 뗄 때 바뀐 상태가 확실하다
+for (const type of ["keydown", "keyup", "mousemove", "mousedown"] as const) {
+  window.addEventListener(type, showCaps, { capture: true });
+}
 
 window.addEventListener("keydown", (e) => {
   const pressed = shortcut(e.key);
