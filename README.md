@@ -16,17 +16,25 @@ Claude Code 세션과 서브에이전트를 실시간 트리로 보여주는 도
 
 ## 설치
 
-[Releases](https://github.com/LeeSangHyeok0731/Agentree/releases)에서 OS에 맞는 파일을 내려받으세요. 데스크톱 앱과 터미널 명령 `agentree`가 함께 설치됩니다. macOS는 아직 지원하지 않습니다.
+[Releases](https://github.com/LeeSangHyeok0731/Agentree/releases)에서 OS에 맞는 파일을 내려받으세요. 데스크톱 앱과 터미널 명령 `agentree`가 함께 설치됩니다. macOS는 0.11.0부터 **실험적으로** 지원합니다. 자동 테스트로만 확인했고 실제 Mac에서 써 보지는 못했으니, 문제가 있으면 [Issues](https://github.com/LeeSangHyeok0731/Agentree/issues)에 알려 주세요.
 
 | OS | 파일 | 설치 방법 |
 |---|---|---|
 | Windows | `Agentree_<버전>_x64-setup.exe` | 실행하면 됩니다. 관리자 권한 없이 `%LOCALAPPDATA%\Agentree`에 설치됩니다 |
 | Linux (Debian/Ubuntu) | `Agentree_<버전>_amd64.deb` | `sudo apt install ./Agentree_<버전>_amd64.deb` |
 | Linux (그 밖의 배포판) | `Agentree_<버전>_amd64.AppImage` | `chmod +x`로 실행 권한을 준 뒤 실행합니다 (앱만 들어 있으며, CLI는 아래 압축 파일을 쓰세요) |
-| CLI만 | `agentree-<버전>-x86_64-windows.zip` / `-linux.tar.gz` | 압축을 풀어 PATH에 있는 폴더에 넣습니다 |
+| macOS 12 이상 (실험적) | `Agentree_<버전>_universal.dmg` | 열어서 Agentree를 Applications로 끌어 넣습니다. Apple Silicon과 Intel 모두 됩니다. 처음 열 때는 아래 설명을 보세요 |
+| CLI만 | `agentree-<버전>-x86_64-windows.zip` / `-x86_64-linux.tar.gz` / `-universal-macos.tar.gz` | 압축을 풀어 PATH에 있는 폴더에 넣습니다 |
 
 - **Windows:** 시작 메뉴에 **Agentree**가 생기고, `agentree` 명령이 사용자 PATH에 등록됩니다. 설치한 뒤 **새로 연 터미널**에서 쓸 수 있습니다. 이미 열려 있던 터미널(VS Code 안의 터미널 포함)은 바뀐 PATH를 모르므로 프로그램을 다시 켜 주세요. 제거는 "설정 → 앱"에서 할 수 있으며, PATH에 넣은 항목도 함께 지워집니다.
 - **Linux (.deb):** 앱 메뉴에 Agentree가 생기고, `agentree` 명령이 `/usr/bin`에 설치됩니다.
+- **macOS:** Apple 개발자 인증서로 서명하지 않아서 처음 열 때 막힙니다. 한 번 열어 본 뒤 **시스템 설정 → 개인정보 보호 및 보안**에서 **그래도 열기**를 누르세요. 터미널에서 `agentree` 명령을 쓰려면 앱을 연 다음 아래 명령으로 링크를 겁니다. 지울 때는 Applications에서 Agentree를 지우고 `sudo rm /usr/local/bin/agentree`를 실행합니다.
+
+  ```bash
+  sudo mkdir -p /usr/local/bin && sudo ln -sf /Applications/Agentree.app/Contents/MacOS/agentree /usr/local/bin/agentree
+  ```
+
+  CLI 압축 파일을 브라우저로 받았다면, 푼 뒤에 `xattr -d com.apple.quarantine agentree`를 한 번 실행해야 열립니다.
 
 ### 업데이트
 
@@ -34,8 +42,9 @@ Claude Code 세션과 서브에이전트를 실시간 트리로 보여주는 도
 
 - 창 위쪽 ⟳ 버튼(TUI는 `c` 키)으로 지금 바로 확인할 수도 있습니다. 새 버전이 있으면 업데이트 버튼(TUI는 `u` 알림)이 뜨고, 없으면 "최신 버전입니다"를 잠깐 보여줍니다.
 - TUI를 켜 둔 채 데스크톱 앱이나 다른 TUI에서 업데이트했다면, `c`를 누르면 새 버전으로 바로 다시 시작합니다.
-- 자동 업데이트는 Windows 설치 파일과 Linux AppImage로 설치한 경우에 됩니다. `.deb`와 CLI 압축 파일은 새 버전을 직접 받아 설치하세요.
+- 앱 자동 업데이트는 Windows 설치 파일, Linux AppImage, macOS `.dmg`로 설치한 경우에 됩니다. `.deb`와 CLI 압축 파일은 새 버전을 직접 받아 설치하세요.
 - 0.3.2부터는 TUI(`agentree`)도 켜져 있는 동안 6시간마다 새 버전을 확인합니다. 새 버전이 있으면 아래 줄에 **새 버전 x.y.z · u 업데이트**가 뜨고, `u`를 누르면 서명을 확인한 새 실행 파일로 바꾼 뒤 같은 인자로 다시 실행합니다. 설치 파일과 CLI 압축 파일로 설치한 경우 모두 되고, `.deb`(`/usr/bin`)는 알림만 띄웁니다. Windows 설치 파일로 앱과 함께 설치한 CLI는 앱 설치 파일을 받아 실행해서 앱과 CLI를 같이 바꿉니다(0.4.1부터). CLI 압축 파일만 쓰는 경우에는 CLI만 바꾸고 앱을 설치하지 않습니다.
+- macOS에서 앱에 든 CLI를 쓰면 TUI는 알림만 띄웁니다. 데스크톱 앱에서 업데이트하면 CLI도 함께 바뀝니다. 따로 받은 CLI는 `u`로 바꾸며, 쓰기 권한이 없는 폴더에 두었다면 실패하니 새 파일을 직접 받아 바꾸세요.
 - 업데이트 확인을 끄려면 환경 변수 `AGENTREE_NO_UPDATE=1`을 설정하세요. TUI와 데스크톱 앱 모두 확인하지 않습니다(데스크톱 앱은 0.7.0부터).
 - 0.2.0 이하에는 이 기능이 없으므로 0.3.0은 한 번 직접 설치해야 합니다.
 
@@ -143,6 +152,7 @@ Rust(rustup이 `rust-toolchain.toml`의 버전을 알아서 설치합니다)와 
 | `desktop-ui` | 데스크톱 앱 화면(TypeScript) |
 | `site` | 다운로드 사이트(Next.js) |
 | `testdata` | Rust와 TypeScript 양쪽에 있는 규칙이 같은지 맞춰 보는 예제. `crates/core/src/parity.rs`가 만듭니다 |
+| `scripts/macos` | macOS용 유니버설 CLI를 만드는 스크립트와, 만든 `.dmg`를 CI에서 설치해 확인하는 스크립트 |
 | `scripts/dev` | 개발 실행 명령(`./dev`) |
 | `scripts/clean-target` | 버전이 바뀌면 `target`에 남은 이전 빌드 결과물을 지우는 스크립트. 앱 버전이 바뀌면 우리 크레이트만, Rust 버전이 바뀌면 설치 파일(`release/bundle`)과 개발 로그를 뺀 전부를 지웁니다. Claude Code를 시작할 때 자동으로 돌고(`.claude/settings.json`), `node scripts/clean-target`으로 직접 돌릴 수도 있습니다 |
 
@@ -168,15 +178,15 @@ npm install                                # 처음 한 번
 npm test                                   # 화면 로직 테스트
 npm run dev                                # 브라우저에서 샘플 데이터로 미리보기 (?all: 전체 보기로 시작)
 npm run tauri dev                          # 데스크톱 앱 개발 실행
-npm run tauri build                        # 설치 파일 (Windows: target/release/bundle/nsis/, Linux: bundle/deb/, bundle/appimage/)
+npm run tauri build                        # 설치 파일 (Windows: target/release/bundle/nsis/, Linux: bundle/deb/, bundle/appimage/, macOS: bundle/dmg/)
 npm run tauri -- build --no-bundle         # 설치 파일 없이 실행 파일만
 ```
 
-데스크톱 앱이 시작할 때 여는 폴더는 인자 → 환경변수 `AGENTREE_DIR` → 마지막에 연 폴더 순으로 정합니다. 마지막 폴더는 Windows에서는 `%APPDATA%\dev.agentree.desktop\last_project.txt`, Linux에서는 `~/.config/dev.agentree.desktop/last_project.txt`에 저장됩니다.
+데스크톱 앱이 시작할 때 여는 폴더는 인자 → 환경변수 `AGENTREE_DIR` → 마지막에 연 폴더 순으로 정합니다. 마지막 폴더는 Windows에서는 `%APPDATA%\dev.agentree.desktop\last_project.txt`, Linux에서는 `~/.config/dev.agentree.desktop/last_project.txt`, macOS에서는 `~/Library/Application Support/dev.agentree.desktop/last_project.txt`에 저장됩니다.
 
 ### 릴리스
 
-`crates/desktop/tauri.conf.json`의 `version`을 올리고, 같은 버전의 태그를 push합니다. 그러면 GitHub Actions가 Windows와 Linux 설치 파일, CLI 압축 파일을 만듭니다. Actions 화면에서 `release` job을 승인하면 서명해서 **초안** Release에 올립니다. 내용을 확인한 뒤 Release 화면에서 공개하세요. 태그와 버전이 다르면 빌드가 멈춥니다.
+`crates/desktop/tauri.conf.json`의 `version`을 올리고, 같은 버전의 태그를 push합니다. 그러면 GitHub Actions가 Windows, Linux, macOS 설치 파일과 CLI 압축 파일을 만듭니다. macOS용은 `macOS bundle` 워크플로가 맡으며, 태그 없이 Actions 화면에서 따로 돌려 볼 수도 있습니다. Actions 화면에서 `release` job을 승인하면 서명해서 **초안** Release에 올립니다. 내용을 확인한 뒤 Release 화면에서 공개하세요. 태그와 버전이 다르면 빌드가 멈춥니다.
 
 ```bash
 git tag v0.2.0 && git push origin v0.2.0
