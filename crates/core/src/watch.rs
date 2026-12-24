@@ -64,6 +64,8 @@ pub fn start_with_root(
     if !root.is_dir() {
         return Err(WatchError::NoProjectsRoot(root.to_path_buf()));
     }
+    // macOS는 링크를 푼 경로로 변경을 알리므로, 저장소의 경로도 푼 것이어야 한다
+    let root = &locate::resolve(root);
     let project_dir =
         std::path::absolute(project_dir).unwrap_or_else(|_| project_dir.to_path_buf());
 
@@ -89,9 +91,9 @@ pub fn start_with_root(
 
     let (tx, rx) = mpsc::channel();
     let ctx = Context {
-        root: root.to_path_buf(),
+        root: root.clone(),
         project_dir: project_dir.clone(),
-        target: locate::normalize_path(&project_dir.to_string_lossy()),
+        target: locate::target_key(&project_dir),
     };
     let initial = snapshot.clone();
     let weak = Arc::downgrade(&fs);
@@ -282,7 +284,7 @@ mod tests {
         Context {
             root: fx.root.clone(),
             project_dir: fx.project.clone(),
-            target: locate::normalize_path(&fx.project.to_string_lossy()),
+            target: locate::target_key(&fx.project),
         }
     }
 
@@ -371,6 +373,31 @@ mod tests {
         wait_for(
             &rx,
             |e| matches!(e, Event::NodeAdded { node, .. } if node.id == "a1" && node.kind == NodeKind::Subagent),
+        );
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn follows_a_symlinked_root() {
+        let fx = Fixture::new();
+        let cwd = fx.cwd();
+        fx.append_session(
+            "s",
+            &[assistant(&cwd, 0, "claude-opus-5-5", "m1", Some("t1"))],
+        );
+        let link = fx.root.with_file_name("link");
+        std::os::unix::fs::symlink(&fx.root, &link).unwrap();
+        let (_w, snap, rx) = start_with_root(&link, &fx.project).unwrap();
+        assert_eq!(snap.sessions.len(), 1);
+        fx.append_subagent(
+            "s",
+            "a1",
+            &[assistant(&cwd, 1, "claude-haiku-5-5", "m2", None)],
+        );
+        fx.write_meta("s", "a1", &meta("t1", None, false, false));
+        wait_for(
+            &rx,
+            |e| matches!(e, Event::NodeAdded { node, .. } if node.id == "a1"),
         );
     }
 

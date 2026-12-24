@@ -78,9 +78,11 @@ pub struct Fixture {
 impl Fixture {
     pub fn new() -> Self {
         let tmp = tempfile::tempdir().unwrap();
-        let root = tmp.path().join("projects");
+        // Claude Code처럼 링크를 푼 경로를 쓴다(macOS의 임시 폴더는 링크 아래에 있다)
+        let base = crate::locate::resolve(tmp.path());
+        let root = base.join("projects");
         let log_dir = root.join("enc-proj");
-        let project = tmp.path().join("proj");
+        let project = base.join("proj");
         std::fs::create_dir_all(&log_dir).unwrap();
         std::fs::create_dir_all(&project).unwrap();
         Fixture {
