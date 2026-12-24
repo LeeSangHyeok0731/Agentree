@@ -131,7 +131,7 @@ body { font: 13px ui-monospace, "Cascadia Mono", Consolas, "Malgun Gothic", mono
 #help { z-index: 12; }
 #help-body { flex: 1; overflow: auto; padding: 4px 12px 24px; outline: none; }
 #help-body h2 { margin: 12px 0 4px; font-size: 13px; }
-#help-body dl { display: grid; grid-template-columns: 150px 1fr; gap: 4px 12px; margin: 0; }
+#help-body dl { display: grid; grid-template-columns: 90px 1fr; gap: 4px 12px; margin: 0; }
 #help-body dt { color: #e5c07b; }
 #help-body dd { margin: 0; }
 #status button { font: inherit; color: var(--dim); background: transparent; border: 0; padding: 0; cursor: pointer; }

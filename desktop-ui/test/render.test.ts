@@ -30,12 +30,13 @@ describe("폴더 선택 표시", () => {
   it("아래 줄에는 도움말 키만 두고 나머지는 도움말에 모은다", () => {
     expect(statusHtml(empty())).toContain('<button id="btn-help">? 도움말</button>');
     expect(statusHtml(empty())).not.toContain("이동");
-    expect(helpHtml()).toContain("<dt>Space</dt><dd>접기 / 펼치기</dd>");
+    expect(helpHtml()).toContain("<dt>q / Esc</dt><dd>찾는 중이면 찾기를 지우고, 아니면 대화를 닫습니다.</dd>");
+    expect(helpHtml()).toContain("<dt>Space</dt><dd>선택한 상자의 서브에이전트를 접거나 펼칩니다.</dd>");
   });
 
   it("고정 대신 PiP 버튼과 키를 안내한다", () => {
     expect(headerHtml("C:/p", empty())).toContain('id="btn-pip"');
-    expect(helpHtml()).toContain("<dt>t</dt><dd>PiP");
+    expect(helpHtml()).toContain("작은 창(PiP)으로 바꿉니다.");
   });
 });
 

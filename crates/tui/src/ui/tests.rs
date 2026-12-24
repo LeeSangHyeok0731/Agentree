@@ -267,12 +267,15 @@ fn search_jumps_between_matches_and_esc_clears_first() {
 #[test]
 fn help_lists_keys_and_returns_to_the_same_screen() {
     let mut app = sample(0);
-    let screen = draw(&app, 70, 30);
+    let screen = draw(&app, 70, 40);
     assert_eq!(screen.last().unwrap().trim_end(), " ? 도 움 말");
     app.handle_key(Key::Help);
-    let s = squash(&draw(&app, 70, 30));
-    assert!(s.contains("a실행중인것만/전체"), "{s}");
-    assert!(s.contains("Esc닫기") && !s.contains("설계회의"), "{s}");
+    let s = squash(&draw(&app, 70, 40));
+    assert!(s.contains("c업데이트된버전이있는지확인합니다."), "{s}");
+    assert!(
+        s.contains("q/Esc닫기") && s.matches("q/Esc").count() == 3 && !s.contains("설계회의"),
+        "{s}"
+    );
     app.handle_key(Key::ToggleActive);
     assert!(!app.active_only);
     // q는 앱이 아니라 도움말을 닫는다
@@ -282,9 +285,12 @@ fn help_lists_keys_and_returns_to_the_same_screen() {
     app.show_conversation("x".into(), Ok(many(0..3)));
     app.handle_key(Key::Help);
     // 창이 작으면 스크롤한다
-    assert!(!squash(&draw(&app, 70, 12)).contains("이전찾기"));
+    assert!(!squash(&draw(&app, 70, 12)).contains("Shift+n"));
     app.handle_key(Key::End);
-    assert!(squash(&draw(&app, 70, 12)).contains("이전찾기"));
+    assert!(squash(&draw(&app, 70, 12)).contains("Shift+n"));
+    // 좁으면 문장을 자르지 않고 줄을 바꾼다
+    let narrow = draw(&app, 40, 40);
+    assert!(squash(&narrow).contains("닫습니다."), "{narrow:#?}");
     app.handle_key(Key::Up);
     app.handle_key(Key::Help);
     assert!(app.conversation.is_some());
