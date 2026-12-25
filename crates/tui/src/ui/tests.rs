@@ -17,7 +17,7 @@ use super::style::model_color;
 use super::text::wrap;
 use super::tree::{ACTIVE_EMPTY_MESSAGE, summary_lines};
 use super::*;
-use crate::app::{Key, View};
+use crate::app::{Key, PrTitles, View};
 use crate::dump::EMPTY_MESSAGE;
 
 fn t0() -> DateTime<Utc> {
@@ -95,7 +95,8 @@ fn entry(kind: EntryKind, label: &str, text: &str, error: bool) -> Entry {
 fn tokens_show_own_and_subtree_totals() {
     let mut s = Node::new("s", NodeKind::Session);
     let texts = |n: &Node| -> Vec<String> {
-        detail_lines(n, false, Utc::now(), 40)
+        detail_lines(n, false, &PrTitles::new(), Utc::now(), 40)
+            .0
             .iter()
             .map(ToString::to_string)
             .collect()
@@ -126,7 +127,7 @@ fn tokens_show_own_and_subtree_totals() {
     s.project = Some(format!("C:\\{}\\api", "deep\\".repeat(30)));
     s.tokens.output = 123_456_789;
     s.activity.tools.insert("mcp_".repeat(30), 1_234_567);
-    let long = detail_lines(&s, false, Utc::now(), 40);
+    let long = detail_lines(&s, false, &PrTitles::new(), Utc::now(), 40).0;
     // 폴더 한 줄, 도구 묶음 세 줄(빈 줄 포함)
     assert_eq!(long.len(), count + 4);
     assert!(long.iter().all(|l| l.width() <= 40));
@@ -525,7 +526,8 @@ fn with_prs(count: usize) -> App {
 /// 상세 패널에서 비용 아래의 줄 (PR 묶음).
 fn pr_lines(app: &App) -> Vec<String> {
     let n = app.selected_node().unwrap();
-    detail_lines(n, app.prs_open(n), Utc::now(), 40)
+    detail_lines(n, app.prs_open(n), &app.pr_titles, Utc::now(), 40)
+        .0
         .iter()
         .map(ToString::to_string)
         .skip_while(|l| l != "비용  API 기준 $11.86 이상")
@@ -537,9 +539,9 @@ fn pr_lines(app: &App) -> Vec<String> {
 fn detail_lists_few_prs_from_the_latest() {
     let mut app = with_prs(3);
     let listed = [
-        "PR    https://x/pull/3",
-        "PR    https://x/pull/2",
-        "PR    https://x/pull/1",
+        "PR    https://x/pull/3 ↗",
+        "PR    https://x/pull/2 ↗",
+        "PR    https://x/pull/1 ↗",
     ];
     assert_eq!(pr_lines(&app), listed);
     // 접을 것이 없으면 r을 눌러도 그대로다
@@ -556,14 +558,52 @@ fn detail_folds_many_prs_until_toggled() {
         pr_lines(&app),
         [
             "PR    4개 ▾ (r 접기)",
-            "      https://x/pull/4",
-            "      https://x/pull/3",
-            "      https://x/pull/2",
-            "      https://x/pull/1",
+            "      https://x/pull/4 ↗",
+            "      https://x/pull/3 ↗",
+            "      https://x/pull/2 ↗",
+            "      https://x/pull/1 ↗",
         ]
     );
     app.handle_key(Key::TogglePrs);
     assert_eq!(pr_lines(&app), ["PR    4개 ▸ (r 펼치기)"]);
+}
+
+#[test]
+fn pr_shows_its_title_and_opens_where_it_is_drawn() {
+    let mut app = with_prs(2);
+    let url = "https://github.com/o/r/pull/12".to_owned();
+    app.snapshot.sessions[0].prs[1].clone_from(&url);
+    app.pr_titles
+        .insert(url.clone(), "로그인\u{1b}고치기".into());
+    assert_eq!(pr_lines(&app)[0], "PR    #12 로그인 고치기 ↗");
+    app.pr_titles.insert(url.clone(), "긴 제목 ".repeat(20));
+    let long = &pr_lines(&app)[0];
+    assert!(long.starts_with("PR    #12 긴 제목") && long.ends_with("… ↗"));
+
+    let screen = draw(&app, 100, 20);
+    let y = screen.iter().position(|l| l.contains("#12")).unwrap() as u16;
+    assert_eq!(app.link_at(80, y), Some(url));
+    assert_eq!(app.link_at(80, y + 1).as_deref(), Some("https://x/pull/1"));
+    assert_eq!(app.link_at(80, y - 1), None);
+    assert_eq!(app.link_at(10, y), None);
+    // 다른 화면이 덮으면 누를 수 없다
+    app.handle_key(Key::Help);
+    draw(&app, 100, 20);
+    assert_eq!(app.link_at(80, y), None);
+}
+
+#[test]
+fn titles_are_asked_only_for_prs_on_screen() {
+    let now = Instant::now();
+    let mut app = with_prs(4);
+    assert!(app.titles_to_ask(now).is_empty());
+    app.handle_key(Key::TogglePrs);
+    assert_eq!(app.titles_to_ask(now).len(), 4);
+    assert!(app.titles_to_ask(now).is_empty());
+    app.pr_titles.insert("https://x/pull/1".into(), "t".into());
+    // 읽지 못한 것만 나중에 다시 묻는다
+    let later = now + std::time::Duration::from_secs(61);
+    assert_eq!(app.titles_to_ask(later).len(), 3);
 }
 
 #[test]

@@ -6,8 +6,16 @@ use agentree_core::conversation::{Change, Entry};
 use agentree_core::display::PR_ROWS;
 use agentree_core::{Event, Node, Snapshot, Status};
 
+use ratatui::layout::{Position, Rect};
+
 use crate::search::{Jump, Search, TextLine};
 use crate::update::{self, Release};
+
+/// PR 주소 → 제목.
+pub type PrTitles = HashMap<String, String>;
+
+/// 제목을 읽지 못한 PR을 다시 묻기까지의 시간.
+const TITLE_RETRY: Duration = Duration::from_secs(60);
 
 /// 새로 추가된 노드를 강조하는 시간.
 pub const FLASH: Duration = Duration::from_millis(1500);
@@ -162,6 +170,12 @@ pub struct App {
     collapsed: HashSet<String>,
     /// PR 목록을 펼친 노드
     prs_open: HashSet<String>,
+    /// GitHub에서 읽은 PR 제목
+    pub pr_titles: PrTitles,
+    /// 제목을 물어본 PR과 그 시각
+    titles_asked: HashMap<String, Instant>,
+    /// 화면에서 누르면 열리는 PR의 자리. render가 채운다.
+    pub links: RefCell<Vec<(Rect, String)>>,
     flash: HashMap<String, Instant>,
     /// 트리 창의 이전 스크롤 위치 (render가 &App만 받으므로 Cell)
     pub scroll: Cell<usize>,
@@ -201,6 +215,9 @@ impl App {
             selected,
             collapsed: HashSet::new(),
             prs_open: HashSet::new(),
+            pr_titles: PrTitles::new(),
+            titles_asked: HashMap::new(),
+            links: RefCell::new(Vec::new()),
             flash: HashMap::new(),
             scroll: Cell::new(0),
             topdown_scroll: Cell::new((0, 0)),
@@ -316,6 +333,39 @@ impl App {
     /// 상세 패널에 이 노드의 PR 목록을 펼쳐 두었는지.
     pub fn prs_open(&self, n: &Node) -> bool {
         self.prs_open.contains(&n.id)
+    }
+
+    /// 상세 패널에 보이는데 아직 제목을 모르는 PR. 물어본 것은 잠시 다시 돌려주지 않는다.
+    pub fn titles_to_ask(&mut self, now: Instant) -> Vec<String> {
+        let Some(n) = self.selected_node() else {
+            return Vec::new();
+        };
+        if n.prs.len() > PR_ROWS && !self.prs_open(n) {
+            return Vec::new();
+        }
+        let waiting = |u: &String| {
+            self.titles_asked
+                .get(u)
+                .is_some_and(|t| now.saturating_duration_since(*t) < TITLE_RETRY)
+        };
+        let ask: Vec<String> = n
+            .prs
+            .iter()
+            .filter(|u| !self.pr_titles.contains_key(*u) && !waiting(u))
+            .cloned()
+            .collect();
+        self.titles_asked
+            .extend(ask.iter().map(|u| (u.clone(), now)));
+        ask
+    }
+
+    /// 화면의 이 자리에 있는 PR 주소.
+    pub fn link_at(&self, column: u16, row: u16) -> Option<String> {
+        self.links
+            .borrow()
+            .iter()
+            .find(|(area, _)| area.contains(Position::new(column, row)))
+            .map(|(_, url)| url.clone())
     }
 
     /// 선택한 노드의 PR 목록을 펼치거나 접는다. 접을 만큼 많지 않으면 그대로 둔다.

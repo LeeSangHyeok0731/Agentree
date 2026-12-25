@@ -36,6 +36,7 @@ pub fn render(frame: &mut Frame, app: &App, now: DateTime<Utc>, instant: Instant
         Constraint::Length(1),
     ])
     .areas(frame.area());
+    app.links.borrow_mut().clear();
     let place = if app.all_projects {
         "켜져 있는 모든 프로젝트"
     } else {

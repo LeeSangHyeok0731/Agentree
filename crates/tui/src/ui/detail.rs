@@ -1,8 +1,8 @@
 //! 오른쪽 창: 선택한 노드의 상세 정보.
 
 use agentree_core::display::{
-    PR_ROWS, activity_sections, elapsed, format_cost, format_duration, format_tokens, status_label,
-    versioned_model,
+    PR_ROWS, activity_sections, elapsed, format_cost, format_duration, format_tokens, pr_label,
+    status_label, versioned_model,
 };
 use agentree_core::stats::total_tokens;
 use agentree_core::{Node, NodeKind, TokenUsage};
@@ -15,7 +15,7 @@ use ratatui::widgets::{Block, Paragraph};
 use unicode_width::UnicodeWidthStr;
 
 use super::text::{ellipsize, ellipsize_start, pad_left};
-use crate::app::App;
+use crate::app::{App, PrTitles};
 
 /// 상세 패널의 표를 이 폭까지만 넓힌다. 더 넓으면 이름과 숫자가 멀어져 읽기 어렵다.
 const TABLE_W: usize = 44;
@@ -28,7 +28,14 @@ pub(super) fn render_detail(frame: &mut Frame, app: &App, now: DateTime<Utc>, ar
     match app.selected_node() {
         Some(n) => {
             let inner = block.inner(area);
-            let lines = detail_lines(n, app.prs_open(n), now, inner.width.into());
+            let (lines, pr_rows) =
+                detail_lines(n, app.prs_open(n), &app.pr_titles, now, inner.width.into());
+            // PR 위로는 빈 줄이 없어서 squeeze를 거쳐도 줄 번호가 그대로다
+            let rows = inner.rows().enumerate();
+            app.links.borrow_mut().extend(rows.filter_map(|(i, area)| {
+                let (_, url) = pr_rows.iter().find(|(line, _)| *line == i)?;
+                Some((area, url.clone()))
+            }));
             let text = Paragraph::new(squeeze(lines, inner.height.into()));
             frame.render_widget(text.block(block), area);
         }
@@ -37,13 +44,14 @@ pub(super) fn render_detail(frame: &mut Frame, app: &App, now: DateTime<Utc>, ar
 }
 
 /// 상세 패널 내용. 항목마다 한 줄이고 줄을 나누지 않아서, 값이 길어져도 아래가 밀리지 않는다.
-/// PR이 많으면 한 줄로 접고, prs_open이면 펼친다.
+/// PR이 많으면 한 줄로 접고, prs_open이면 펼친다. 누르면 열리는 줄의 번호와 주소를 함께 돌려준다.
 pub(super) fn detail_lines(
     n: &Node,
     prs_open: bool,
+    titles: &PrTitles,
     now: DateTime<Utc>,
     width: usize,
-) -> Vec<Line<'static>> {
+) -> (Vec<Line<'static>>, Vec<(usize, String)>) {
     let dim = Style::new().fg(Color::DarkGray);
     // 라벨 폭을 4칸으로 맞춘다
     let value_w = width.saturating_sub(6);
@@ -108,6 +116,7 @@ pub(super) fn detail_lines(
     if let Some(c) = &n.cost {
         lines.push(field("비용", &format_cost(c)));
     }
+    let mut pr_rows = Vec::new();
     let foldable = n.prs.len() > PR_ROWS;
     if foldable {
         let hint = if prs_open {
@@ -120,7 +129,18 @@ pub(super) fn detail_lines(
     if !foldable || prs_open {
         let label = if foldable { "" } else { "PR" };
         for url in n.prs.iter().rev() {
-            lines.push(field(label, &ellipsize_start(url, value_w)));
+            // 제목은 앞이, 주소는 번호가 있는 끝이 중요하다
+            let text_w = value_w.saturating_sub(2);
+            let text = match titles.get(url) {
+                Some(t) => ellipsize(&pr_label(url, t), text_w),
+                None => ellipsize_start(url, text_w),
+            };
+            pr_rows.push((lines.len(), url.clone()));
+            let mut line = field(label, &format!("{text} ↗"));
+            if let Some(value) = line.spans.last_mut() {
+                value.style = Style::new().fg(Color::Blue);
+            }
+            lines.push(line);
         }
     }
 
@@ -169,7 +189,7 @@ pub(super) fn detail_lines(
             lines.push(row(name, &r.bad, &[r.count.to_string()], Style::new()));
         }
     }
-    lines
+    (lines, pr_rows)
 }
 
 /// 높이가 모자라면 묶음 사이의 빈 줄부터 뺀다.
