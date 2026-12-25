@@ -1,6 +1,8 @@
+pub mod browser;
 pub mod conversation;
 pub mod diff;
 pub mod display;
+pub mod github;
 pub mod live;
 pub mod locate;
 pub mod meta;
