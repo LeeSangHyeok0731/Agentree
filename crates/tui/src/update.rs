@@ -203,6 +203,12 @@ fn newer_on_disk(exe: &Path, current: &str) -> Option<String> {
     parse_version(&output).filter(|v| is_newer(v, current))
 }
 
+/// 받으려는 버전이 exe 자리에 이미 있으면 그 버전. 다른 TUI에서 먼저 업데이트했으면 받을 것이 없다.
+/// 디스크의 버전이 지금보다 새것이어도 받으려는 버전보다 낮으면 새로 받는다.
+fn already_installed(exe: &Path, wanted: &str, current: &str) -> Option<String> {
+    newer_on_disk(exe, current).filter(|v| !is_newer(wanted, v))
+}
+
 /// 패키지 관리자가 둔 파일(Linux의 /usr 아래)은 건드리지 않는다.
 /// Windows에서 앱 설치 폴더의 `bin` 안이면 앱 설치 파일로 같이 바꾼다.
 /// macOS에서는 링크로 실행했을 수 있어 진짜 위치로 판단한다.
@@ -424,9 +430,14 @@ impl Updater {
         let _ = self.trigger.send(());
     }
 
+    /// 받아서 설치한다. 이미 설치돼 있으면 받지 않고 Installed만 보내 다시 시작하게 한다.
     pub fn install(&self, rel: Release) {
         let (tx, exe, kind) = (self.tx.clone(), self.exe.clone(), self.kind);
         thread::spawn(move || {
+            if let Some(version) = already_installed(&exe, &rel.version, CURRENT) {
+                let _ = tx.send(Msg::Installed(version));
+                return;
+            }
             let msg = match install(&rel, &exe, kind) {
                 Ok(()) => Msg::Installed(rel.version),
                 Err(e) => Msg::Failed(e),
@@ -612,6 +623,20 @@ mod tests {
         assert_eq!(newer_on_disk(&exe, "0.5.0"), None);
         assert_eq!(newer_on_disk(&exe, "0.6.0"), None);
         assert_eq!(newer_on_disk(&tmp.path().join("없는 파일"), "0.4.9"), None);
+    }
+
+    #[test]
+    fn downloads_only_when_the_wanted_version_is_not_on_disk() {
+        let tmp = tempfile::tempdir().unwrap();
+        let exe = fake_exe(tmp.path(), "agentree 0.5.0");
+        let found = |wanted, current| already_installed(&exe, wanted, current);
+        assert_eq!(found("0.5.0", "0.3.0"), Some("0.5.0".into()));
+        // 알림이 뜬 뒤에 더 새 버전이 설치됐다
+        assert_eq!(found("0.4.0", "0.3.0"), Some("0.5.0".into()));
+        // 디스크의 것도 최신이 아니다
+        assert_eq!(found("0.6.0", "0.3.0"), None);
+        // 아직 아무도 업데이트하지 않았다
+        assert_eq!(found("0.6.0", "0.5.0"), None);
     }
 
     #[test]
