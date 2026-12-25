@@ -6,8 +6,6 @@ use agentree_core::conversation::{Change, Entry};
 use agentree_core::display::PR_ROWS;
 use agentree_core::{Event, Node, Snapshot, Status};
 
-use ratatui::layout::{Position, Rect};
-
 use crate::search::{Jump, Search, TextLine};
 use crate::update::{self, Release};
 
@@ -174,8 +172,6 @@ pub struct App {
     pub pr_titles: PrTitles,
     /// 제목을 물어본 PR과 그 시각
     titles_asked: HashMap<String, Instant>,
-    /// 화면에서 누르면 열리는 PR의 자리. render가 채운다.
-    pub links: RefCell<Vec<(Rect, String)>>,
     flash: HashMap<String, Instant>,
     /// 트리 창의 이전 스크롤 위치 (render가 &App만 받으므로 Cell)
     pub scroll: Cell<usize>,
@@ -217,7 +213,6 @@ impl App {
             prs_open: HashSet::new(),
             pr_titles: PrTitles::new(),
             titles_asked: HashMap::new(),
-            links: RefCell::new(Vec::new()),
             flash: HashMap::new(),
             scroll: Cell::new(0),
             topdown_scroll: Cell::new((0, 0)),
@@ -357,15 +352,6 @@ impl App {
         self.titles_asked
             .extend(ask.iter().map(|u| (u.clone(), now)));
         ask
-    }
-
-    /// 화면의 이 자리에 있는 PR 주소.
-    pub fn link_at(&self, column: u16, row: u16) -> Option<String> {
-        self.links
-            .borrow()
-            .iter()
-            .find(|(area, _)| area.contains(Position::new(column, row)))
-            .map(|(_, url)| url.clone())
     }
 
     /// 선택한 노드의 PR 목록을 펼치거나 접는다. 접을 만큼 많지 않으면 그대로 둔다.

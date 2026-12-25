@@ -5,14 +5,12 @@ use std::time::{Duration, Instant};
 use std::path::Path;
 
 use agentree_core::conversation::{self, Reader};
-use agentree_core::{Event, Snapshot, WatchError, Watcher, browser, github};
+use agentree_core::{Event, Snapshot, WatchError, Watcher, github};
 use chrono::Utc;
 use ratatui::DefaultTerminal;
 use ratatui::crossterm::event::{
-    self, DisableMouseCapture, EnableMouseCapture, Event as TermEvent, KeyCode, KeyEvent,
-    KeyEventKind, KeyModifiers, MouseButton, MouseEvent, MouseEventKind,
+    self, Event as TermEvent, KeyCode, KeyEvent, KeyEventKind, KeyModifiers,
 };
-use ratatui::crossterm::execute;
 
 use crate::app::{App, Key, UpdateState};
 use crate::ui;
@@ -117,63 +115,6 @@ fn caps_from_key(k: KeyEvent, typing: bool) -> Option<bool> {
     }
 }
 
-/// 마우스 입력 받기. 받는 동안에는 터미널에서 글자를 끌어 선택할 수 없으므로,
-/// 누를 PR이 화면에 있을 때만 켠다. 오류로 끝나도 반드시 끈다.
-#[derive(Default)]
-struct Mouse(bool);
-
-impl Mouse {
-    fn set(&mut self, on: bool) -> io::Result<()> {
-        if self.0 == on {
-            return Ok(());
-        }
-        self.0 = on;
-        if on {
-            execute!(io::stdout(), EnableMouseCapture)
-        } else {
-            execute!(io::stdout(), DisableMouseCapture)
-        }
-    }
-}
-
-impl Drop for Mouse {
-    fn drop(&mut self) {
-        let _ = self.set(false);
-    }
-}
-
-/// POLL 안에 온 입력. 마우스를 움직이기만 한 것은 다시 그리지 않도록 건너뛴다.
-fn next_event() -> io::Result<Option<TermEvent>> {
-    let deadline = Instant::now() + POLL;
-    while event::poll(deadline.saturating_duration_since(Instant::now()))? {
-        match event::read()? {
-            TermEvent::Mouse(m)
-                if matches!(m.kind, MouseEventKind::Moved | MouseEventKind::Drag(_)) => {}
-            ev => return Ok(Some(ev)),
-        }
-        if Instant::now() >= deadline {
-            break;
-        }
-    }
-    Ok(None)
-}
-
-/// PR을 누르면 브라우저로 연다. 휠은 터미널이 보내던 것처럼 위아래 키로 다룬다.
-fn handle_mouse(app: &mut App, m: MouseEvent) {
-    match m.kind {
-        MouseEventKind::Down(MouseButton::Left) => {
-            if let Some(url) = app.link_at(m.column, m.row) {
-                app.error = browser::open(&url)
-                    .err()
-                    .map(|e| format!("PR을 열지 못했습니다: {e}"));
-            }
-        }
-        MouseEventKind::ScrollUp => app.handle_key(Key::Up),
-        MouseEventKind::ScrollDown => app.handle_key(Key::Down),
-        _ => {}
-    }
-}
-
 /// 터미널을 전체 화면 모드로 바꾸고 종료할 때까지 그린다. 끝나면 항상 원래대로 돌려놓는다.
 pub fn run(
     app: &mut App,
@@ -194,18 +135,15 @@ fn event_loop(
 ) -> io::Result<()> {
     let mut reader: Option<Reader> = None;
     let mut last_read = Instant::now();
-    let mut mouse = Mouse::default();
     let (titles_tx, titles_rx) = mpsc::channel();
     while !app.quit {
         terminal.draw(|f| ui::render(f, app, Utc::now(), Instant::now()))?;
-        mouse.set(!app.links.borrow().is_empty())?;
-        let pressed = match next_event()? {
-            Some(TermEvent::Key(k)) => Some(k),
-            Some(TermEvent::Mouse(m)) => {
-                handle_mouse(app, m);
-                None
-            }
-            _ => None,
+        let pressed = if event::poll(POLL)?
+            && let TermEvent::Key(k) = event::read()?
+        {
+            Some(k)
+        } else {
+            None
         };
         check_caps_lock(app, pressed);
         if let Some(k) = pressed
