@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { detailHtml, headerHtml, helpHtml, pickHtml, statusHtml, treeHtml } from "../src/render";
 import type { Node } from "../src/types";
-import { handleKey, newView, toggleCollapse } from "../src/view";
+import { handleKey, newView, toggleCollapse, togglePrs } from "../src/view";
 
 const empty = () => newView({ sessions: [], warnings: 2 }, true);
 
@@ -95,13 +95,28 @@ describe("상세 패널", () => {
     expect(detailHtml(v, 0)).not.toContain("컨텍스트");
   });
 
-  it("비용과 최근 PR 세 개를 보여준다", () => {
-    const prs = [1, 2, 3, 4].map((i) => `https://x/pull/${i}`);
+  const shownPrs = (html: string) => [...html.matchAll(/data-pr="([^"]*)"/g)].map((m) => m[1]);
+
+  it("비용과 PR을 최근 것부터 보여준다", () => {
+    const prs = [1, 2, 3].map((i) => `https://x/pull/${i}`);
     const s = n("s", { kind: "Session", cost: { usd: 11.857, partial: true }, prs });
     const html = detailHtml(newView({ sessions: [s], warnings: 0 }, false), 0);
     expect(html).toContain("API 기준 $11.86 이상");
-    expect([...html.matchAll(/data-pr="([^"]*)"/g)].map((m) => m[1])).toEqual([prs[3], prs[2], prs[1]]);
+    expect(shownPrs(html)).toEqual([prs[2], prs[1], prs[0]]);
+    expect(html).not.toContain("btn-prs");
     expect(detailHtml(newView({ sessions: [n("t", { kind: "Session" })], warnings: 0 }, false), 0)).not.toContain("비용");
+  });
+
+  it("PR이 세 개를 넘으면 접어 두고, 펼치면 모두 보여준다", () => {
+    const prs = [1, 2, 3, 4].map((i) => `https://x/pull/${i}`);
+    const v = newView({ sessions: [n("s", { kind: "Session", prs })], warnings: 0 }, false);
+    expect(detailHtml(v, 0)).toContain("4개 ▸");
+    expect(shownPrs(detailHtml(v, 0))).toEqual([]);
+    togglePrs(v);
+    expect(detailHtml(v, 0)).toContain("4개 ▾");
+    expect(shownPrs(detailHtml(v, 0))).toEqual([...prs].reverse());
+    togglePrs(v);
+    expect(shownPrs(detailHtml(v, 0))).toEqual([]);
   });
 
   it("긴 이름은 잘려도 전체를 툴팁으로 볼 수 있고 실패한 훅을 표시한다", () => {

@@ -1,3 +1,4 @@
+import { PR_ROWS } from "./format";
 import type { Node, Snapshot, Update } from "./types";
 
 /** 새로 추가된 노드를 강조하는 시간. */
@@ -21,6 +22,8 @@ export interface View {
   mode: Mode;
   selected: string | null;
   collapsed: Set<string>;
+  /** PR 목록을 펼친 노드 */
+  prsOpen: Set<string>;
   flash: Map<string, number>; // id → 추가된 시각(ms)
 }
 
@@ -38,6 +41,7 @@ export function newView(snapshot: Snapshot, activeOnly: boolean): View {
     mode: "tree",
     selected: snapshot.sessions[0]?.id ?? null,
     collapsed: new Set(),
+    prsOpen: new Set(),
     flash: new Map(),
   };
   fixSelection(v);
@@ -265,6 +269,13 @@ export function toggleCollapse(v: View, id: string): void {
   if (v.collapsed.has(id)) v.collapsed.delete(id);
   else v.collapsed.add(id);
   fixSelection(v);
+}
+
+/** 선택한 노드의 PR 목록을 펼치거나 접는다. 접을 만큼 많지 않으면 그대로 둔다. */
+export function togglePrs(v: View): void {
+  const n = selectedNode(v);
+  if (!n || (n.prs ?? []).length <= PR_ROWS) return;
+  if (!v.prsOpen.delete(n.id)) v.prsOpen.add(n.id);
 }
 
 export interface Row {
