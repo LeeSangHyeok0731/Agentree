@@ -28,7 +28,7 @@ pub(super) fn render_detail(frame: &mut Frame, app: &App, now: DateTime<Utc>, ar
     match app.selected_node() {
         Some(n) => {
             let inner = block.inner(area);
-            let lines = detail_lines(n, now, inner.width.into());
+            let lines = detail_lines(n, app.prs_open(n), now, inner.width.into());
             let text = Paragraph::new(squeeze(lines, inner.height.into()));
             frame.render_widget(text.block(block), area);
         }
@@ -37,7 +37,13 @@ pub(super) fn render_detail(frame: &mut Frame, app: &App, now: DateTime<Utc>, ar
 }
 
 /// 상세 패널 내용. 항목마다 한 줄이고 줄을 나누지 않아서, 값이 길어져도 아래가 밀리지 않는다.
-pub(super) fn detail_lines(n: &Node, now: DateTime<Utc>, width: usize) -> Vec<Line<'static>> {
+/// PR이 많으면 한 줄로 접고, prs_open이면 펼친다.
+pub(super) fn detail_lines(
+    n: &Node,
+    prs_open: bool,
+    now: DateTime<Utc>,
+    width: usize,
+) -> Vec<Line<'static>> {
     let dim = Style::new().fg(Color::DarkGray);
     // 라벨 폭을 4칸으로 맞춘다
     let value_w = width.saturating_sub(6);
@@ -102,8 +108,20 @@ pub(super) fn detail_lines(n: &Node, now: DateTime<Utc>, width: usize) -> Vec<Li
     if let Some(c) = &n.cost {
         lines.push(field("비용", &format_cost(c)));
     }
-    for url in n.prs.iter().rev().take(PR_ROWS) {
-        lines.push(field("PR", &ellipsize_start(url, value_w)));
+    let foldable = n.prs.len() > PR_ROWS;
+    if foldable {
+        let hint = if prs_open {
+            "▾ (r 접기)"
+        } else {
+            "▸ (r 펼치기)"
+        };
+        lines.push(field("PR", &format!("{}개 {hint}", n.prs.len())));
+    }
+    if !foldable || prs_open {
+        let label = if foldable { "" } else { "PR" };
+        for url in n.prs.iter().rev() {
+            lines.push(field(label, &ellipsize_start(url, value_w)));
+        }
     }
 
     // 하위 서브에이전트까지 더한 값은 자식이 있을 때만 옆 칸에 둔다
