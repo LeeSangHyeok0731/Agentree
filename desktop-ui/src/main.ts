@@ -6,7 +6,7 @@ import { applyEvents, classify } from "./patch";
 import { pipHtml } from "./pip";
 import { inside } from "./topdown";
 import { ALL_PROJECTS, type ConversationChange, type Entry, type Message, type Update, type UpdateState } from "./types";
-import { applyUpdate, handleKey, newView, selectedNode, selectedSession, shortcut, startedWaiting, toggleCollapse, type Key, type View } from "./view";
+import { applyUpdate, handleKey, newView, selectedNode, selectedSession, shortcut, startedWaiting, toggleCollapse, togglePrs, type Key, type View } from "./view";
 
 const tauri = "__TAURI_INTERNALS__" in window;
 const el = (id: string) => document.getElementById(id)!;
@@ -478,6 +478,9 @@ window.addEventListener("keydown", (e) => {
     void toggleAll();
   } else if (pressed === "t") {
     if (!e.repeat) void togglePip();
+  } else if (pressed === "r") {
+    togglePrs(view);
+    draw();
   } else if (pressed === "n") {
     toggleNotify();
   } else if (pressed === "q") {
@@ -515,6 +518,10 @@ detailEl.addEventListener("click", (e) => {
   if (t.closest("#btn-conv")) void openConversation();
   const pr = t.closest<HTMLElement>("[data-pr]")?.dataset.pr;
   if (pr) void openPr(pr);
+  if (t.closest("#btn-prs")) {
+    togglePrs(view);
+    draw();
+  }
 });
 el("btn-conv-close").addEventListener("click", closeConversation);
 convSearchEl.addEventListener("input", () => {

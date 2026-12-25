@@ -84,7 +84,7 @@ export function formatTokens(n: number): string {
   return n < 999_950 ? `${tenths(1e3)}k` : `${tenths(1e6)}M`;
 }
 
-/** 상세 패널에 보여주는 PR 수 (core PR_ROWS). */
+/** 상세 패널에 PR을 접지 않고 보여주는 최대 수 (core PR_ROWS). */
 export const PR_ROWS = 3;
 
 /** "API 기준 $15.38". 빠진 비용이 있으면 "API 기준 $15.38 이상" (core display::format_cost와 같음). */

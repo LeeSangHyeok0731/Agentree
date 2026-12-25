@@ -36,7 +36,7 @@ export function sampleSnapshot(): Snapshot {
         tokens: { input: 1240, output: 45_300, cache_read: 3_400_000, cache_creation: 120_000 },
         context: 164_200,
         cost: { usd: 11.857, partial: true },
-        prs: ["https://github.com/sample/app/pull/12"],
+        prs: [8, 9, 10, 11, 12].map((i) => `https://github.com/sample/app/pull/${i}`),
         children: [
           mk("a-explore", {
             agent_type: "Explore",

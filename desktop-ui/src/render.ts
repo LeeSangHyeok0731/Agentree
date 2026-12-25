@@ -200,9 +200,18 @@ export function detailHtml(v: View, now: number): string {
   const ms = elapsedMs(n, now);
   rows.push(row("시간", ms === null ? "-" : formatDuration(ms)));
   if (n.cost) rows.push(row("비용", formatCost(n.cost)));
-  for (const url of (n.prs ?? []).slice(-PR_ROWS).reverse()) {
+  const prs = n.prs ?? [];
+  const foldable = prs.length > PR_ROWS;
+  const open = !foldable || v.prsOpen.has(n.id);
+  if (foldable) {
     rows.push(
-      `<div class="fact"><span class="label">PR</span><button class="value tail link" data-pr="${esc(url)}" title="${esc(url)}">` +
+      `<div class="fact"><span class="label">PR</span><button id="btn-prs" class="value link" aria-expanded="${open}" ` +
+        `title="PR 목록 ${open ? "접기" : "펼치기"} (r)">${prs.length}개 ${open ? "▾" : "▸"}</button></div>`,
+    );
+  }
+  for (const url of open ? [...prs].reverse() : []) {
+    rows.push(
+      `<div class="fact"><span class="label">${foldable ? "" : "PR"}</span><button class="value tail link" data-pr="${esc(url)}" title="${esc(url)}">` +
         `<bdi>${esc(url.replace(/^https:\/\//, ""))}</bdi></button></div>`,
     );
   }
@@ -257,6 +266,7 @@ const HELP: [string, [string, string][]][] = [
       ["v", "트리, 나무, 타임라인, 요약 순서로 보기를 바꿉니다."],
       ["o", "세션을 볼 폴더를 고릅니다."],
       ["p", "이 폴더만 볼지 켜져 있는 모든 폴더를 볼지 바꿉니다."],
+      ["r", "상세 패널의 PR 목록을 펼치거나 접습니다."],
       ["t", "실행 상황만 보여주는 작은 창(PiP)으로 바꿉니다."],
       ["n", "세션이 입력을 기다리면 알려 주는 알림을 켜거나 끕니다."],
       ["q", "Agentree를 종료합니다."],
