@@ -87,6 +87,13 @@ export function formatTokens(n: number): string {
 /** 상세 패널에 PR을 접지 않고 보여주는 최대 수 (core PR_ROWS). */
 export const PR_ROWS = 3;
 
+/** "#10 제목". 제목을 모르면 주소 (제목이 있을 때는 core display::pr_label과 같음). */
+export function prLabel(url: string, title?: string): string {
+  if (title === undefined) return url.replace(/^https:\/\//, "");
+  const number = /\/pull\/(\d+)$/.exec(url)?.[1];
+  return number ? `#${number} ${title}` : title;
+}
+
 /** "API 기준 $15.38". 빠진 비용이 있으면 "API 기준 $15.38 이상" (core display::format_cost와 같음). */
 export function formatCost(c: { usd: number; partial: boolean }): string {
   return `API 기준 $${(Math.round(c.usd * 100) / 100).toFixed(2)}${c.partial ? " 이상" : ""}`;

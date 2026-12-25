@@ -21,6 +21,14 @@ function mk(id: string, over: Partial<Node>): Node {
   };
 }
 
+/** 지어낸 PR 제목. 8번은 제목을 읽지 못한 경우를 보여준다. */
+export const sampleTitles: Record<string, string> = {
+  "https://github.com/sample/app/pull/12": "feat: 로그인 상태 유지",
+  "https://github.com/sample/app/pull/11": "fix: 세션이 끝난 뒤에도 토큰이 남는 문제",
+  "https://github.com/sample/app/pull/10": "refactor: 인증 모듈 나누기",
+  "https://github.com/sample/app/pull/9": "test: 로그인 흐름 테스트 추가",
+};
+
 /** 브라우저 미리보기용으로 지어낸 데이터. */
 export function sampleSnapshot(): Snapshot {
   return {

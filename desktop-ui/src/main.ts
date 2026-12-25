@@ -1,12 +1,12 @@
 import "./style.css";
 import { nodeTitle } from "./format";
 import { conversationHtml, detailHtml, headerHtml, helpHtml, pickHtml, statusHtml, treeHtml, updateBarHtml } from "./render";
-import { SAMPLE_PROJECT, fakeTick, sampleConversation, sampleSnapshot } from "./sample";
+import { SAMPLE_PROJECT, fakeTick, sampleConversation, sampleSnapshot, sampleTitles } from "./sample";
 import { applyEvents, classify } from "./patch";
 import { pipHtml } from "./pip";
 import { inside } from "./topdown";
 import { ALL_PROJECTS, type ConversationChange, type Entry, type Message, type Update, type UpdateState } from "./types";
-import { applyUpdate, handleKey, newView, selectedNode, selectedSession, shortcut, startedWaiting, toggleCollapse, togglePrs, type Key, type View } from "./view";
+import { applyUpdate, handleKey, newView, selectedNode, selectedSession, shortcut, shownPrs, startedWaiting, toggleCollapse, togglePrs, type Key, type View } from "./view";
 
 const tauri = "__TAURI_INTERNALS__" in window;
 const el = (id: string) => document.getElementById(id)!;
@@ -37,6 +37,11 @@ let pipBusy = false;
 const NOTIFY_KEY = "notify";
 /** 입력 대기 알림. 켜고 끈 것을 기억한다. */
 let notify = localStorage.getItem(NOTIFY_KEY) === "1";
+/** PR 주소 → GitHub에서 읽은 제목. */
+const prTitles = new Map<string, string>();
+/** 제목을 물어본 PR과 그 시각(ms). */
+const titlesAsked = new Map<string, number>();
+const TITLE_RETRY_MS = 60_000;
 let lastTree = "";
 let lastSelected: string | null = null;
 let lastMode = view.mode;
@@ -85,8 +90,9 @@ function draw(): void {
   if (reveal) revealSelected();
   setHtml(headerEl, headerHtml(project, view, notify));
   setHtml(updateEl, updateBarHtml(updState));
-  setHtml(detailEl, detailHtml(view, now));
+  setHtml(detailEl, detailHtml(view, now, prTitles));
   setHtml(statusEl, statusHtml(view, error));
+  void askTitles(now);
 }
 
 function update(u: Update): void {
@@ -379,6 +385,24 @@ async function requestAttention(): Promise<void> {
   if (!tauri) return;
   const { getCurrentWindow, UserAttentionType } = await import("@tauri-apps/api/window");
   await getCurrentWindow().requestUserAttention(UserAttentionType.Critical);
+}
+
+/** 보이는 PR 가운데 제목을 모르는 것을 GitHub에 묻는다. 못 읽으면 주소를 그대로 두고 나중에 다시 묻는다. */
+async function askTitles(now: number): Promise<void> {
+  const urls = shownPrs(view).filter((u) => !prTitles.has(u) && now - (titlesAsked.get(u) ?? -Infinity) >= TITLE_RETRY_MS);
+  if (urls.length === 0) return;
+  for (const u of urls) titlesAsked.set(u, now);
+  let titles: Record<string, string> = sampleTitles;
+  if (tauri) {
+    const { invoke } = await import("@tauri-apps/api/core");
+    try {
+      titles = await invoke<Record<string, string>>("pr_titles", { urls });
+    } catch {
+      return;
+    }
+  }
+  for (const [url, title] of Object.entries(titles)) prTitles.set(url, title);
+  draw();
 }
 
 /** PR을 브라우저로 연다. */
