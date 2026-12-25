@@ -2,6 +2,7 @@ use chrono::{DateTime, Duration, Utc};
 
 use std::collections::BTreeMap;
 
+use crate::github::pr_number;
 use crate::model::{Activity, Cost, Node, Status, TokenUsage};
 
 /// "claude-opus-5-5" → "opus". 알파벳이 들어간 첫 조각을 쓴다.
@@ -198,6 +199,14 @@ pub fn format_tokens(n: u64) -> String {
 
 /// 상세 패널에 PR을 접지 않고 보여주는 최대 수. 이보다 많으면 한 줄로 접는다.
 pub const PR_ROWS: usize = 3;
+
+/// "#10 제목". 화면의 PR 한 줄에 쓴다.
+pub fn pr_label(url: &str, title: &str) -> String {
+    match pr_number(url) {
+        Some(n) => format!("#{n} {title}"),
+        None => title.to_owned(),
+    }
+}
 
 /// "API 기준 $15.38". 빠진 비용이 있으면 "API 기준 $15.38 이상".
 pub fn format_cost(c: &Cost) -> String {
