@@ -119,6 +119,16 @@ describe("상세 패널", () => {
     expect(shownPrs(detailHtml(v, 0))).toEqual([]);
   });
 
+  it("PR은 제목으로 보여주고, 제목을 모르면 주소로 보여준다", () => {
+    const prs = ["https://github.com/o/r/pull/1", "https://github.com/o/r/pull/2"];
+    const v = newView({ sessions: [n("s", { kind: "Session", prs })], warnings: 0 }, false);
+    const html = detailHtml(v, 0, new Map([[prs[1]!, "<b> 고치기"]]));
+    expect(html).toContain("<bdi>#2 &#60;b&#62; 고치기</bdi>");
+    expect(html).toContain("<bdi>github.com/o/r/pull/1</bdi>");
+    expect(html.match(/↗/g)).toHaveLength(2);
+    expect(shownPrs(html)).toEqual([prs[1], prs[0]]);
+  });
+
   it("긴 이름은 잘려도 전체를 툴팁으로 볼 수 있고 실패한 훅을 표시한다", () => {
     const activity = { tools: { "<t>": 3 }, mcp: {}, skills: {}, hooks: { Stop: { ok: 1, failed: 2, blocked: 0 } } };
     const html = detailHtml(newView({ sessions: [n("s", { kind: "Session", activity })], warnings: 0 }, false), 0);

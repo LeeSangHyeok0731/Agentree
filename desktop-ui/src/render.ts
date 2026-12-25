@@ -1,8 +1,8 @@
-import { PR_ROWS, activitySections, elapsedMs, formatCost, formatDuration, formatTokens, modelColor, nodeTitle, projectName, shortModel, statusLabel, statusSymbol, tokenLine, versionedModel, type Section } from "./format";
+import { PR_ROWS, activitySections, elapsedMs, formatCost, formatDuration, formatTokens, modelColor, nodeTitle, prLabel, projectName, shortModel, statusLabel, statusSymbol, tokenLine, versionedModel, type Section } from "./format";
 import { ALL_PROJECTS, type Entry, type Node, type UpdateState } from "./types";
 import { barFraction, interval, sessionStats, timeRange, totalTokens, type SessionStats, type Span } from "./stats";
 import { BOX_H, BOX_W, layout, type Placed } from "./topdown";
-import { isFlashing, MODE_LABEL, rows, selectedNode, selectedSession, visibleForest, type Row, type View } from "./view";
+import { isFlashing, MODE_LABEL, rows, selectedNode, selectedSession, visibleForest, type Row, type View, shownPrs } from "./view";
 
 export function esc(s: string): string {
   return s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
@@ -177,7 +177,8 @@ function tokenTable(n: Node): string {
   return `<div class="table">${tableRow("토큰", withTotal ? ["자신", "합계"] : [], "head")}${rows}${context}</div>`;
 }
 
-export function detailHtml(v: View, now: number): string {
+/** titles: PR 주소 → GitHub에서 읽은 제목. */
+export function detailHtml(v: View, now: number, titles: ReadonlyMap<string, string> = new Map()): string {
   const n = selectedNode(v);
   if (!n) return "";
   const row = (label: string, value: string, cls = "") =>
@@ -202,17 +203,20 @@ export function detailHtml(v: View, now: number): string {
   if (n.cost) rows.push(row("비용", formatCost(n.cost)));
   const prs = n.prs ?? [];
   const foldable = prs.length > PR_ROWS;
-  const open = !foldable || v.prsOpen.has(n.id);
+  const open = v.prsOpen.has(n.id);
   if (foldable) {
     rows.push(
       `<div class="fact"><span class="label">PR</span><button id="btn-prs" class="value link" aria-expanded="${open}" ` +
         `title="PR 목록 ${open ? "접기" : "펼치기"} (r)">${prs.length}개 ${open ? "▾" : "▸"}</button></div>`,
     );
   }
-  for (const url of open ? [...prs].reverse() : []) {
+  for (const url of shownPrs(v)) {
+    const title = titles.get(url);
+    // 제목은 앞이, 주소는 번호가 있는 끝이 중요하다
     rows.push(
-      `<div class="fact"><span class="label">${foldable ? "" : "PR"}</span><button class="value tail link" data-pr="${esc(url)}" title="${esc(url)}">` +
-        `<bdi>${esc(url.replace(/^https:\/\//, ""))}</bdi></button></div>`,
+      `<div class="fact"><span class="label">${foldable ? "" : "PR"}</span>` +
+        `<button class="link pr" data-pr="${esc(url)}" title="${esc(title === undefined ? url : `${title}\n${url}`)}">` +
+        `<span class="value ${title === undefined ? "tail" : ""}"><bdi>${esc(prLabel(url, title))}</bdi></span><span class="go">↗</span></button></div>`,
     );
   }
   rows.push(`<div class="tables">${tokenTable(n)}${activitySections(n.activity).map(sectionTable).join("")}</div>`);

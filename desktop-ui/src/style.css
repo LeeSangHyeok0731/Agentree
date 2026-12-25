@@ -68,6 +68,8 @@ body { font: 13px ui-monospace, "Cascadia Mono", Consolas, "Malgun Gothic", mono
 /* 경로처럼 끝이 중요한 값은 앞을 자른다 */
 #detail .value.tail { direction: rtl; text-align: left; }
 #detail .link { font: inherit; color: #61afef; background: none; border: 0; padding: 0; cursor: pointer; }
+#detail .pr { display: flex; gap: 6px; min-width: 0; }
+#detail .pr .go { flex-shrink: 0; }
 #detail .link:hover { text-decoration: underline; }
 #detail .tables { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 8px 24px; margin-top: 8px; }
 #detail .table { min-width: 0; }

@@ -271,6 +271,13 @@ export function toggleCollapse(v: View, id: string): void {
   fixSelection(v);
 }
 
+/** 상세 패널에 보이는 PR 주소. 최근 것부터. 접혀 있으면 비어 있다. */
+export function shownPrs(v: View): string[] {
+  const n = selectedNode(v);
+  const prs = n?.prs ?? [];
+  return n && (prs.length <= PR_ROWS || v.prsOpen.has(n.id)) ? [...prs].reverse() : [];
+}
+
 /** 선택한 노드의 PR 목록을 펼치거나 접는다. 접을 만큼 많지 않으면 그대로 둔다. */
 export function togglePrs(v: View): void {
   const n = selectedNode(v);

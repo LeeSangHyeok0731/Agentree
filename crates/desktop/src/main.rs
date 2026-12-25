@@ -3,14 +3,14 @@
 mod bridge;
 mod settings;
 
+use std::collections::HashMap;
 use std::path::{Path, PathBuf};
-use std::process::Command;
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::Duration;
 
 use agentree_core::conversation::{self, Change, Entry, Reader};
-use agentree_core::{Snapshot, Watcher};
+use agentree_core::{Snapshot, Watcher, browser, github};
 use bridge::Message;
 use tauri::{AppHandle, Emitter, Manager, State};
 
@@ -105,24 +105,18 @@ fn open_pr(state: State<'_, Shared>, url: String) -> Result<(), String> {
     if !known {
         return Err("모르는 주소입니다.".to_owned());
     }
-    open_in_browser(&url).map_err(|e| e.to_string())
+    browser::open(&url).map_err(|e| e.to_string())
 }
 
-/// 기본 브라우저로 연다. 셸을 거치지 않으므로 주소가 명령으로 해석되지 않는다.
-fn open_in_browser(url: &str) -> std::io::Result<()> {
-    let mut command = if cfg!(windows) {
-        let mut c = Command::new("rundll32.exe");
-        c.arg("url.dll,FileProtocolHandler");
-        c
-    } else if cfg!(target_os = "macos") {
-        Command::new("open")
-    } else {
-        Command::new("xdg-open")
+/// PR 주소 → 제목. 지금 트리에 있는 PR만 GitHub에 묻는다. 읽지 못한 것은 빠진다.
+#[tauri::command(async)]
+fn pr_titles(state: State<'_, Shared>, urls: Vec<String>) -> HashMap<String, String> {
+    let known: Vec<String> = {
+        let cur = lock(&state);
+        let has = |u: &String| cur.snapshot.sessions.iter().any(|s| s.prs.contains(u));
+        urls.into_iter().filter(has).collect()
     };
-    let mut child = command.arg(url).spawn()?;
-    // 브라우저가 닫힐 때까지 끝나지 않을 수도 있어 따로 기다린다
-    std::thread::spawn(move || child.wait());
-    Ok(())
+    github::pr_titles(&known)
 }
 
 /// 노드의 대화 내용. 파일을 통째로 읽으므로 메인 스레드 밖에서 돈다.
@@ -245,6 +239,7 @@ fn main() {
             show_all,
             update_disabled,
             open_pr,
+            pr_titles,
             get_conversation,
             poll_conversation,
             close_conversation
