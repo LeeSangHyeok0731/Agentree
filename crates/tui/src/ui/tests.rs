@@ -569,7 +569,7 @@ fn detail_folds_many_prs_until_toggled() {
 }
 
 #[test]
-fn pr_shows_its_title_and_opens_where_it_is_drawn() {
+fn pr_shows_its_title_and_links_only_its_text() {
     let mut app = with_prs(2);
     let url = "https://github.com/o/r/pull/12".to_owned();
     app.snapshot.sessions[0].prs[1].clone_from(&url);
@@ -580,16 +580,45 @@ fn pr_shows_its_title_and_opens_where_it_is_drawn() {
     let long = &pr_lines(&app)[0];
     assert!(long.starts_with("PR    #12 긴 제목") && long.ends_with("… ↗"));
 
+    app.pr_titles.insert(url.clone(), "고침".into());
     let screen = draw(&app, 100, 20);
-    let y = screen.iter().position(|l| l.contains("#12")).unwrap() as u16;
-    assert_eq!(app.link_at(80, y), Some(url));
-    assert_eq!(app.link_at(80, y + 1).as_deref(), Some("https://x/pull/1"));
-    assert_eq!(app.link_at(80, y - 1), None);
-    assert_eq!(app.link_at(10, y), None);
-    // 다른 화면이 덮으면 누를 수 없다
+    let linked: Vec<&String> = screen.iter().filter(|l| l.contains("\x1b]8;")).collect();
+    assert_eq!(linked.len(), 2);
+    let (before, rest) = linked[0].split_once("\x1b]8;").unwrap();
+    assert!(before.ends_with("PR    "), "{before:?}");
+    // 글자마다 링크를 열고 닫으며, 뒤의 빈칸에는 걸지 않는다
+    assert_eq!(rest.matches(&url).count(), "#12 고침 ↗".chars().count());
+    let after = rest.rsplit_once("\x1b]8;;\x1b\\").unwrap().1;
+    assert_eq!(after.trim_matches([' ', '│']), "");
+    assert!(linked[1].contains(";https://x/pull/1\x1b\\"));
+    // 다른 화면이 덮으면 링크도 없다
     app.handle_key(Key::Help);
-    draw(&app, 100, 20);
-    assert_eq!(app.link_at(80, y), None);
+    assert!(!draw(&app, 100, 20).concat().contains('\x1b'));
+}
+
+#[test]
+fn links_do_not_shift_the_screen() {
+    let mut app = with_prs(1);
+    let url = app.snapshot.sessions[0].prs[0].clone();
+    app.pr_titles.insert(url, "한글 제목".into());
+    let mut term = Terminal::new(TestBackend::new(100, 20)).unwrap();
+    // 두 번 그려 바뀐 칸만 다시 쓰는 경우도 본다
+    for _ in 0..2 {
+        term.draw(|f| render(f, &app, t0(), Instant::now()))
+            .unwrap();
+    }
+    let buf = term.backend().buffer();
+    let y = (0..20)
+        .find(|y| (0..100).any(|x| buf[(x, *y)].symbol().contains("\x1b]8;")))
+        .unwrap();
+    assert_eq!(buf[(99, y)].symbol(), "│");
+}
+
+#[test]
+fn unsafe_pr_urls_are_not_linked() {
+    let mut app = with_prs(1);
+    app.snapshot.sessions[0].prs[0] = "https://x/\u{7}pull/1".into();
+    assert!(!draw(&app, 100, 20).concat().contains("\x1b]8;"));
 }
 
 #[test]

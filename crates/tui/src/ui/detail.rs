@@ -1,5 +1,7 @@
 //! 오른쪽 창: 선택한 노드의 상세 정보.
 
+use std::num::NonZeroU16;
+
 use agentree_core::display::{
     PR_ROWS, activity_sections, elapsed, format_cost, format_duration, format_tokens, pr_label,
     status_label, versioned_model,
@@ -8,6 +10,7 @@ use agentree_core::stats::total_tokens;
 use agentree_core::{Node, NodeKind, TokenUsage};
 use chrono::{DateTime, Utc};
 use ratatui::Frame;
+use ratatui::buffer::{Buffer, CellDiffOption};
 use ratatui::layout::Rect;
 use ratatui::style::{Color, Modifier, Style};
 use ratatui::text::{Line, Span};
@@ -23,6 +26,9 @@ const TABLE_W: usize = 44;
 /// 숫자 칸의 폭 ("120.0k", "합계"와 앞 여백).
 const NUM_W: usize = 9;
 
+/// 라벨 4칸과 뒤 여백.
+const LABEL_W: u16 = 6;
+
 pub(super) fn render_detail(frame: &mut Frame, app: &App, now: DateTime<Utc>, area: Rect) {
     let block = Block::bordered().title(" 상세 ");
     match app.selected_node() {
@@ -30,21 +36,52 @@ pub(super) fn render_detail(frame: &mut Frame, app: &App, now: DateTime<Utc>, ar
             let inner = block.inner(area);
             let (lines, pr_rows) =
                 detail_lines(n, app.prs_open(n), &app.pr_titles, now, inner.width.into());
-            // PR 위로는 빈 줄이 없어서 squeeze를 거쳐도 줄 번호가 그대로다
-            let rows = inner.rows().enumerate();
-            app.links.borrow_mut().extend(rows.filter_map(|(i, area)| {
-                let (_, url) = pr_rows.iter().find(|(line, _)| *line == i)?;
-                Some((area, url.clone()))
-            }));
             let text = Paragraph::new(squeeze(lines, inner.height.into()));
             frame.render_widget(text.block(block), area);
+            // PR 위로는 빈 줄이 없어서 squeeze를 거쳐도 줄 번호가 그대로다
+            for (i, mut row) in inner.rows().enumerate() {
+                if let Some((_, url)) = pr_rows.iter().find(|(line, _)| *line == i) {
+                    let label = LABEL_W.min(row.width);
+                    row.x += label;
+                    row.width -= label;
+                    link(frame.buffer_mut(), row, url);
+                }
+            }
         }
         None => frame.render_widget(block, area),
     }
 }
 
+/// 이 줄의 글자를 터미널 하이퍼링크(OSC 8)로 만든다. 여는 일은 터미널이 하므로 마우스 입력을
+/// 받지 않아도 되고, 글자를 끌어 선택하는 것도 그대로 된다. 모르는 터미널은 글자만 보여준다.
+/// 바뀐 칸만 다시 그려도 링크가 온전하도록 칸마다 열고 닫는다.
+fn link(buf: &mut Buffer, row: Rect, url: &str) {
+    // 주소에 섞인 제어 문자가 터미널 명령으로 해석되지 않게 한다
+    if !url.bytes().all(|b| b.is_ascii_graphic()) {
+        return;
+    }
+    let text_w = (row.left()..row.right())
+        .rev()
+        .find(|x| buf[(*x, row.y)].symbol() != " ")
+        .map_or(row.left(), |x| x + 1);
+    let mut x = row.left();
+    while x < text_w {
+        let cell = &mut buf[(x, row.y)];
+        let width = NonZeroU16::new(cell.symbol().width() as u16).unwrap_or(NonZeroU16::MIN);
+        // id가 같으면 터미널이 한 링크로 묶는다
+        let linked = format!(
+            "\x1b]8;id=pr{};{url}\x1b\\{}\x1b]8;;\x1b\\",
+            row.y,
+            cell.symbol()
+        );
+        cell.set_symbol(&linked)
+            .set_diff_option(CellDiffOption::ForcedWidth(width));
+        x += width.get();
+    }
+}
+
 /// 상세 패널 내용. 항목마다 한 줄이고 줄을 나누지 않아서, 값이 길어져도 아래가 밀리지 않는다.
-/// PR이 많으면 한 줄로 접고, prs_open이면 펼친다. 누르면 열리는 줄의 번호와 주소를 함께 돌려준다.
+/// PR이 많으면 한 줄로 접고, prs_open이면 펼친다. 링크를 걸 줄의 번호와 주소를 함께 돌려준다.
 pub(super) fn detail_lines(
     n: &Node,
     prs_open: bool,
@@ -53,8 +90,7 @@ pub(super) fn detail_lines(
     width: usize,
 ) -> (Vec<Line<'static>>, Vec<(usize, String)>) {
     let dim = Style::new().fg(Color::DarkGray);
-    // 라벨 폭을 4칸으로 맞춘다
-    let value_w = width.saturating_sub(6);
+    let value_w = width.saturating_sub(LABEL_W.into());
     let field = |label: &str, value: &str| {
         let pad = " ".repeat(4usize.saturating_sub(label.width()));
         Line::from(vec![
