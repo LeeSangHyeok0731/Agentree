@@ -75,6 +75,7 @@ pub fn map_key(k: KeyEvent) -> Option<Key> {
         KeyCode::Char('u') => Some(Key::Update),
         KeyCode::Char('c') => Some(Key::CheckUpdate),
         KeyCode::Char('p') => Some(Key::ToggleProjects),
+        KeyCode::Char('r') => Some(Key::TogglePrs),
         KeyCode::Char('/') => Some(Key::Search),
         KeyCode::Char('?') => Some(Key::Help),
         KeyCode::Char('q') | KeyCode::Esc => Some(Key::Quit),
@@ -264,6 +265,7 @@ mod tests {
         assert_eq!(map_key(press(KeyCode::Char('a'))), Some(Key::ToggleActive));
         assert_eq!(map_key(press(KeyCode::Char(' '))), Some(Key::Fold));
         assert_eq!(map_key(press(KeyCode::Char('u'))), Some(Key::Update));
+        assert_eq!(map_key(press(KeyCode::Char('r'))), Some(Key::TogglePrs));
         assert_eq!(map_key(press(KeyCode::Char('c'))), Some(Key::CheckUpdate));
         assert_eq!(
             map_key(key(
@@ -293,7 +295,7 @@ mod tests {
 
     #[test]
     fn caps_lock_does_not_change_shortcuts() {
-        for c in "kjhlanvucpq".chars() {
+        for c in "kjhlanvucpqr".chars() {
             assert_eq!(
                 map_key(press(KeyCode::Char(c.to_ascii_uppercase()))),
                 map_key(press(KeyCode::Char(c))),

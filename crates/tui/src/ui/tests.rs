@@ -95,7 +95,7 @@ fn entry(kind: EntryKind, label: &str, text: &str, error: bool) -> Entry {
 fn tokens_show_own_and_subtree_totals() {
     let mut s = Node::new("s", NodeKind::Session);
     let texts = |n: &Node| -> Vec<String> {
-        detail_lines(n, Utc::now(), 40)
+        detail_lines(n, false, Utc::now(), 40)
             .iter()
             .map(ToString::to_string)
             .collect()
@@ -126,7 +126,7 @@ fn tokens_show_own_and_subtree_totals() {
     s.project = Some(format!("C:\\{}\\api", "deep\\".repeat(30)));
     s.tokens.output = 123_456_789;
     s.activity.tools.insert("mcp_".repeat(30), 1_234_567);
-    let long = detail_lines(&s, Utc::now(), 40);
+    let long = detail_lines(&s, false, Utc::now(), 40);
     // 폴더 한 줄, 도구 묶음 세 줄(빈 줄 포함)
     assert_eq!(long.len(), count + 4);
     assert!(long.iter().all(|l| l.width() <= 40));
@@ -507,28 +507,63 @@ fn selecting_subagent_shows_role_and_duration() {
     assert!(all.contains("시간1m43s"));
 }
 
-#[test]
-fn detail_shows_cost_and_recent_prs() {
+/// 비용과 PR이 있는 세션 하나.
+fn with_prs(count: usize) -> App {
     let mut s = Node::new("s", NodeKind::Session);
     s.cost = Some(Cost {
         usd: 11.857,
         partial: true,
     });
-    s.prs = (1..=4).map(|i| format!("https://x/pull/{i}")).collect();
-    let lines: Vec<String> = detail_lines(&s, Utc::now(), 40)
+    s.prs = (1..=count).map(|i| format!("https://x/pull/{i}")).collect();
+    let snapshot = Snapshot {
+        sessions: vec![s],
+        warnings: 0,
+    };
+    App::new("p", snapshot, false)
+}
+
+/// 상세 패널에서 비용 아래의 줄 (PR 묶음).
+fn pr_lines(app: &App) -> Vec<String> {
+    let n = app.selected_node().unwrap();
+    detail_lines(n, app.prs_open(n), Utc::now(), 40)
         .iter()
         .map(ToString::to_string)
-        .collect();
-    assert!(lines.contains(&"비용  API 기준 $11.86 이상".to_owned()));
-    let prs: Vec<&String> = lines.iter().filter(|l| l.starts_with("PR")).collect();
+        .skip_while(|l| l != "비용  API 기준 $11.86 이상")
+        .skip(1)
+        .collect()
+}
+
+#[test]
+fn detail_lists_few_prs_from_the_latest() {
+    let mut app = with_prs(3);
+    let listed = [
+        "PR    https://x/pull/3",
+        "PR    https://x/pull/2",
+        "PR    https://x/pull/1",
+    ];
+    assert_eq!(pr_lines(&app), listed);
+    // 접을 것이 없으면 r을 눌러도 그대로다
+    app.handle_key(Key::TogglePrs);
+    assert_eq!(pr_lines(&app), listed);
+}
+
+#[test]
+fn detail_folds_many_prs_until_toggled() {
+    let mut app = with_prs(4);
+    assert_eq!(pr_lines(&app), ["PR    4개 ▸ (r 펼치기)"]);
+    app.handle_key(Key::TogglePrs);
     assert_eq!(
-        prs,
+        pr_lines(&app),
         [
-            "PR    https://x/pull/4",
-            "PR    https://x/pull/3",
-            "PR    https://x/pull/2"
+            "PR    4개 ▾ (r 접기)",
+            "      https://x/pull/4",
+            "      https://x/pull/3",
+            "      https://x/pull/2",
+            "      https://x/pull/1",
         ]
     );
+    app.handle_key(Key::TogglePrs);
+    assert_eq!(pr_lines(&app), ["PR    4개 ▸ (r 펼치기)"]);
 }
 
 #[test]

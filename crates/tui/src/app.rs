@@ -3,6 +3,7 @@ use std::collections::{HashMap, HashSet};
 use std::time::{Duration, Instant};
 
 use agentree_core::conversation::{Change, Entry};
+use agentree_core::display::PR_ROWS;
 use agentree_core::{Event, Node, Snapshot, Status};
 
 use crate::search::{Jump, Search, TextLine};
@@ -41,6 +42,8 @@ pub enum Key {
     Search,
     /// p: 이 폴더 / 켜져 있는 모든 폴더
     ToggleProjects,
+    /// r: 상세 패널의 PR 목록 펼치기/접기
+    TogglePrs,
     /// Shift+n: 이전 일치. 대화 보기 밖에서는 n과 같다
     SearchPrev,
     /// ?: 단축키 도움말 열기/닫기
@@ -157,6 +160,8 @@ pub struct App {
     pub bell_request: bool,
     selected: Option<String>,
     collapsed: HashSet<String>,
+    /// PR 목록을 펼친 노드
+    prs_open: HashSet<String>,
     flash: HashMap<String, Instant>,
     /// 트리 창의 이전 스크롤 위치 (render가 &App만 받으므로 Cell)
     pub scroll: Cell<usize>,
@@ -195,6 +200,7 @@ impl App {
             bell_request: false,
             selected,
             collapsed: HashSet::new(),
+            prs_open: HashSet::new(),
             flash: HashMap::new(),
             scroll: Cell::new(0),
             topdown_scroll: Cell::new((0, 0)),
@@ -218,6 +224,7 @@ impl App {
         self.snapshot = snapshot;
         self.error = None;
         self.collapsed.clear();
+        self.prs_open.clear();
         self.flash.clear();
         self.scroll.set(0);
         self.topdown_scroll.set((0, 0));
@@ -304,6 +311,22 @@ impl App {
     pub fn selected_node(&self) -> Option<&Node> {
         let id = self.selected.as_deref()?;
         find(&self.snapshot.sessions, id)
+    }
+
+    /// 상세 패널에 이 노드의 PR 목록을 펼쳐 두었는지.
+    pub fn prs_open(&self, n: &Node) -> bool {
+        self.prs_open.contains(&n.id)
+    }
+
+    /// 선택한 노드의 PR 목록을 펼치거나 접는다. 접을 만큼 많지 않으면 그대로 둔다.
+    fn toggle_prs(&mut self) {
+        let Some(n) = self.selected_node().filter(|n| n.prs.len() > PR_ROWS) else {
+            return;
+        };
+        let id = n.id.clone();
+        if !self.prs_open.remove(&id) {
+            self.prs_open.insert(id);
+        }
     }
 
     pub fn show_conversation(&mut self, title: String, entries: Result<Vec<Entry>, String>) {
@@ -470,6 +493,10 @@ impl App {
         }
         if key == Key::ToggleProjects {
             self.projects_request = true;
+            return;
+        }
+        if key == Key::TogglePrs {
+            self.toggle_prs();
             return;
         }
         if key == Key::ToggleActive {
