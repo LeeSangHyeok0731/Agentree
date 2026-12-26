@@ -74,7 +74,8 @@ const faq = (mac: boolean): { q: ReactNode; a: ReactNode }[] => [
     a: (
       <p>
         아니요. Agentree는 Claude Code가 이 컴퓨터에 남기는 <code>~/.claude</code> 아래 기록을 읽기만 하고, 바꾸거나 어디로
-        보내지 않습니다. 인터넷에 접속하는 건 GitHub에서 새 버전을 확인하고 내려받을 때뿐입니다.
+        보내지 않습니다. 인터넷에는 GitHub에서 새 버전을 확인하고 내려받을 때, 그리고 상세 패널에 보이는 PR의 제목을 읽을 때만
+        접속합니다. PR 제목은 이 컴퓨터에 로그인된 GitHub CLI(<code>gh</code>)로 읽으며, 이때 보내는 것은 PR 주소뿐입니다.
       </p>
     ),
   },
@@ -94,7 +95,7 @@ const faq = (mac: boolean): { q: ReactNode; a: ReactNode }[] => [
           </p>
         )}
         <p>
-          .deb로 설치했다면 자동으로 바뀌지 않으니 새 .deb를 받아 다시 설치하세요. TUI의 확인을 끄려면 환경 변수{" "}
+          .deb로 설치했다면 자동으로 바뀌지 않으니 새 .deb를 받아 다시 설치하세요. 확인을 끄려면 환경 변수{" "}
           <code>AGENTREE_NO_UPDATE=1</code>을 설정합니다. 0.2.0 이하를 쓰고 있다면 한 번은 새 버전을 직접 설치해야 합니다.
         </p>
       </>
@@ -284,6 +285,7 @@ export default async function Home() {
             <p>
               고른 줄의 모델, 상태, 시간과 함께 무엇을 썼는지 보여줍니다. <code>Bash</code>·<code>Read</code> 같은 도구별 호출
               횟수, MCP 서버별로 부른 도구, 부른 스킬, 훅 실행과 실패·차단 횟수까지 나옵니다.
+              세션에서 만든 PR은 제목으로 보여주고, 누르면(터미널은 <kbd>Ctrl</kbd>+클릭) 브라우저로 엽니다.
             </p>
           </div>
           <div className="card">
