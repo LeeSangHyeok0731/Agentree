@@ -96,26 +96,41 @@ pub fn render(frame: &mut Frame, app: &App, now: DateTime<Utc>, instant: Instant
     frame.render_widget(Paragraph::new(right), right_area);
 }
 
-/// 아래 줄 오른쪽의 오류, 새 버전 알림, 경고 수. 폭이 모자라면 오류 내용부터 줄여서
-/// 누를 키와 경고 수, 도움말 키가 밀려나지 않게 한다.
+/// 새 버전 알림 옆에 둘 때 오류가 이보다 좁아지면 읽을 수 없으므로 알림 대신 오류만 보여준다.
+const MIN_ERROR_W: usize = 30;
+
+/// 아래 줄 오른쪽의 오류, 새 버전 알림, 경고 수. 폭이 모자라면 오류 내용부터 줄이고 그래도
+/// 모자라면 알림을 빼서, 경고 수와 도움말 키가 밀려나지 않게 한다.
 fn footer_notices(app: &App, instant: Instant, width: usize) -> Line<'static> {
     let warnings = match app.snapshot.warnings {
         0 => String::new(),
         n => format!("{} ", i18n::fill("footer.warnings", &[("n", &n)])),
     };
     let mut room = width.saturating_sub(warnings.width());
+    let notice = |width| update_notice(&app.update, instant, width);
     let mut right = Vec::new();
+    let mut show_notice = true;
     if let Some(e) = app.language_error.as_ref().or(app.error.as_ref()) {
-        let notice = update_notice(&app.update, instant, usize::MAX);
-        let left = room.saturating_sub(notice.map_or(0, |n| n.width()));
-        let error = ellipsize(&shorten(e), left.max(room / 2).saturating_sub(1));
+        let e = ellipsize(&shorten(e), room.saturating_sub(1));
+        // 알림은 업데이트 오류의 내용만 줄일 수 있다
+        let [full, least] = [usize::MAX, 0].map(|w| notice(w).map_or(0, |n| n.width()));
+        let shared = (room / 2).min(room.saturating_sub(least));
+        let error_w = room.saturating_sub(full).max(shared).saturating_sub(1);
+        show_notice = error_w >= e.width().min(MIN_ERROR_W);
+        let error = if show_notice {
+            ellipsize(&e, error_w)
+        } else {
+            e
+        };
         room = room.saturating_sub(error.width() + 1);
         right.push(Span::styled(
             format!("{error} "),
             Style::new().fg(Color::Red),
         ));
     }
-    if let Some(n) = update_notice(&app.update, instant, room) {
+    if show_notice && let Some(n) = notice(room) {
+        // 80칸보다 좁은 창에서는 줄일 수 없는 알림도 잘라야 한다
+        let n = ellipsize(&n, room);
         right.push(Span::styled(n, Style::new().fg(Color::Yellow)));
     }
     right.push(Span::styled(warnings, Style::new().fg(Color::DarkGray)));

@@ -1069,7 +1069,7 @@ fn screens_in_one_language() {
     };
     let now = Instant::now();
     let warnings = i18n::fill("footer.warnings", &[("n", &34)]);
-    for (state, key) in [
+    let cases = [
         (UpdateState::Available(rel.clone()), "·u"),
         (
             UpdateState::Failed(rel.clone(), t("update.old_running").into()),
@@ -1085,7 +1085,9 @@ fn screens_in_one_language() {
         (UpdateState::Checking, "…"),
         (UpdateState::UpToDate(now), crate::update::CURRENT),
         (UpdateState::Disabled(now), t("update.unavailable")),
-    ] {
+    ];
+    let states = cases.clone().map(|(state, _)| state);
+    for (state, key) in cases {
         app.update = state;
         let last = &draw(&app, 80, 40)[39..];
         assert_shown(last, &[key, &warnings, t("help.hint")]);
@@ -1126,6 +1128,14 @@ fn screens_in_one_language() {
     app.language_error = Some(error(&"x".repeat(200)));
     let last = &draw(&app, 80, 12)[11..];
     assert_shown(last, &[&error(""), &warnings, t("help.hint")]);
+    // 새 버전 알림이 함께 떠도 마찬가지다
+    let start: String = error("").chars().take(5).collect();
+    for state in states {
+        app.update = state;
+        let last = &draw(&app, 80, 12)[11..];
+        assert_shown(last, &[&start, &warnings, t("help.hint")]);
+    }
+    app.update = UpdateState::Idle;
     app.language_error = None;
 
     app.handle_key(Key::Help);
@@ -1165,11 +1175,12 @@ fn screens_in_one_language() {
     for (all_projects, key) in [(false, "empty.folder"), (true, "empty.all")] {
         let mut empty = App::new("p", Snapshot::default(), true);
         empty.all_projects = all_projects;
-        let screen = draw(&empty, 80, 12);
-        // 왼쪽 창에서 줄이 바뀌므로 낱말마다 본다
-        for word in t(key).split_whitespace().filter(|w| w.is_ascii()) {
-            assert_shown(&screen, &[word]);
-        }
+        // 줄을 바꾼 문장은 왼쪽 창의 안쪽만 이어 붙여 본다
+        let left: Vec<String> = draw(&empty, 80, 12)
+            .iter()
+            .filter_map(|l| l.split('│').nth(1).map(str::to_owned))
+            .collect();
+        assert_shown(&left, &[t(key)]);
     }
     // 아주 좁은 창에서도 패닉하지 않는다
     let mut picking = crowded();
