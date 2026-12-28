@@ -19,7 +19,7 @@ fn main() -> ExitCode {
         println!("{}", update::version_line());
         return ExitCode::SUCCESS;
     }
-    // 다시 시작할 때는 --lang까지 원래 인자를 그대로 넘기므로 args는 두고 나머지만 해석한다
+    // 다시 시작할 때 원래 인자를 넘기므로 args는 두고 나머지만 해석한다
     let Some((lang, options)) = take_lang(args.clone()) else {
         i18n::set_current(i18n::system());
         let codes = Lang::ALL.map(Lang::code).join(", ");
@@ -68,7 +68,7 @@ fn main() -> ExitCode {
             return ExitCode::from(1);
         }
         if app.restart {
-            return restart(exe, &args);
+            return restart(exe, &restart_args(&args, app.language_chosen));
         }
         return ExitCode::SUCCESS;
     }
@@ -119,7 +119,16 @@ fn take_lang(mut args: Vec<String>) -> Option<(Option<Lang>, Vec<String>)> {
     Some((lang, args))
 }
 
-/// 새 exe로 같은 인자를 주고 다시 실행한다.
+/// 다시 시작할 때 넘길 인자. 목록에서 언어를 골랐으면 --lang을 빼서 저장한 선택을 따르게 한다.
+fn restart_args(args: &[String], language_chosen: bool) -> Vec<String> {
+    let args = args.to_vec();
+    if !language_chosen {
+        return args;
+    }
+    take_lang(args.clone()).map_or(args, |(_, rest)| rest)
+}
+
+/// 새 exe로 이 인자를 주고 다시 실행한다.
 fn restart(exe: std::io::Result<PathBuf>, args: &[String]) -> ExitCode {
     let exe = match exe {
         Ok(p) => p,
@@ -178,5 +187,21 @@ mod tests {
         ] {
             assert_eq!(take(wrong), None, "{wrong:?}");
         }
+    }
+
+    #[test]
+    fn restart_drops_lang_only_after_a_choice() {
+        let to_vec = |args: &[&str]| args.iter().map(|a| (*a).to_owned()).collect::<Vec<_>>();
+        for args in [
+            &["--all", "--lang", "en", "work"][..],
+            &["--lang=en", "--all", "work"],
+        ] {
+            let args = to_vec(args);
+            assert_eq!(restart_args(&args, false), args);
+            // 목록에서 고른 언어가 --lang에 다시 덮이지 않는다
+            assert_eq!(restart_args(&args, true), to_vec(&["--all", "work"]));
+        }
+        let plain = to_vec(&["--all", "work"]);
+        assert_eq!(restart_args(&plain, true), plain);
     }
 }

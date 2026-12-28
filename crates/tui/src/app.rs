@@ -189,6 +189,8 @@ pub struct App {
     pub help_scroll: Cell<usize>,
     /// 언어 목록이 열려 있으면 그 안에서 고른 줄(`Lang::ALL`에서의 위치)
     pub language_menu: Option<usize>,
+    /// 목록에서 언어를 골랐다. 다시 시작할 때 처음의 --lang을 빼는 데 쓴다.
+    pub language_chosen: bool,
     /// 고른 언어를 저장하는 폴더
     pub language_dir: Option<PathBuf>,
     /// 고른 언어를 저장하지 못한 이유. 다음 키를 누를 때까지 아래 줄에 띄운다.
@@ -231,6 +233,7 @@ impl App {
             help: false,
             help_scroll: Cell::new(0),
             language_menu: None,
+            language_chosen: false,
             language_dir: None,
             language_error: None,
             open_request: None,
@@ -510,6 +513,7 @@ impl App {
     /// 화면 언어를 바로 바꾸고 저장한다. 저장하지 못해도 이번 실행에서는 바뀐 언어를 쓴다.
     fn choose_language(&mut self, lang: Lang) {
         i18n::set_current(lang);
+        self.language_chosen = true;
         let saved = match &self.language_dir {
             Some(dir) => i18n::save(dir, lang),
             None => Err(io::ErrorKind::NotFound.into()),
@@ -1336,6 +1340,7 @@ mod tests {
         assert!(!app.quit);
         assert_eq!(i18n::current(), Lang::Ko);
         assert_eq!(app.language_error, None);
+        assert!(!app.language_chosen);
         app.handle_key(Key::Language);
         app.handle_key(Key::ForceQuit);
         assert!(app.quit);
@@ -1349,6 +1354,7 @@ mod tests {
         app.handle_key(Key::Language);
         app.handle_key(Key::Open);
         assert_eq!((app.language_menu, &app.language_error), (None, &None));
+        assert!(app.language_chosen);
         assert!(app.open_request.is_none());
         let saved = i18n::load_saved(&dir.path().join("Agentree"));
         assert_eq!(saved, Some(Lang::Ko));
