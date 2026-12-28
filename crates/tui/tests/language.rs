@@ -37,7 +37,12 @@ fn unknown_or_missing_language_lists_the_codes() {
         .args(["--dump", "--lang"])
         .output();
     // 다음 인자가 다른 옵션이면 언어가 빠진 것이다
-    for result in [run(&["--lang", "xx"]), run(&["--lang"]), last] {
+    for result in [
+        run(&["--lang", "xx"]),
+        run(&["--lang=xx"]),
+        run(&["--lang"]),
+        last,
+    ] {
         let out = result.unwrap();
         assert_eq!(out.status.code(), Some(1));
         assert!(out.stdout.is_empty());

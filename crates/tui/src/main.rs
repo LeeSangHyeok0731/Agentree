@@ -103,12 +103,18 @@ fn main() -> ExitCode {
     ExitCode::SUCCESS
 }
 
-/// `--lang <코드>`를 빼내고 나머지 인자를 돌려준다. 코드가 없거나 모르는 값이면 None.
+/// `--lang <코드>`나 `--lang=<코드>`를 빼내고 나머지 인자를 돌려준다. 코드가 없거나 모르는 값이면 None.
 fn take_lang(mut args: Vec<String>) -> Option<(Option<Lang>, Vec<String>)> {
     let mut lang = None;
-    while let Some(at) = args.iter().position(|a| a == "--lang") {
-        lang = Some(Lang::from_code(args.get(at + 1)?)?);
-        args.drain(at..=at + 1);
+    let is_lang = |a: &String| a == "--lang" || a.starts_with("--lang=");
+    while let Some(at) = args.iter().position(is_lang) {
+        let option = args.remove(at);
+        let code = match option.strip_prefix("--lang=") {
+            Some(code) => code.to_owned(),
+            None if at < args.len() => args.remove(at),
+            None => return None,
+        };
+        lang = Some(Lang::from_code(&code)?);
     }
     Some((lang, args))
 }
@@ -158,11 +164,17 @@ mod tests {
             take(&["--all", "work", "--lang", "zh-CN"]),
             Some((Some(Lang::ZhCn), rest(&["--all", "work"])))
         );
+        assert_eq!(
+            take(&["--lang=ja", "work"]),
+            Some((Some(Lang::Ja), rest(&["work"])))
+        );
         assert_eq!(take(&["en"]), Some((None, rest(&["en"]))));
         for wrong in [
             &["--lang"][..],
             &["--lang", "xx"],
             &["--lang", "--dump", "en"],
+            &["--lang="],
+            &["--lang=xx", "en"],
         ] {
             assert_eq!(take(wrong), None, "{wrong:?}");
         }
