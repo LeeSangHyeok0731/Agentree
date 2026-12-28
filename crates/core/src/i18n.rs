@@ -100,6 +100,11 @@ pub fn detect() -> Lang {
     resolve(saved, sys_locale::get_locale().as_deref())
 }
 
+/// 저장한 선택을 보지 않고 컴퓨터의 표시 언어로만 정한 언어.
+pub fn system() -> Lang {
+    resolve(None, sys_locale::get_locale().as_deref())
+}
+
 /// `Lang::ALL`에서의 위치. 처음 값 0은 한국어다.
 static CURRENT: AtomicU8 = AtomicU8::new(0);
 

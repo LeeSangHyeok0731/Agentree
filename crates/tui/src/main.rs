@@ -10,7 +10,7 @@ use std::io::Write;
 use std::path::PathBuf;
 use std::process::ExitCode;
 
-use agentree_core::i18n;
+use agentree_core::i18n::{self, Lang};
 use chrono::Utc;
 
 fn main() -> ExitCode {
@@ -19,16 +19,23 @@ fn main() -> ExitCode {
         println!("{}", update::version_line());
         return ExitCode::SUCCESS;
     }
-    i18n::set_current(i18n::detect());
-    let events = args.iter().any(|a| a == "--events");
-    let dump = args.iter().any(|a| a == "--dump");
+    // 다시 시작할 때는 --lang까지 원래 인자를 그대로 넘기므로 args는 두고 나머지만 해석한다
+    let Some((lang, options)) = take_lang(args.clone()) else {
+        i18n::set_current(i18n::system());
+        let codes = Lang::ALL.map(Lang::code).join(", ");
+        eprintln!("{}", i18n::fill("error.lang", &[("codes", &codes)]));
+        return ExitCode::from(1);
+    };
+    i18n::set_current(lang.unwrap_or_else(i18n::detect));
+    let events = options.iter().any(|a| a == "--events");
+    let dump = options.iter().any(|a| a == "--dump");
     // 기본은 실행 중인 것만, --all이면 전체 보기로 시작
-    let all = args.iter().any(|a| a == "--all");
+    let all = options.iter().any(|a| a == "--all");
     // 입력 대기 알림을 켠 채로 시작
-    let notify = args.iter().any(|a| a == "--notify");
+    let notify = options.iter().any(|a| a == "--notify");
     // 이 폴더 대신 켜져 있는 모든 폴더
-    let projects = args.iter().any(|a| a == "--projects");
-    let path = match args.iter().find(|a| !a.starts_with("--")) {
+    let projects = options.iter().any(|a| a == "--projects");
+    let path = match options.iter().find(|a| !a.starts_with("--")) {
         Some(p) => PathBuf::from(p),
         None => match std::env::current_dir() {
             Ok(p) => p,
@@ -96,6 +103,16 @@ fn main() -> ExitCode {
     ExitCode::SUCCESS
 }
 
+/// `--lang <코드>`를 빼내고 나머지 인자를 돌려준다. 코드가 없거나 모르는 값이면 None.
+fn take_lang(mut args: Vec<String>) -> Option<(Option<Lang>, Vec<String>)> {
+    let mut lang = None;
+    while let Some(at) = args.iter().position(|a| a == "--lang") {
+        lang = Some(Lang::from_code(args.get(at + 1)?)?);
+        args.drain(at..=at + 1);
+    }
+    Some((lang, args))
+}
+
 /// 새 exe로 같은 인자를 주고 다시 실행한다.
 fn restart(exe: std::io::Result<PathBuf>, args: &[String]) -> ExitCode {
     let exe = match exe {
@@ -120,6 +137,34 @@ fn restart(exe: std::io::Result<PathBuf>, args: &[String]) -> ExitCode {
         Err(e) => {
             eprintln!("{}", i18n::fill("update.restart", &[("reason", &e)]));
             ExitCode::SUCCESS
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn lang_is_taken_out_with_its_value() {
+        let take = |args: &[&str]| take_lang(args.iter().map(|a| (*a).to_owned()).collect());
+        let rest = |args: &[&str]| args.iter().map(|a| (*a).to_owned()).collect::<Vec<_>>();
+        // en을 폴더로 읽지 않는다
+        assert_eq!(
+            take(&["--lang", "en", "C:\\work"]),
+            Some((Some(Lang::En), rest(&["C:\\work"])))
+        );
+        assert_eq!(
+            take(&["--all", "work", "--lang", "zh-CN"]),
+            Some((Some(Lang::ZhCn), rest(&["--all", "work"])))
+        );
+        assert_eq!(take(&["en"]), Some((None, rest(&["en"]))));
+        for wrong in [
+            &["--lang"][..],
+            &["--lang", "xx"],
+            &["--lang", "--dump", "en"],
+        ] {
+            assert_eq!(take(wrong), None, "{wrong:?}");
         }
     }
 }

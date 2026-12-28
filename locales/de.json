@@ -135,6 +135,7 @@
   "error.log_missing": "Protokolldatei nicht gefunden.",
   "error.log_read": "Protokoll konnte nicht gelesen werden: {reason}",
   "error.save_language": "Sprache nicht gespeichert: {reason}",
+  "error.lang": "--lang erwartet einen dieser Werte: {codes}",
   "error.current_dir": "Aktueller Ordner kann nicht ermittelt werden: {reason}",
   "error.draw": "Fehler beim Zeichnen der Anzeige: {reason}",
   "error.event_json": "Ereignis konnte nicht serialisiert werden: {reason}"

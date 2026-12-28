@@ -135,6 +135,7 @@
   "error.log_missing": "ログファイルが見つかりませんでした。",
   "error.log_read": "ログを読み取れませんでした: {reason}",
   "error.save_language": "言語を保存できませんでした: {reason}",
+  "error.lang": "--lang には次のいずれかを指定してください: {codes}",
   "error.current_dir": "現在のフォルダーを取得できません: {reason}",
   "error.draw": "画面の描画中にエラーが発生しました: {reason}",
   "error.event_json": "イベントのシリアル化に失敗しました: {reason}"

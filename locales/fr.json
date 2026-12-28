@@ -135,6 +135,7 @@
   "error.log_missing": "Fichier journal introuvable.",
   "error.log_read": "Impossible de lire le journal : {reason}",
   "error.save_language": "Langue non enregistrée : {reason}",
+  "error.lang": "--lang attend l’une de ces valeurs : {codes}",
   "error.current_dir": "Impossible de déterminer le dossier actuel : {reason}",
   "error.draw": "Erreur lors de l’affichage de l’écran : {reason}",
   "error.event_json": "Échec de la sérialisation de l’événement : {reason}"

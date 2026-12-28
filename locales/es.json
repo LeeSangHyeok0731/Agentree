@@ -135,6 +135,7 @@
   "error.log_missing": "No se encontró el archivo de registro.",
   "error.log_read": "No se pudo leer el registro: {reason}",
   "error.save_language": "Idioma no guardado: {reason}",
+  "error.lang": "--lang necesita uno de estos valores: {codes}",
   "error.current_dir": "No se puede determinar la carpeta actual: {reason}",
   "error.draw": "Error al dibujar la pantalla: {reason}",
   "error.event_json": "Error al serializar el evento: {reason}"

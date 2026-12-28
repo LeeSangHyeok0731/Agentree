@@ -135,6 +135,7 @@
   "error.log_missing": "Log file not found.",
   "error.log_read": "Cannot read the log: {reason}",
   "error.save_language": "Language not saved: {reason}",
+  "error.lang": "--lang needs one of: {codes}",
   "error.current_dir": "Cannot determine the current folder: {reason}",
   "error.draw": "Error while drawing the screen: {reason}",
   "error.event_json": "Event serialization failed: {reason}"

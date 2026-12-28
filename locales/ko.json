@@ -135,6 +135,7 @@
   "error.log_missing": "기록 파일을 찾지 못했습니다.",
   "error.log_read": "기록을 읽지 못했습니다: {reason}",
   "error.save_language": "언어를 저장하지 못했습니다: {reason}",
+  "error.lang": "--lang 뒤에는 이 중 하나를 적으세요: {codes}",
   "error.current_dir": "현재 폴더를 알 수 없습니다: {reason}",
   "error.draw": "화면을 그리는 중 오류가 났습니다: {reason}",
   "error.event_json": "이벤트 직렬화 실패: {reason}"

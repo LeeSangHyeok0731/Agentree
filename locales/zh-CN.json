@@ -135,6 +135,7 @@
   "error.log_missing": "找不到日志文件。",
   "error.log_read": "无法读取日志：{reason}",
   "error.save_language": "无法保存语言设置：{reason}",
+  "error.lang": "--lang 后请填写以下之一：{codes}",
   "error.current_dir": "无法确定当前文件夹：{reason}",
   "error.draw": "绘制界面时出错：{reason}",
   "error.event_json": "事件序列化失败：{reason}"
