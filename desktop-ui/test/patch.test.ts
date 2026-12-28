@@ -68,8 +68,16 @@ describe("이벤트 반영", () => {
   });
 });
 
+describe("켠 직후의 상태", () => {
+  it("아직 읽는 중인지를 그대로 넘긴다", () => {
+    const msg = (loading: boolean): Message => ({ kind: "full", seq: 0, project: "", snapshot: { sessions: [], warnings: 0 }, loading });
+    expect(classify(msg(true), -1)).toMatchObject({ kind: "full", loading: true });
+    expect(classify(msg(false), -1)).toMatchObject({ kind: "full", loading: false });
+  });
+});
+
 describe("메시지 순번", () => {
-  const full = (seq: number): Message => ({ kind: "full", seq, project: "p", snapshot: { sessions: [], warnings: 0 } });
+  const full = (seq: number): Message => ({ kind: "full", seq, project: "p", snapshot: { sessions: [], warnings: 0 }, loading: false });
   const patch = (seq: number): Message => ({ kind: "patch", seq, project: "p", events: [], added: [] });
 
   it("이어지는 patch는 반영하고, 지난 것은 무시하고, 끊기면 다시 받는다", () => {

@@ -84,7 +84,7 @@ export function applyEvents(prev: Snapshot, events: TreeEvent[]): Snapshot {
 
 /** 받은 메시지를 어떻게 다룰지. 순번이 끊긴 patch는 전체 상태를 다시 받아야 한다. */
 export type Step =
-  | { kind: "full"; project: string; snapshot: Snapshot }
+  | { kind: "full"; project: string; snapshot: Snapshot; loading: boolean }
   | { kind: "patch"; project: string; events: TreeEvent[]; added: string[] }
   | { kind: "ignore" }
   | { kind: "resync" };
@@ -92,7 +92,7 @@ export type Step =
 /** lastSeq: 마지막으로 반영한 메시지의 순번(아직 없으면 -1). */
 export function classify(msg: Message, lastSeq: number): Step {
   if (msg.seq <= lastSeq) return { kind: "ignore" };
-  if (msg.kind === "full") return { kind: "full", project: msg.project, snapshot: msg.snapshot };
+  if (msg.kind === "full") return { kind: "full", project: msg.project, snapshot: msg.snapshot, loading: msg.loading };
   if (msg.seq !== lastSeq + 1) return { kind: "resync" };
   return { kind: "patch", project: msg.project, events: msg.events, added: msg.added };
 }

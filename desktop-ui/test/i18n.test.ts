@@ -92,7 +92,7 @@ function screens(): string[] {
   out.push(treeHtml(lone, 0));
   const ended = newView({ sessions: [node({ status: "Ended" })], warnings: 0 }, true);
   out.push(treeHtml(ended, 0), treeHtml(newView(empty, true), 0), treeHtml(newView(empty, true), 0, true));
-  out.push(headerHtml("", newView(empty, true)), headerHtml("*", newView(empty, true)), pickHtml(), statusHtml(newView(empty, true)));
+  out.push(headerHtml("", newView(empty, true)), headerHtml("*", newView(empty, true)), pickHtml(true), pickHtml(false), statusHtml(newView(empty, true)));
   out.push(helpHtml(), pipHtml(empty, 0), pipHtml({ sessions: [session], warnings: 0 }, 0));
   const updates: UpdateState[] = [
     { kind: "available", version: "1.2.3" },

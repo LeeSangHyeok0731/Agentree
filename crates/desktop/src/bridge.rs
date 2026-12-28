@@ -14,6 +14,8 @@ pub enum Message {
         seq: u64,
         project: String,
         snapshot: Snapshot,
+        /// 앱을 켠 뒤 처음 보여줄 폴더를 아직 읽는 중
+        loading: bool,
     },
     /// 직전 상태에서 바뀐 것만. `added`는 새로 생긴 노드 id(이동은 제외).
     Patch {
@@ -118,6 +120,7 @@ mod tests {
             seq: 1,
             project: "p".into(),
             snapshot: Snapshot::default(),
+            loading: false,
         };
         let v = serde_json::to_value(&full).unwrap();
         assert_eq!(v["kind"], "full");
