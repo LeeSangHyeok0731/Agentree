@@ -903,6 +903,18 @@ fn keys_kept_in_tables_have_text_in_every_language() {
     }
 }
 
+/// 제목 줄의 알림 표시와 아래 줄의 경고 수가 같은 낱말이면 헷갈린다.
+#[test]
+fn alerts_and_warnings_use_different_words() {
+    for lang in Lang::ALL {
+        let alerts = i18n::text_in(lang, "list.notify");
+        assert!(
+            !i18n::text_in(lang, "footer.warnings").starts_with(alerts),
+            "{lang:?}: {alerts}"
+        );
+    }
+}
+
 #[test]
 fn detail_label_column_fits_each_language() {
     assert_eq!(label_width(Lang::Ko), 4);
