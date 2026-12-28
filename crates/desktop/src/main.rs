@@ -10,6 +10,7 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::Duration;
 
 use agentree_core::conversation::{self, Change, Entry, Reader};
+use agentree_core::i18n::{self, Lang};
 use agentree_core::{Snapshot, Watcher, browser, github};
 use bridge::Message;
 use tauri::{AppHandle, Emitter, Manager, State};
@@ -94,6 +95,31 @@ fn update_disabled() -> bool {
     std::env::var_os(agentree_core::NO_UPDATE_ENV).is_some()
 }
 
+/// 지금 화면에 쓰는 언어 코드.
+#[tauri::command]
+fn get_language() -> String {
+    i18n::current().code().to_owned()
+}
+
+/// 화면 언어를 바꾸고 저장한다. 오류는 바뀐 언어로 돌려준다.
+#[tauri::command]
+fn set_language(code: String) -> Result<(), String> {
+    change_language(&code, i18n::settings_dir().as_deref())
+}
+
+/// 모르는 코드면 아무것도 바꾸지 않는다. 저장하지 못해도 이번 실행에서는 바뀐 언어를 쓴다.
+fn change_language(code: &str, dir: Option<&Path>) -> Result<(), String> {
+    let Some(lang) = Lang::from_code(code) else {
+        return Err(i18n::fill("error.unknown_language", &[("code", &code)]));
+    };
+    i18n::set_current(lang);
+    let saved = match dir {
+        Some(dir) => i18n::save(dir, lang),
+        None => Err(std::io::ErrorKind::NotFound.into()),
+    };
+    saved.map_err(|e| i18n::fill("error.save_language", &[("reason", &e)]))
+}
+
 /// PR을 브라우저로 연다. 화면이 보낸 주소를 그대로 믿지 않고, 지금 트리에 있는 것만 연다.
 #[tauri::command(async)]
 fn open_pr(state: State<'_, Shared>, url: String) -> Result<(), String> {
@@ -103,7 +129,7 @@ fn open_pr(state: State<'_, Shared>, url: String) -> Result<(), String> {
         .iter()
         .any(|s| s.prs.contains(&url));
     if !known {
-        return Err("모르는 주소입니다.".to_owned());
+        return Err(i18n::text("error.unknown_url").to_owned());
     }
     browser::open(&url).map_err(|e| e.to_string())
 }
@@ -119,6 +145,10 @@ fn pr_titles(state: State<'_, Shared>, urls: Vec<String>) -> HashMap<String, Str
     github::pr_titles(&known)
 }
 
+fn read_error(e: std::io::Error) -> String {
+    i18n::fill("error.log_read", &[("reason", &e)])
+}
+
 /// 노드의 대화 내용. 파일을 통째로 읽으므로 메인 스레드 밖에서 돈다.
 #[tauri::command(async)]
 fn get_conversation(
@@ -127,8 +157,8 @@ fn get_conversation(
     id: String,
 ) -> Result<Vec<Entry>, String> {
     let path = conversation::find(Path::new(&project), &id)
-        .ok_or_else(|| "기록 파일을 찾지 못했습니다.".to_owned())?;
-    let reader = Reader::open(&path).map_err(|e| format!("기록을 읽지 못했습니다: {e}"))?;
+        .ok_or_else(|| i18n::text("error.log_missing").to_owned())?;
+    let reader = Reader::open(&path).map_err(read_error)?;
     let entries = reader.entries();
     *lock(&state) = Some(Opened {
         project,
@@ -149,7 +179,7 @@ fn poll_conversation(
         && o.project == project
         && o.id == id
     {
-        return o.reader.poll().map_err(|e| e.to_string());
+        return o.reader.poll().map_err(read_error);
     }
     get_conversation(state, project, id).map(Change::Reset)
 }
@@ -217,6 +247,8 @@ fn open(app: &AppHandle, path: Option<&Path>) -> Result<(), String> {
 
 #[expect(clippy::expect_used, reason = "창을 띄우지 못하면 더 할 일이 없다")]
 fn main() {
+    // 창을 띄우기 전에 정해야 화면이 처음부터 그 언어로 묻고 받는다
+    i18n::set_current(i18n::detect());
     let args: Vec<String> = std::env::args().skip(1).collect();
     let env = std::env::var_os("AGENTREE_DIR").map(PathBuf::from);
 
@@ -242,7 +274,9 @@ fn main() {
             pr_titles,
             get_conversation,
             poll_conversation,
-            close_conversation
+            close_conversation,
+            get_language,
+            set_language
         ])
         .setup(move |app| {
             let dir = app.path().app_config_dir().ok();
@@ -262,4 +296,44 @@ fn main() {
         })
         .run(tauri::generate_context!())
         .expect("Tauri 앱을 시작하지 못했습니다");
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    // 현재 언어는 프로세스 전체가 함께 쓰므로, 테스트는 한국어만 고른다
+
+    #[test]
+    fn unknown_language_code_changes_nothing() {
+        let dir = tempfile::tempdir().unwrap();
+        let cfg = dir.path().join("Agentree");
+        let error = change_language("xx", Some(&cfg)).unwrap_err();
+        assert_eq!(error, "지원하지 않는 언어입니다: xx");
+        assert_eq!(i18n::current(), Lang::Ko);
+        assert!(!cfg.exists());
+    }
+
+    #[test]
+    fn chosen_language_is_saved() {
+        let dir = tempfile::tempdir().unwrap();
+        let cfg = dir.path().join("Agentree");
+        assert_eq!(change_language("ko", Some(&cfg)), Ok(()));
+        assert_eq!(get_language(), "ko");
+        let saved = std::fs::read_to_string(cfg.join("language")).unwrap();
+        assert_eq!(saved.trim(), "ko");
+    }
+
+    #[test]
+    fn a_language_that_cannot_be_saved_is_reported() {
+        let dir = tempfile::tempdir().unwrap();
+        let file = dir.path().join("file");
+        std::fs::write(&file, "").unwrap();
+        // 폴더를 만들 수 없는 자리, 그리고 설정 폴더를 모르는 컴퓨터
+        for dir in [Some(file.as_path()), None] {
+            let error = change_language("ko", dir).unwrap_err();
+            assert!(error.starts_with("언어를 저장하지 못했습니다: "), "{error}");
+            assert_eq!(i18n::current(), Lang::Ko);
+        }
+    }
 }
