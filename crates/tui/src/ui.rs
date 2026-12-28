@@ -4,6 +4,7 @@ mod boxes;
 mod conversation;
 mod detail;
 mod help;
+mod language;
 mod style;
 #[cfg(test)]
 mod tests;
@@ -25,6 +26,7 @@ use unicode_width::UnicodeWidthStr;
 use self::conversation::{conversation_help, render_conversation};
 use self::detail::render_detail;
 use self::help::render_help;
+use self::language::render_language;
 use self::text::ellipsize;
 use self::tree::render_tree;
 use crate::app::{App, UpdateState};
@@ -68,6 +70,12 @@ pub fn render(frame: &mut Frame, app: &App, now: DateTime<Utc>, instant: Instant
         );
         return;
     }
+    if app.language_menu.is_some() {
+        render_language(frame, app, body);
+        let keys = format!(" {}", i18n::text("lang.keys"));
+        frame.render_widget(Paragraph::new(keys).style(dim), footer);
+        return;
+    }
     if let Some(c) = &app.conversation {
         render_conversation(frame, c, body);
         frame.render_widget(Paragraph::new(conversation_help(c)).style(dim), footer);
@@ -97,7 +105,7 @@ fn footer_notices(app: &App, instant: Instant, width: usize) -> Line<'static> {
     };
     let mut room = width.saturating_sub(warnings.width());
     let mut right = Vec::new();
-    if let Some(e) = &app.error {
+    if let Some(e) = app.language_error.as_ref().or(app.error.as_ref()) {
         let notice = update_notice(&app.update, instant, usize::MAX);
         let left = room.saturating_sub(notice.map_or(0, |n| n.width()));
         let error = ellipsize(&shorten(e), left.max(room / 2).saturating_sub(1));

@@ -56,6 +56,7 @@
   "cost.exact": "按 API 价格 ${usd}",
   "cost.partial": "按 API 价格至少 ${usd}",
   "lang.title": "语言",
+  "lang.keys": "↑ ↓ 移动  Enter 选择  q / Esc 关闭",
   "conv.omitted": "已省略之前的条目：{n}",
   "conv.interrupted": "用户已中断",
   "conv.compact": "上下文已压缩",
@@ -88,6 +89,7 @@
   "help.projects": "切换仅显示此文件夹或所有已打开的文件夹。",
   "help.prs": "展开或收起详情面板中的 PR 列表。",
   "help.notify": "开启或关闭会话等待输入时的通知。",
+  "help.language": "选择界面语言。",
   "help.check_update": "检查是否有新版本。",
   "help.update": "出现新版本提示时进行更新。",
   "help.quit": "退出 Agentree。",
@@ -132,6 +134,7 @@
   "error.watch": "无法开始监视文件：{reason}",
   "error.log_missing": "找不到日志文件。",
   "error.log_read": "无法读取日志：{reason}",
+  "error.save_language": "无法保存语言设置：{reason}",
   "error.current_dir": "无法确定当前文件夹：{reason}",
   "error.draw": "绘制界面时出错：{reason}",
   "error.event_json": "事件序列化失败：{reason}"

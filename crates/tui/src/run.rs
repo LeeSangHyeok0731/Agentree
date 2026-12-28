@@ -77,6 +77,7 @@ pub fn map_key(k: KeyEvent) -> Option<Key> {
         KeyCode::Char('c') => Some(Key::CheckUpdate),
         KeyCode::Char('p') => Some(Key::ToggleProjects),
         KeyCode::Char('r') => Some(Key::TogglePrs),
+        KeyCode::Char('g') => Some(Key::Language),
         KeyCode::Char('/') => Some(Key::Search),
         KeyCode::Char('?') => Some(Key::Help),
         KeyCode::Char('q') | KeyCode::Esc => Some(Key::Quit),
@@ -289,6 +290,8 @@ mod tests {
         );
         assert_eq!(map_key(press(KeyCode::Enter)), Some(Key::Open));
         assert_eq!(map_key(press(KeyCode::PageDown)), Some(Key::PageDown));
+        assert_eq!(map_key(press(KeyCode::Char('g'))), Some(Key::Language));
+        assert_eq!(map_key(press(KeyCode::Char('G'))), Some(Key::Language));
         assert_eq!(map_key(press(KeyCode::Char('x'))), None);
     }
 
@@ -307,7 +310,7 @@ mod tests {
 
     #[test]
     fn caps_lock_does_not_change_shortcuts() {
-        for c in "kjhlanvucpqr".chars() {
+        for c in "kjhlanvucpqrg".chars() {
             assert_eq!(
                 map_key(press(KeyCode::Char(c.to_ascii_uppercase()))),
                 map_key(press(KeyCode::Char(c))),
@@ -335,6 +338,8 @@ mod tests {
         let guess = |c, typing| caps_from_key(press(KeyCode::Char(c)), typing);
         assert_eq!(guess('A', false), Some(true));
         assert_eq!(guess('a', false), Some(false));
+        assert_eq!(guess('G', false), Some(true));
+        assert_eq!(guess('g', false), Some(false));
         // Shift+n과 검색어의 대문자로는 모른다
         assert_eq!(guess('N', false), None);
         assert_eq!(guess('A', true), None);

@@ -56,6 +56,7 @@
   "cost.exact": "Tarifa API: ${usd}",
   "cost.partial": "Tarifa API: ${usd}+",
   "lang.title": "Idioma",
+  "lang.keys": "↑ ↓ Mover  Enter Elegir  q / Esc Cerrar",
   "conv.omitted": "Entradas anteriores omitidas: {n}",
   "conv.interrupted": "Interrumpido por el usuario",
   "conv.compact": "Contexto compactado",
@@ -88,6 +89,7 @@
   "help.projects": "Alternar entre esta carpeta y todas las carpetas abiertas.",
   "help.prs": "Expandir o contraer la lista de PR del panel de detalles.",
   "help.notify": "Activar o desactivar los avisos de sesiones que esperan entrada.",
+  "help.language": "Elegir el idioma de la interfaz.",
   "help.check_update": "Comprobar si hay una versión nueva.",
   "help.update": "Actualizar cuando se anuncie una versión nueva.",
   "help.quit": "Salir de Agentree.",
@@ -132,6 +134,7 @@
   "error.watch": "No se puede iniciar la vigilancia de archivos: {reason}",
   "error.log_missing": "No se encontró el archivo de registro.",
   "error.log_read": "No se pudo leer el registro: {reason}",
+  "error.save_language": "Idioma no guardado: {reason}",
   "error.current_dir": "No se puede determinar la carpeta actual: {reason}",
   "error.draw": "Error al dibujar la pantalla: {reason}",
   "error.event_json": "Error al serializar el evento: {reason}"

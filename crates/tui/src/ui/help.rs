@@ -29,6 +29,7 @@ pub(super) const SECTIONS: &[Section] = &[
             ("p", "help.projects"),
             ("r", "help.prs"),
             ("n", "help.notify"),
+            ("g", "help.language"),
             ("c", "help.check_update"),
             ("u", "help.update"),
             ("q / Esc", "help.quit"),

@@ -54,6 +54,7 @@ fn main() -> ExitCode {
         let mut app = app::App::new(path.display().to_string(), snapshot, !all);
         app.notify = notify;
         app.all_projects = projects;
+        app.language_dir = i18n::settings_dir();
         let result = run::run(&mut app, (watcher, rx), updater.as_ref());
         if let Err(e) = result {
             eprintln!("{}", i18n::fill("error.draw", &[("reason", &e)]));

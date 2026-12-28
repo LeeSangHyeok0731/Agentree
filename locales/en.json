@@ -56,6 +56,7 @@
   "cost.exact": "API rate: ${usd}",
   "cost.partial": "API rate: ${usd}+",
   "lang.title": "Language",
+  "lang.keys": "↑ ↓ Move  Enter Select  q / Esc Close",
   "conv.omitted": "Earlier entries omitted: {n}",
   "conv.interrupted": "Interrupted by user",
   "conv.compact": "Context compacted",
@@ -88,6 +89,7 @@
   "help.projects": "Switch between this folder and all open folders.",
   "help.prs": "Expand or collapse the PR list in the details panel.",
   "help.notify": "Turn alerts for sessions waiting for input on or off.",
+  "help.language": "Choose the display language.",
   "help.check_update": "Check for a new version.",
   "help.update": "Update when a new version is announced.",
   "help.quit": "Quit Agentree.",
@@ -132,6 +134,7 @@
   "error.watch": "Cannot start file watching: {reason}",
   "error.log_missing": "Log file not found.",
   "error.log_read": "Cannot read the log: {reason}",
+  "error.save_language": "Language not saved: {reason}",
   "error.current_dir": "Cannot determine the current folder: {reason}",
   "error.draw": "Error while drawing the screen: {reason}",
   "error.event_json": "Event serialization failed: {reason}"

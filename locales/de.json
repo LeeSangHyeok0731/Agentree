@@ -56,6 +56,7 @@
   "cost.exact": "API-Preis: ${usd}",
   "cost.partial": "API-Preis: ${usd}+",
   "lang.title": "Sprache",
+  "lang.keys": "↑ ↓ Bewegen  Enter Auswählen  q / Esc Schließen",
   "conv.omitted": "Ausgelassene frühere Einträge: {n}",
   "conv.interrupted": "Vom Benutzer abgebrochen",
   "conv.compact": "Kontext komprimiert",
@@ -88,6 +89,7 @@
   "help.projects": "Zwischen diesem und allen geöffneten Ordnern wechseln.",
   "help.prs": "PR-Liste im Detailbereich aus- oder einklappen.",
   "help.notify": "Hinweise auf Sitzungen, die auf Eingabe warten, ein- oder ausschalten.",
+  "help.language": "Anzeigesprache wählen.",
   "help.check_update": "Nach einer neuen Version suchen.",
   "help.update": "Aktualisieren, wenn eine neue Version gemeldet wird.",
   "help.quit": "Agentree beenden.",
@@ -132,6 +134,7 @@
   "error.watch": "Dateiüberwachung kann nicht gestartet werden: {reason}",
   "error.log_missing": "Protokolldatei nicht gefunden.",
   "error.log_read": "Protokoll konnte nicht gelesen werden: {reason}",
+  "error.save_language": "Sprache nicht gespeichert: {reason}",
   "error.current_dir": "Aktueller Ordner kann nicht ermittelt werden: {reason}",
   "error.draw": "Fehler beim Zeichnen der Anzeige: {reason}",
   "error.event_json": "Ereignis konnte nicht serialisiert werden: {reason}"

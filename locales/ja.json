@@ -56,6 +56,7 @@
   "cost.exact": "API換算 ${usd}",
   "cost.partial": "API換算 ${usd}以上",
   "lang.title": "言語",
+  "lang.keys": "↑ ↓ 移動  Enter 選択  q / Esc 閉じる",
   "conv.omitted": "省略した以前の項目: {n}",
   "conv.interrupted": "ユーザーが中断",
   "conv.compact": "コンテキスト圧縮",
@@ -88,6 +89,7 @@
   "help.projects": "このフォルダーのみと起動中のすべてのフォルダーを切り替えます。",
   "help.prs": "詳細パネルの PR 一覧を展開するか折りたたみます。",
   "help.notify": "セッションが入力待ちになったときの通知をオンまたはオフにします。",
+  "help.language": "表示言語を選びます。",
   "help.check_update": "新しいバージョンがあるか確認します。",
   "help.update": "新しいバージョンの通知が出たときに更新します。",
   "help.quit": "Agentree を終了します。",
@@ -132,6 +134,7 @@
   "error.watch": "ファイル監視を開始できません: {reason}",
   "error.log_missing": "ログファイルが見つかりませんでした。",
   "error.log_read": "ログを読み取れませんでした: {reason}",
+  "error.save_language": "言語を保存できませんでした: {reason}",
   "error.current_dir": "現在のフォルダーを取得できません: {reason}",
   "error.draw": "画面の描画中にエラーが発生しました: {reason}",
   "error.event_json": "イベントのシリアル化に失敗しました: {reason}"

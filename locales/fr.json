@@ -56,6 +56,7 @@
   "cost.exact": "Tarif API : ${usd}",
   "cost.partial": "Tarif API : ${usd}+",
   "lang.title": "Langue",
+  "lang.keys": "↑ ↓ Déplacer  Enter Choisir  q / Esc Fermer",
   "conv.omitted": "Entrées précédentes omises : {n}",
   "conv.interrupted": "Interrompu par l’utilisateur",
   "conv.compact": "Contexte compacté",
@@ -88,6 +89,7 @@
   "help.projects": "Basculer entre ce dossier et tous les dossiers ouverts.",
   "help.prs": "Déplier ou replier la liste des PR du panneau Détails.",
   "help.notify": "Activer ou désactiver les alertes des sessions en attente de saisie.",
+  "help.language": "Choisir la langue d’affichage.",
   "help.check_update": "Rechercher une nouvelle version.",
   "help.update": "Mettre à jour quand une nouvelle version est annoncée.",
   "help.quit": "Quitter Agentree.",
@@ -132,6 +134,7 @@
   "error.watch": "Impossible de démarrer la surveillance des fichiers : {reason}",
   "error.log_missing": "Fichier journal introuvable.",
   "error.log_read": "Impossible de lire le journal : {reason}",
+  "error.save_language": "Langue non enregistrée : {reason}",
   "error.current_dir": "Impossible de déterminer le dossier actuel : {reason}",
   "error.draw": "Erreur lors de l’affichage de l’écran : {reason}",
   "error.event_json": "Échec de la sérialisation de l’événement : {reason}"

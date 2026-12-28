@@ -1114,6 +1114,20 @@ fn screens_in_one_language() {
         ],
     );
 
+    // 목록의 언어 이름은 언제나 그 언어로 나온다
+    app.handle_key(Key::Language);
+    let menu = draw(&app, 80, 12);
+    assert_shown(&menu, &[t("lang.title"), t("lang.keys"), "Enter", "Esc"]);
+    assert_shown(&menu, &Lang::ALL.map(Lang::name));
+    assert_shown(&menu, &[&format!("✓{}", lang.name())]);
+    app.handle_key(Key::Language);
+    // 저장하지 못한 이유가 길어도 무엇이 잘못됐는지와 경고 수는 보인다
+    let error = |reason: &str| i18n::fill("error.save_language", &[("reason", &reason)]);
+    app.language_error = Some(error(&"x".repeat(200)));
+    let last = &draw(&app, 80, 12)[11..];
+    assert_shown(last, &[&error(""), &warnings, t("help.hint")]);
+    app.language_error = None;
+
     app.handle_key(Key::Help);
     let help = draw(&app, 80, 60);
     assert_shown(&help, &[t("help.title"), t("help.close")]);
@@ -1158,8 +1172,73 @@ fn screens_in_one_language() {
         }
     }
     // 아주 좁은 창에서도 패닉하지 않는다
+    let mut picking = crowded();
+    picking.handle_key(Key::Language);
     for w in 1..80 {
-        draw(&app, w, 12);
-        draw(&crowded(), w, 12);
+        for app in [&app, &picking, &crowded()] {
+            draw(app, w, 12);
+        }
     }
+}
+
+#[test]
+fn language_menu_keeps_the_choice_visible_in_a_short_window() {
+    let mut app = sample(0);
+    app.handle_key(Key::Language);
+    for lang in Lang::ALL {
+        let name = lang.name().replace(' ', "");
+        // 위아래 줄과 테두리를 빼면 세 줄
+        assert!(squash(&draw(&app, 40, 7)).contains(&name), "{lang:?}");
+        app.handle_key(Key::Down);
+    }
+}
+
+#[test]
+fn choosing_a_language_changes_screen_and_conversation() {
+    run_in_language("switch_language_and_reopen", Lang::Ja);
+}
+
+/// 한국어로 켜서 고른 언어로 바꾼다. 화면이 바로 바뀌고, 다시 연 대화의 안내 문구도 새 언어다.
+#[test]
+#[ignore = "choosing_a_language_changes_screen_and_conversation이 따로 실행한다"]
+fn switch_language_and_reopen() {
+    use agentree_core::conversation::Reader;
+    let Some(lang) = test_language() else { return };
+    let dir = tempfile::tempdir().unwrap();
+    let log = dir.path().join("s.jsonl");
+    let line = r#"{"type":"user","message":{"content":"[Request interrupted by user]"}}"#;
+    std::fs::write(&log, format!("{line}\n")).unwrap();
+    let mut app = sample(0);
+    let open = |app: &mut App| {
+        app.show_conversation("t".into(), Ok(Reader::open(&log).unwrap().entries()));
+        let screen = squash(&draw(app, 80, 12));
+        app.handle_key(Key::Quit);
+        screen
+    };
+    assert!(open(&mut app).contains("사용자가중단함"));
+
+    app.language_dir = Some(dir.path().into());
+    app.handle_key(Key::Language);
+    while app.language_menu.and_then(|i| Lang::ALL.get(i)) != Some(&lang) {
+        app.handle_key(Key::Down);
+    }
+    // 고르기 전에는 바뀌지 않는다
+    assert_eq!(i18n::current(), Lang::Ko);
+    app.handle_key(Key::Open);
+    assert_eq!(i18n::current(), lang);
+    assert_eq!(i18n::load_saved(dir.path()), Some(lang));
+    let title = i18n::text_in(lang, "detail.heading");
+    assert!(squash(&draw(&app, 80, 12)).contains(title));
+    let interrupted = i18n::text_in(lang, "conv.interrupted");
+    assert!(open(&mut app).contains(interrupted));
+
+    // 다시 열면 지금 언어에 서 있다. 저장하지 못해도 이번 실행의 언어는 바뀐다
+    app.language_dir = None;
+    app.handle_key(Key::Language);
+    let at = Lang::ALL.iter().position(|l| *l == lang);
+    assert_eq!(app.language_menu, at);
+    app.handle_key(Key::Down);
+    app.handle_key(Key::Open);
+    assert_eq!(i18n::current(), Lang::ZhCn);
+    assert!(app.language_error.unwrap().starts_with("无法保存语言设置"));
 }

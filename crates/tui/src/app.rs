@@ -1,10 +1,12 @@
 use std::cell::{Cell, RefCell};
 use std::collections::{HashMap, HashSet};
+use std::io;
+use std::path::PathBuf;
 use std::time::{Duration, Instant};
 
 use agentree_core::conversation::{Change, Entry};
 use agentree_core::display::PR_ROWS;
-use agentree_core::i18n;
+use agentree_core::i18n::{self, Lang};
 use agentree_core::{Event, Node, Snapshot, Status};
 
 use crate::search::{Jump, Search, TextLine};
@@ -55,6 +57,8 @@ pub enum Key {
     SearchPrev,
     /// ?: 단축키 도움말 열기/닫기
     Help,
+    /// g: 화면 언어 고르기
+    Language,
     /// 검색어 입력
     Char(char),
     Backspace,
@@ -183,6 +187,12 @@ pub struct App {
     pub help: bool,
     /// 도움말의 스크롤 위치. 넘친 값은 그릴 때 맞춘다.
     pub help_scroll: Cell<usize>,
+    /// 언어 목록이 열려 있으면 그 안에서 고른 줄(`Lang::ALL`에서의 위치)
+    pub language_menu: Option<usize>,
+    /// 고른 언어를 저장하는 폴더
+    pub language_dir: Option<PathBuf>,
+    /// 고른 언어를 저장하지 못한 이유. 아래 줄에 띄운다.
+    pub language_error: Option<String>,
     /// Enter로 대화를 열어 달라는 노드 id. 실행 루프가 파일을 읽고 show_conversation을 부른다.
     pub open_request: Option<String>,
     pub update: UpdateState,
@@ -220,6 +230,9 @@ impl App {
             conversation: None,
             help: false,
             help_scroll: Cell::new(0),
+            language_menu: None,
+            language_dir: None,
+            language_error: None,
             open_request: None,
             update: UpdateState::Idle,
             install_request: None,
@@ -479,6 +492,33 @@ impl App {
         });
     }
 
+    fn language_key(&mut self, at: usize, key: Key) {
+        self.language_menu = match key {
+            Key::Up => Some(at.saturating_sub(1)),
+            Key::Down => Some((at + 1).min(Lang::ALL.len() - 1)),
+            Key::Open => {
+                if let Some(lang) = Lang::ALL.get(at) {
+                    self.choose_language(*lang);
+                }
+                None
+            }
+            Key::Language | Key::Quit => None,
+            _ => Some(at),
+        };
+    }
+
+    /// 화면 언어를 바로 바꾸고 저장한다. 저장하지 못해도 이번 실행에서는 바뀐 언어를 쓴다.
+    fn choose_language(&mut self, lang: Lang) {
+        i18n::set_current(lang);
+        let saved = match &self.language_dir {
+            Some(dir) => i18n::save(dir, lang),
+            None => Err(io::ErrorKind::NotFound.into()),
+        };
+        self.language_error = saved
+            .err()
+            .map(|e| i18n::fill("error.save_language", &[("reason", &e)]));
+    }
+
     pub fn handle_key(&mut self, key: Key) {
         if key == Key::ForceQuit {
             self.quit = true;
@@ -488,6 +528,10 @@ impl App {
             self.help_key(key);
             return;
         }
+        if let Some(at) = self.language_menu {
+            self.language_key(at, key);
+            return;
+        }
         if key == Key::Help {
             self.help = true;
             self.help_scroll.set(0);
@@ -495,6 +539,11 @@ impl App {
         }
         if self.conversation.is_some() {
             self.conversation_key(key);
+            return;
+        }
+        if key == Key::Language {
+            self.language_error = None;
+            self.language_menu = Lang::ALL.iter().position(|l| *l == i18n::current());
             return;
         }
         if key == Key::Open {
@@ -1250,5 +1299,92 @@ mod tests {
         );
         assert!(empty.rows().is_empty());
         assert!(empty.selected_node().is_none());
+    }
+
+    // 언어는 프로세스 전체에 하나라서 여기서는 한국어만 고른다. 다른 언어로 바꾸는 것은
+    // ui::tests가 별도 프로세스에서 확인한다.
+    #[test]
+    fn language_menu_moves_and_closes_without_choosing() {
+        let mut app = sample();
+        app.handle_key(Key::Language);
+        assert_eq!(app.language_menu, Some(0));
+        app.handle_key(Key::Up);
+        assert_eq!(app.language_menu, Some(0));
+        for _ in 0..10 {
+            app.handle_key(Key::Down);
+        }
+        assert_eq!(app.language_menu, Some(6));
+        app.handle_key(Key::Up);
+        assert_eq!(app.language_menu, Some(5));
+
+        // 목록을 연 채 새 소식이 와도 그대로다
+        let node = node("new", NodeKind::Session, vec![]);
+        app.apply(&Event::NodeAdded { parent: None, node }, Instant::now());
+        app.switch(false, Snapshot::default());
+        assert_eq!(app.language_menu, Some(5));
+        // 뒤의 화면은 키를 받지 않는다
+        app.handle_key(Key::ToggleNotify);
+        app.handle_key(Key::Help);
+        assert!(!app.notify && !app.help);
+
+        for close in [Key::Quit, Key::Language] {
+            app.language_menu = Some(5);
+            app.handle_key(close);
+            assert_eq!(app.language_menu, None);
+        }
+        assert!(!app.quit);
+        assert_eq!(i18n::current(), Lang::Ko);
+        assert_eq!(app.language_error, None);
+        app.handle_key(Key::Language);
+        app.handle_key(Key::ForceQuit);
+        assert!(app.quit);
+    }
+
+    #[test]
+    fn choosing_a_language_saves_it() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut app = sample();
+        app.language_dir = Some(dir.path().join("Agentree"));
+        app.handle_key(Key::Language);
+        app.handle_key(Key::Open);
+        assert_eq!((app.language_menu, &app.language_error), (None, &None));
+        assert!(app.open_request.is_none());
+        let saved = i18n::load_saved(&dir.path().join("Agentree"));
+        assert_eq!(saved, Some(Lang::Ko));
+    }
+
+    #[test]
+    fn a_language_that_cannot_be_saved_is_reported_until_the_next_try() {
+        let dir = tempfile::tempdir().unwrap();
+        let file = dir.path().join("file");
+        std::fs::write(&file, "").unwrap();
+        let mut app = sample();
+        // 폴더를 만들 수 없는 자리, 그리고 설정 폴더를 모르는 컴퓨터
+        for dir in [Some(file), None] {
+            app.language_dir = dir;
+            app.handle_key(Key::Language);
+            assert_eq!(app.language_error, None);
+            app.handle_key(Key::Open);
+            let error = app.language_error.as_deref().unwrap();
+            assert!(error.starts_with("언어를 저장하지 못했습니다: "), "{error}");
+        }
+    }
+
+    #[test]
+    fn language_menu_does_not_open_over_a_conversation_or_help() {
+        let mut app = sample();
+        app.show_conversation("t".into(), Ok(Vec::new()));
+        app.handle_key(Key::Language);
+        assert_eq!(app.language_menu, None);
+        // 찾는 중이면 g는 글자로 온다
+        app.handle_key(Key::Search);
+        app.handle_key(Key::Language);
+        app.handle_key(Key::Char('g'));
+        assert_eq!(app.language_menu, None);
+        assert_eq!(app.conversation.as_ref().unwrap().search.query, "g");
+        app.conversation = None;
+        app.handle_key(Key::Help);
+        app.handle_key(Key::Language);
+        assert!(app.help && app.language_menu.is_none());
     }
 }
