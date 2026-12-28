@@ -130,8 +130,11 @@ fn footer_notices(app: &App, instant: Instant, width: usize) -> Line<'static> {
     }
     if show_notice && let Some(n) = notice(room) {
         // 80칸보다 좁은 창에서는 줄일 수 없는 알림도 잘라야 한다
-        let n = ellipsize(&n, room);
-        right.push(Span::styled(n, Style::new().fg(Color::Yellow)));
+        let n = ellipsize(n.trim_end(), room.saturating_sub(1));
+        right.push(Span::styled(
+            format!("{n} "),
+            Style::new().fg(Color::Yellow),
+        ));
     }
     right.push(Span::styled(warnings, Style::new().fg(Color::DarkGray)));
     Line::from(right)
