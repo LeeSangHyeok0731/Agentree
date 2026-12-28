@@ -2,8 +2,8 @@
 ; CLI는 Tauri 리소스로 넣지 않는다. 리소스는 컴파일할 때 파일이 있어야 해서 새로 받은 저장소의
 ; 개발 빌드가 막힌다. 이 파일은 번들할 때(beforeBundleCommand로 CLI를 빌드한 뒤) 읽히므로 그때 있으면 된다.
 ; PATH는 레지스트리 원문 그대로(%변수% 펼치지 않음) 다루고, 바꾼 뒤 설정 변경을 알려
-; 처음 설치할 때 언어 창에서 고른 언어도 앱과 TUI가 읽는 설정 파일에 저장한다.
 ; 새로 여는 터미널에 바로 반영되게 한다.
+; 처음 설치할 때 언어 창에서 고른 언어도 앱과 TUI가 읽는 설정 파일에 저장한다.
 
 !define AGENTREE_PS `powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -Command "$$d = '$INSTDIR\bin'; $$k = [Microsoft.Win32.Registry]::CurrentUser.CreateSubKey('Environment'); $$p = [string]$$k.GetValue('Path', '', 'DoNotExpandEnvironmentNames'); $$parts = @(($$p -split ';') | Where-Object { $$_ -and $$_ -ne $$d });`
 
