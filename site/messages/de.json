@@ -116,7 +116,7 @@
     "latest": "Neueste Version v{version}",
     "notes": "Änderungen ansehen",
     "failed": "Die neueste Version konnte nicht geladen werden. Die Schaltflächen führen zu <releases>GitHub Releases</releases>.",
-    "updates": "Nach der Installation melden App und TUI neue Versionen. Updatedateien werden erst nach Prüfung ihrer Signatur installiert. Wenn Sie das .deb installiert haben, laden Sie das neue .deb selbst herunter und installieren es.",
+    "updates": "Nach der Installation melden App und TUI neue Versionen. Updatedateien werden erst nach Prüfung ihrer Signatur installiert. Wenn Sie das .deb installiert haben, fragt die App beim Aktualisieren nach dem Administratorpasswort. Falls das Update nicht klappt, laden Sie das neue .deb selbst herunter und installieren es.",
     "copy": "Kopieren",
     "copied": "Kopiert",
     "mine": "Ihr Computer",
@@ -203,7 +203,7 @@
       "q": "Wie funktionieren Updates? Kann ich sie abschalten?",
       "a": "Die Desktop-App sucht beim Start nach einer neuen Version, die TUI alle 6 Stunden, solange sie geöffnet ist. Gibt es eine, zeigt die App oben im Fenster eine Leiste und die TUI einen Hinweis in der untersten Zeile. Ein Klick auf die Leiste oder <kbd>u</kbd> in der TUI wechselt zu einer Datei mit geprüfter Signatur und startet neu. Sofort prüfen Sie mit der Schaltfläche ⟳ in der App oder mit <kbd>c</kbd> in der TUI.",
       "macos": "Wird unter macOS das in der App enthaltene <code>agentree</code> über einen Link gestartet, zeigt die TUI nur einen Hinweis. Es wird zusammen mit der App aktualisiert. Das Update der App unter macOS wurde noch nicht in der Praxis geprüft. Falls es nicht klappt, laden Sie das neue .dmg herunter und ersetzen die App.",
-      "manual": "Ein installiertes .deb aktualisiert sich nicht selbst; laden Sie das neue .deb herunter und installieren Sie es. Um die Suche abzuschalten, setzen Sie die Umgebungsvariable <code>AGENTREE_NO_UPDATE=1</code>. Bei Version 0.2.0 oder älter müssen Sie einmal selbst eine neue Version installieren."
+      "manual": "Wenn Sie das .deb installiert haben, fragt die App beim Aktualisieren nach dem Administratorpasswort. Falls das nicht klappt oder Sie nur die TUI nutzen, laden Sie das neue .deb herunter und installieren Sie es. Um die Suche abzuschalten, setzen Sie die Umgebungsvariable <code>AGENTREE_NO_UPDATE=1</code>. Bei Version 0.2.0 oder älter müssen Sie einmal selbst eine neue Version installieren."
     },
     "remove": {
       "q": "Wie entferne ich es?",

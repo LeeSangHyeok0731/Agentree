@@ -116,7 +116,7 @@
     "latest": "Latest version v{version}",
     "notes": "See what changed",
     "failed": "Could not load the latest version. The buttons lead to <releases>GitHub Releases</releases>.",
-    "updates": "Once installed, the app and the TUI tell you about new versions. Update files are installed only after their signature is verified. If you installed the .deb, download and install the new .deb yourself.",
+    "updates": "Once installed, the app and the TUI tell you about new versions. Update files are installed only after their signature is verified. If you installed the .deb, the app asks for an administrator password when it updates. If the update does not work, download and install the new .deb yourself.",
     "copy": "Copy",
     "copied": "Copied",
     "mine": "Your computer",
@@ -203,7 +203,7 @@
       "q": "How do updates work? Can I turn them off?",
       "a": "The desktop app checks for a new version when it starts, and the TUI checks every 6 hours while it is open. When there is one, the app shows a bar at the top of the window and the TUI shows a notice on the bottom line. Click the bar, or press <kbd>u</kbd> in the TUI, and it switches to a file whose signature has been verified and starts again. To check right away, use the ⟳ button in the app or <kbd>c</kbd> in the TUI.",
       "macos": "On macOS, if you run the <code>agentree</code> inside the app through a link, the TUI only shows a notice. It changes together with the app when you update the app. Updating the app on macOS has not been tested for real yet, so if it does not work, download the new .dmg and replace the app.",
-      "manual": "If you installed the .deb, it does not update by itself, so download and install the new .deb. To turn off the checks, set the environment variable <code>AGENTREE_NO_UPDATE=1</code>. If you use 0.2.0 or earlier, you have to install a new version yourself once."
+      "manual": "If you installed the .deb, updating from the app asks for an administrator password. If that does not work, or if you only use the TUI, download and install the new .deb. To turn off the checks, set the environment variable <code>AGENTREE_NO_UPDATE=1</code>. If you use 0.2.0 or earlier, you have to install a new version yourself once."
     },
     "remove": {
       "q": "How do I remove it?",

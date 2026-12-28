@@ -116,7 +116,7 @@
     "latest": "Última versión v{version}",
     "notes": "Ver los cambios",
     "failed": "No se pudo cargar la última versión. Los botones llevan a <releases>GitHub Releases</releases>.",
-    "updates": "Una vez instalados, la aplicación y la TUI avisan de las versiones nuevas. Los archivos de actualización solo se instalan después de verificar su firma. Si instalaste el .deb, descarga e instala tú el nuevo .deb.",
+    "updates": "Una vez instalados, la aplicación y la TUI avisan de las versiones nuevas. Los archivos de actualización solo se instalan después de verificar su firma. Si instalaste el .deb, la aplicación pide la contraseña de administrador al actualizarse. Si la actualización no funciona, descarga e instala tú el nuevo .deb.",
     "copy": "Copiar",
     "copied": "Copiado",
     "mine": "Tu equipo",
@@ -203,7 +203,7 @@
       "q": "¿Cómo se actualiza? ¿Se puede desactivar?",
       "a": "La aplicación de escritorio busca versiones nuevas al abrirse, y la TUI cada 6 horas mientras está abierta. Si hay una, la aplicación muestra una barra en la parte superior de la ventana y la TUI un aviso en la última línea. Al hacer clic en la barra o pulsar <kbd>u</kbd> en la TUI, se cambia a un archivo con la firma verificada y se vuelve a abrir. Para comprobarlo al momento, usa el botón ⟳ de la aplicación o <kbd>c</kbd> en la TUI.",
       "macos": "En macOS, si ejecutas mediante un enlace el <code>agentree</code> incluido en la aplicación, la TUI solo muestra un aviso. Cambia junto con la aplicación cuando actualizas esta. La actualización de la aplicación en macOS aún no se ha comprobado en la práctica; si falla, descarga el nuevo .dmg y reemplaza la aplicación.",
-      "manual": "Si instalaste el .deb, no se actualiza solo: descarga el nuevo .deb e instálalo. Para desactivar la comprobación, define la variable de entorno <code>AGENTREE_NO_UPDATE=1</code>. Si usas la versión 0.2.0 o anterior, tienes que instalar una versión nueva por tu cuenta una vez."
+      "manual": "Si instalaste el .deb, al actualizar desde la aplicación se pide la contraseña de administrador. Si no funciona o si solo usas la TUI, descarga el nuevo .deb e instálalo. Para desactivar la comprobación, define la variable de entorno <code>AGENTREE_NO_UPDATE=1</code>. Si usas la versión 0.2.0 o anterior, tienes que instalar una versión nueva por tu cuenta una vez."
     },
     "remove": {
       "q": "¿Cómo se desinstala?",
