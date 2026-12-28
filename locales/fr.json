@@ -22,7 +22,7 @@
   "tokens.cache_read": "Lecture cache",
   "tokens.cache_write": "Écriture cache",
   "tokens.context": "Contexte",
-  "tokens.own": "Propre",
+  "tokens.own": "Agent seul",
   "tokens.total": "Total",
   "cost.exact": "Tarif API : ${usd}",
   "cost.partial": "Tarif API : ${usd}+",

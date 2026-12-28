@@ -6,7 +6,7 @@
   "status.unknown": "未知",
   "status.orphan": "父级未知",
   "view.tree": "树形",
-  "view.topdown": "树状图",
+  "view.topdown": "结构图",
   "view.timeline": "时间线",
   "view.summary": "摘要",
   "section.tools": "工具",

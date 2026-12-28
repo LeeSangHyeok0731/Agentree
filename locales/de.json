@@ -4,7 +4,7 @@
   "status.done": "Fertig",
   "status.ended": "Beendet",
   "status.unknown": "Unbekannt",
-  "status.orphan": "Parent unbekannt",
+  "status.orphan": "Ursprung unbekannt",
   "view.tree": "Baum",
   "view.topdown": "Diagramm",
   "view.timeline": "Zeitleiste",

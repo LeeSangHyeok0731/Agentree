@@ -276,6 +276,18 @@ mod tests {
         assert_eq!(text_in(Lang::En, "cost.partial"), "API rate: ${usd}+");
     }
 
+    /// `TABLES`의 파일 순서가 `Lang`과 어긋나면 잡는다.
+    #[test]
+    fn each_language_reads_its_own_table() {
+        let got = Lang::ALL.map(|l| text_in(l, "lang.title"));
+        assert_eq!(
+            got,
+            [
+                "언어", "Language", "言語", "语言", "Idioma", "Langue", "Sprache"
+            ]
+        );
+    }
+
     #[test]
     fn fill_does_not_expand_argument_values() {
         let args: [(&str, &dyn Display); 2] = [("a", &"{b}"), ("b", &7)];
