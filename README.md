@@ -1,5 +1,7 @@
 # Agentree
 
+한국어 | [English](README.en.md)
+
 Claude Code 세션과 서브에이전트를 실시간 트리로 보여주는 도구입니다. 서브에이전트가 생기고 끝나는 모습은 물론, 그 안에서 다시 띄운 서브에이전트까지 한눈에 볼 수 있습니다. 터미널 화면(TUI)과 작은 데스크톱 창, 두 가지 방식으로 쓸 수 있습니다.
 
 소개와 다운로드: https://leesanghyeok0731.github.io/Agentree/
@@ -20,7 +22,7 @@ Claude Code 세션과 서브에이전트를 실시간 트리로 보여주는 도
 
 | OS | 파일 | 설치 방법 |
 |---|---|---|
-| Windows | `Agentree_<버전>_x64-setup.exe` | 실행하면 됩니다. 관리자 권한 없이 `%LOCALAPPDATA%\Agentree`에 설치됩니다 |
+| Windows | `Agentree_<버전>_x64-setup.exe` | 실행하면 됩니다. 관리자 권한 없이 `%LOCALAPPDATA%\Agentree`에 설치됩니다. 처음 설치할 때 [화면 언어](#화면-언어)를 고릅니다 |
 | Linux (Debian/Ubuntu) | `Agentree_<버전>_amd64.deb` | `sudo apt install ./Agentree_<버전>_amd64.deb` |
 | Linux (그 밖의 배포판) | `Agentree_<버전>_amd64.AppImage` | `chmod +x`로 실행 권한을 준 뒤 실행합니다 (앱만 들어 있으며, CLI는 아래 압축 파일을 쓰세요) |
 | macOS 12.3 이상 (실험적) | `Agentree_<버전>_universal.dmg` | 열어서 Agentree를 Applications로 끌어 넣습니다. Apple Silicon과 Intel 모두 됩니다. 처음 열 때는 아래 설명을 보세요 |
@@ -65,6 +67,7 @@ agentree --projects      # Claude Code가 켜져 있는 모든 폴더
 agentree --notify        # 입력 대기 알림을 켠 채로 시작
 agentree --dump          # 트리를 텍스트로 한 번 출력하고 종료
 agentree --events        # 변경 이벤트를 JSON 줄로 계속 출력
+agentree --lang en       # 이번 실행만 다른 언어로 (저장하지 않음)
 agentree --version       # 버전 출력
 ```
 
@@ -88,6 +91,7 @@ Agentree 앱을 실행한 뒤, 창 왼쪽 위의 📁 버튼이나 `o` 키로 Cl
 | `o` | 폴더 선택 (데스크톱) |
 | `t` | PiP: 작은 창에 상황만 보기 (데스크톱) |
 | `n` | 입력 대기 알림 켜기 / 끄기 |
+| `g` | 화면 언어 고르기 (데스크톱은 🌐 버튼) |
 | `c` | 지금 업데이트 확인 (TUI, 데스크톱은 ⟳ 버튼) |
 | `u` | 새 버전으로 업데이트 (TUI, 알림이 떴을 때) |
 | `q` | 종료 |
@@ -137,6 +141,17 @@ Caps Lock이 켜져 있어도 그대로 됩니다. 켜져 있으면 **Caps Lock 
 
 `n`을 누르면(데스크톱은 🔔 버튼) 작업하던 세션이 입력을 기다리기 시작할 때 알려줍니다. TUI는 터미널 벨을 울리고, 데스크톱 앱은 작업 표시줄 아이콘을 깜빡입니다(macOS는 Dock 아이콘이 튑니다). 기본은 꺼져 있습니다. 데스크톱 앱은 켜고 끈 것을 기억하고, TUI는 `--notify`로 켠 채 시작할 수 있습니다.
 
+### 화면 언어
+
+한국어, English, 日本語, 简体中文, Español, Français, Deutsch 가운데 고를 수 있습니다. 데스크톱 앱은 창 위쪽 🌐 버튼이나 `g`, TUI는 `g`를 누르면 목록이 열립니다. 고르면 바로 바뀌고 저장되며, 업데이트해도 그대로입니다. 앱과 TUI가 같은 설정을 쓰므로, 이미 켜져 있는 다른 쪽은 다음에 켤 때 바뀝니다.
+
+- **Windows:** 처음 설치할 때 언어를 묻습니다. 이전 버전에서 올리거나 업데이트할 때는 묻지 않고, 고른 언어를 그대로 둡니다. 제거했다가 다시 설치해도 묻지 않고 전에 고른 언어를 씁니다(제거할 때 앱 데이터도 지웠다면 다시 묻습니다). 조용한 설치(`/S`)도 묻지 않습니다. 다만 0.13.1 이하를 `/S`로 설치했다면 다음 업데이트 때 언어 창이 한 번 뜹니다.
+- **언어를 고른 적이 없을 때:** 컴퓨터의 표시 언어로 나오고, 지원하지 않는 언어면 영어로 나옵니다. macOS와 Linux, CLI 압축 파일로 설치했거나, Windows에서 조용히 설치했거나, 언어 선택이 없던 이전 버전에서 올린 경우입니다.
+- **한 번만 다른 언어로:** `agentree --lang <코드>`로 실행하면 그때만 그 언어로 나오고 저장하지 않습니다. 코드는 `ko`, `en`, `ja`, `zh-CN`, `es`, `fr`, `de`입니다.
+- **저장 위치:** Windows는 `%APPDATA%\Agentree\language`, Linux는 `~/.config/Agentree/language`(`XDG_CONFIG_HOME`을 설정했다면 그 폴더 아래), macOS는 `~/Library/Application Support/Agentree/language`입니다. 지우면 다시 컴퓨터의 표시 언어를 따릅니다.
+
+대화 내용, 세션 제목, 도구와 모델 이름은 번역하지 않고 그대로 보여줍니다. 번역은 원어민의 검수를 받지 않았습니다. 어색하거나 틀린 곳이 있으면 [Issues](https://github.com/LeeSangHyeok0731/Agentree/issues)에 알려 주세요.
+
 ## 문제 해결
 
 - **`agentree: command not found`가 나올 때:** 설치하기 전에 열어 둔 터미널입니다. 터미널을 새로 열어 주세요. VS Code처럼 터미널을 품은 프로그램이라면 그 프로그램을 다시 켜야 합니다.
@@ -153,9 +168,11 @@ Rust(rustup이 `rust-toolchain.toml`의 버전을 알아서 설치합니다)와 
 | `crates/tui` | 터미널 화면과 `agentree` 명령 |
 | `crates/desktop` | Tauri 데스크톱 앱(Rust 쪽)과 설치 파일 설정 |
 | `desktop-ui` | 데스크톱 앱 화면(TypeScript) |
-| `site` | 다운로드 사이트(Next.js) |
+| `locales` | 앱과 TUI가 함께 쓰는 번역 |
+| `site` | 다운로드 사이트(Next.js). 사이트의 번역은 `site/messages`에 있습니다 |
 | `testdata` | Rust와 TypeScript 양쪽에 있는 규칙이 같은지 맞춰 보는 예제. `crates/core/src/parity.rs`가 만듭니다 |
 | `scripts/macos` | macOS용 유니버설 CLI를 만드는 스크립트와, 만든 `.dmg`를 CI에서 설치해 확인하는 스크립트 |
+| `scripts/installer` | Windows 설치 프로그램이 고른 언어를 제대로 저장하는지 확인하는 테스트 |
 | `scripts/dev` | 개발 실행 명령(`./dev`) |
 | `scripts/clean-target` | 버전이 바뀌면 `target`에 남은 이전 빌드 결과물을 지우는 스크립트. 앱 버전이 바뀌면 우리 크레이트만, Rust 버전이 바뀌면 설치 파일(`release/bundle`)과 개발 로그를 뺀 전부를 지웁니다. Claude Code를 시작할 때 자동으로 돌고(`.claude/settings.json`), `node scripts/clean-target`으로 직접 돌릴 수도 있습니다 |
 
