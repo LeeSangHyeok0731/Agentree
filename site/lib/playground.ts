@@ -1,20 +1,22 @@
 import type { Model } from "./demo";
+import type ko from "../messages/ko.json";
 import { formatElapsed } from "./format";
+import type { Label, Task } from "./sample";
 
 export type Status = "running" | "done" | "ended";
 export type View = "tree" | "timeline" | "summary";
 
-export interface Talk {
-  who: "user" | "claude" | "tool";
-  text: string;
-}
+/** 대화 한 줄. say는 messages의 talk에 있는 문구, spawn은 띄운 서브에이전트의 id, text는 번역하지 않는 도구 호출. */
+export type Talk = { who: "user" | "claude" | "tool" } & (
+  | { say: keyof typeof ko.talk }
+  | { spawn: string }
+  | { text: string }
+);
 
-export interface PNode {
+export interface PNode extends Label {
   id: string;
   parent: string | null;
   model: Model;
-  /** 세션은 제목, 서브에이전트는 "종류 — 맡은 일" */
-  label: string;
   status: Status;
   /** 시작·끝 시각(초). 끝나지 않았으면 end는 null이고 지금(NOW)까지로 본다. */
   start: number;
@@ -37,7 +39,8 @@ const NODES: PNode[] = [
     id: "s1",
     parent: null,
     model: "opus",
-    label: "로그인 기능 추가",
+    kind: null,
+    task: "login",
     status: "running",
     start: 0,
     end: null,
@@ -46,18 +49,19 @@ const NODES: PNode[] = [
     skills: [],
     hooks: [["PostToolUse", 23, 0]],
     talk: [
-      { who: "user", text: "로그인 기능을 추가해 줘. 이메일과 비밀번호로 로그인하고, 세션은 쿠키로 유지해." },
-      { who: "claude", text: "먼저 관련 파일을 찾고 작업 순서를 정하겠습니다." },
-      { who: "tool", text: "Task  Explore — 관련 파일 탐색" },
-      { who: "tool", text: "Task  Plan — 작업 순서 설계" },
-      { who: "claude", text: "구현을 마쳤습니다. 테스트 작성과 변경 검토를 맡깁니다." },
+      { who: "user", say: "loginAsk" },
+      { who: "claude", say: "loginStart" },
+      { who: "tool", spawn: "a" },
+      { who: "tool", spawn: "b" },
+      { who: "claude", say: "loginBuilt" },
     ],
   },
   {
     id: "a",
     parent: "s1",
     model: "haiku",
-    label: "Explore — 관련 파일 탐색",
+    kind: "Explore",
+    task: "find",
     status: "done",
     start: 20,
     end: 160,
@@ -66,20 +70,18 @@ const NODES: PNode[] = [
     skills: [],
     hooks: [],
     talk: [
-      { who: "user", text: "로그인과 관련된 파일을 찾아 줘. 라우터, 세션 처리, 테스트가 어디 있는지 알려 줘." },
-      { who: "tool", text: 'Grep  "session" src/  → 14건' },
+      { who: "user", say: "findAsk" },
+      { who: "tool", say: "findGrep" },
       { who: "tool", text: "Read  src/auth/session.ts" },
-      {
-        who: "claude",
-        text: "관련 파일은 src/routes/auth.ts, src/auth/session.ts, test/auth.test.ts 셋입니다. 세션은 아직 메모리에만 저장합니다.",
-      },
+      { who: "claude", say: "findAnswer" },
     ],
   },
   {
     id: "b",
     parent: "s1",
     model: "opus",
-    label: "Plan — 작업 순서 설계",
+    kind: "Plan",
+    task: "plan",
     status: "done",
     start: 40,
     end: 400,
@@ -88,17 +90,18 @@ const NODES: PNode[] = [
     skills: ["writing-plans"],
     hooks: [["PreToolUse", 9, 1]],
     talk: [
-      { who: "user", text: "찾은 파일을 바탕으로 로그인 구현 순서를 세워 줘." },
-      { who: "tool", text: "Task  general-purpose — 초안 작성" },
-      { who: "tool", text: "Task  Explore — 예시 조사" },
-      { who: "claude", text: "1) 비밀번호 해시 2) 로그인 라우트 3) 쿠키 세션 4) 테스트 순서로 진행합니다." },
+      { who: "user", say: "planAsk" },
+      { who: "tool", spawn: "b1" },
+      { who: "tool", spawn: "b2" },
+      { who: "claude", say: "planAnswer" },
     ],
   },
   {
     id: "b1",
     parent: "b",
     model: "sonnet",
-    label: "general-purpose — 초안 작성",
+    kind: "general-purpose",
+    task: "draft",
     status: "done",
     start: 120,
     end: 380,
@@ -107,17 +110,18 @@ const NODES: PNode[] = [
     skills: [],
     hooks: [],
     talk: [
-      { who: "user", text: "계획의 1~3단계 초안 코드를 작성해 줘." },
+      { who: "user", say: "draftAsk" },
       { who: "tool", text: "Write  src/auth/password.ts" },
       { who: "tool", text: "Edit  src/routes/auth.ts" },
-      { who: "claude", text: "해시와 로그인 라우트 초안을 만들었습니다. 쿠키 옵션은 검토가 필요합니다." },
+      { who: "claude", say: "draftAnswer" },
     ],
   },
   {
     id: "b2",
     parent: "b",
     model: "sonnet",
-    label: "Explore — 예시 조사",
+    kind: "Explore",
+    task: "examples",
     status: "done",
     start: 130,
     end: 260,
@@ -126,16 +130,17 @@ const NODES: PNode[] = [
     skills: [],
     hooks: [],
     talk: [
-      { who: "user", text: "쿠키 세션 설정 예시를 찾아 줘." },
+      { who: "user", say: "examplesAsk" },
       { who: "tool", text: "WebSearch  express cookie session sameSite" },
-      { who: "claude", text: "httpOnly, secure, sameSite=lax를 함께 쓰는 예시가 많습니다." },
+      { who: "claude", say: "examplesAnswer" },
     ],
   },
   {
     id: "c",
     parent: "s1",
     model: "sonnet",
-    label: "general-purpose — 테스트 작성",
+    kind: "general-purpose",
+    task: "tests",
     status: "running",
     start: 420,
     end: null,
@@ -144,17 +149,18 @@ const NODES: PNode[] = [
     skills: [],
     hooks: [["PostToolUse", 4, 1]],
     talk: [
-      { who: "user", text: "로그인 성공·실패, 세션 만료 테스트를 작성하고 돌려 줘." },
+      { who: "user", say: "testsAsk" },
       { who: "tool", text: "Write  test/login.test.ts" },
-      { who: "tool", text: "Bash  npm test  → 2개 실패" },
-      { who: "claude", text: "실패한 두 테스트를 고치는 중입니다." },
+      { who: "tool", say: "testsRun" },
+      { who: "claude", say: "testsAnswer" },
     ],
   },
   {
     id: "d",
     parent: "s1",
     model: "sonnet",
-    label: "code-reviewer — 변경 검토",
+    kind: "code-reviewer",
+    task: "review",
     status: "running",
     start: 600,
     end: null,
@@ -163,16 +169,17 @@ const NODES: PNode[] = [
     skills: [],
     hooks: [],
     talk: [
-      { who: "user", text: "이번 변경을 검토하고 보안 문제가 있으면 알려 줘." },
+      { who: "user", say: "reviewAsk" },
       { who: "tool", text: "Read  src/routes/auth.ts" },
-      { who: "claude", text: "쿠키 설정을 보는 중입니다." },
+      { who: "claude", say: "reviewAnswer" },
     ],
   },
   {
     id: "s0",
     parent: null,
     model: "sonnet",
-    label: "README 정리",
+    kind: null,
+    task: "readme",
     status: "ended",
     start: -5400,
     end: -4300,
@@ -181,16 +188,17 @@ const NODES: PNode[] = [
     skills: [],
     hooks: [],
     talk: [
-      { who: "user", text: "README의 설치 부분을 정리해 줘." },
-      { who: "tool", text: "Task  Explore — 문서 구조 파악" },
-      { who: "claude", text: "설치 표를 OS별로 나눴습니다." },
+      { who: "user", say: "readmeAsk" },
+      { who: "tool", spawn: "e" },
+      { who: "claude", say: "readmeAnswer" },
     ],
   },
   {
     id: "e",
     parent: "s0",
     model: "haiku",
-    label: "Explore — 문서 구조 파악",
+    kind: "Explore",
+    task: "docs",
     status: "done",
     start: -5350,
     end: -5200,
@@ -199,8 +207,8 @@ const NODES: PNode[] = [
     skills: [],
     hooks: [],
     talk: [
-      { who: "user", text: "docs 폴더 구조를 알려 줘." },
-      { who: "claude", text: "docs 아래에 설계 문서 3개와 계획 9개가 있습니다." },
+      { who: "user", say: "docsAsk" },
+      { who: "claude", say: "docsAnswer" },
     ],
   },
 ];
@@ -211,6 +219,8 @@ const descendants = (id: string): PNode[] => kids(id).flatMap((c) => [c, ...desc
 const rootOf = (n: PNode): PNode => (n.parent ? rootOf(byId(n.parent)) : n);
 const endOf = (n: PNode) => n.end ?? NOW;
 
+/** id로 찾은 노드 (대화 속에서 띄운 서브에이전트) */
+export const nodeOf = byId;
 export const elapsedOf = (n: PNode) => formatElapsed(endOf(n) - n.start);
 
 export interface PState {
@@ -353,7 +363,8 @@ export function timeline(s: PState): TRow[] {
 }
 
 export interface PSummary {
-  session: string;
+  /** 세션 제목 */
+  session: Task;
   agents: number;
   peak: number;
   depth: number;
@@ -373,7 +384,7 @@ export function summary(s: PState): PSummary {
     .filter((m) => m.count > 0);
   const running = subs.filter((n) => n.status === "running").length;
   return {
-    session: root.label,
+    session: root.task,
     agents: subs.length,
     peak,
     depth: Math.max(0, ...subs.map(depthOf)),

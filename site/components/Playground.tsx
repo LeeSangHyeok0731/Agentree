@@ -1,10 +1,12 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import {
   START,
   elapsedOf,
   keyOf,
+  nodeOf,
   press,
   rows,
   select,
@@ -15,32 +17,36 @@ import {
   type PNode,
   type PState,
   type TRow,
+  type Talk as Line,
 } from "../lib/playground";
+import { labelOf } from "../lib/sample";
+import type ko from "../messages/ko.json";
+import { Help } from "./Help";
+import { rich } from "./rich";
 
 const MARK = { running: "●", done: "✓", ended: "○" } as const;
-const STATUS = { running: "실행 중", done: "완료", ended: "종료" } as const;
-const VIEW = { tree: "트리", timeline: "타임라인", summary: "요약" } as const;
-const WHO = { user: "지시", claude: "Claude", tool: "도구" } as const;
 
 /** 키 표. 키가 null이면 데모에서는 동작하지 않는 키(설명만). */
-const KEY_ROWS: { keys: [string, PKey | null][]; desc: string }[] = [
-  { keys: [["↑", "up"], ["↓", "down"]], desc: "이동 (j k)" },
-  { keys: [["←", "left"], ["→", "right"]], desc: "접기 / 펼치기 (h l)" },
-  { keys: [["a", "all"]], desc: "실행 중인 것만 / 전체" },
-  { keys: [["v", "view"]], desc: "트리 → 타임라인 → 요약" },
-  { keys: [["Enter", "enter"], ["Esc", "esc"]], desc: "대화 보기 / 닫기" },
-  { keys: [["q", "reset"]], desc: "종료 (데모에서는 처음으로)" },
-  { keys: [["o", null], ["t", null]], desc: "폴더 고르기 / PiP (데스크톱)" },
-  { keys: [["c", null], ["u", null]], desc: "업데이트 확인 / 설치 (TUI)" },
+const KEY_ROWS: { keys: [string, PKey | null][]; desc: keyof typeof ko.play.keys }[] = [
+  { keys: [["↑", "up"], ["↓", "down"]], desc: "move" },
+  { keys: [["←", "left"], ["→", "right"]], desc: "fold" },
+  { keys: [["a", "all"]], desc: "all" },
+  { keys: [["v", "view"]], desc: "view" },
+  { keys: [["Enter", "enter"], ["Esc", "esc"]], desc: "talk" },
+  { keys: [["q", "reset"]], desc: "quit" },
+  { keys: [["g", null]], desc: "language" },
+  { keys: [["o", null], ["t", null]], desc: "desktop" },
+  { keys: [["c", null], ["u", null]], desc: "update" },
 ];
 
 function Summary({ s }: { s: PState }) {
+  const t = useTranslations();
   const m = summary(s);
   const max = Math.max(1, ...m.models.map((x) => x.count));
   return (
     <div className="pg-sum">
       <div>
-        {m.session} · 서브에이전트 <b>{m.agents}</b> · 동시 최대 <b>{m.peak}</b> · 깊이 <b>{m.depth}</b>
+        {t(`sample.${m.session}`)} · {t.rich("term.stats", { ...rich, agents: m.agents, peak: m.peak, depth: m.depth })}
       </div>
       {m.models.map((x) => (
         <div key={x.model} className="sum-model">
@@ -49,9 +55,7 @@ function Summary({ s }: { s: PState }) {
           <span>{x.count}</span>
         </div>
       ))}
-      <div>
-        실행 중 {m.running} · 끝남 {m.done}
-      </div>
+      <div>{t("play.counts", { running: m.running, done: m.done })}</div>
     </div>
   );
 }
@@ -65,6 +69,7 @@ function List({
   onPick: (id: string) => void;
   onToggle: (id: string) => void;
 }) {
+  const t = useTranslations("sample");
   const tl = s.view === "timeline";
   const list: TRow[] = tl ? timeline(s) : rows(s).map((r) => ({ ...r, bar: null }));
   return (
@@ -80,7 +85,7 @@ function List({
           <span className={`demo-status ${r.node.status}`}>{MARK[r.node.status]}</span>
           <span className={`model ${r.node.model}`}>[{r.node.model}]</span>
           <span className="demo-label">
-            {r.node.label}
+            {labelOf(r.node, t)}
             {r.collapsed ? ` (+${r.hidden})` : ""}
           </span>
           {tl ? (
@@ -102,18 +107,19 @@ function List({
 }
 
 function Detail({ n }: { n: PNode }) {
+  const t = useTranslations();
   return (
     <div className="pg-detail">
       <div>
         <span className={`model ${n.model}`}>[{n.model}]</span>
-        {n.label}
+        {labelOf(n, (task) => t(`sample.${task}`))}
       </div>
       <div className="dim">
-        {STATUS[n.status]} · {elapsedOf(n)}
+        {t(`term.${n.status}`)} · {elapsedOf(n)}
       </div>
       <div>
-        <span className="dim">도구 </span>
-        {n.tools.map(([t, c]) => `${t} ${c}`).join(" · ")}
+        <span className="dim">{t("term.tools")} </span>
+        {n.tools.map(([tool, c]) => `${tool} ${c}`).join(" · ")}
       </div>
       {n.mcp.length > 0 && (
         <div>
@@ -123,14 +129,16 @@ function Detail({ n }: { n: PNode }) {
       )}
       {n.skills.length > 0 && (
         <div>
-          <span className="dim">스킬 </span>
+          <span className="dim">{t("term.skills")} </span>
           {n.skills.join(", ")}
         </div>
       )}
       {n.hooks.length > 0 && (
         <div>
-          <span className="dim">훅 </span>
-          {n.hooks.map(([e, r, f]) => `${e} ${r}회${f ? ` (실패 ${f})` : ""}`).join(" · ")}
+          <span className="dim">{t("term.hooks")} </span>
+          {n.hooks
+            .map(([event, count, failed]) => t(failed ? "play.hookFailed" : "play.hook", { event, n: count, failed }))
+            .join(" · ")}
         </div>
       )}
     </div>
@@ -138,16 +146,23 @@ function Detail({ n }: { n: PNode }) {
 }
 
 function Talk({ n }: { n: PNode }) {
+  const t = useTranslations();
+  const label = (node: PNode) => labelOf(node, (task) => t(`sample.${task}`));
+  const who = { user: t("term.user"), claude: "Claude", tool: t("term.tools") };
+  const line = (l: Line) => {
+    if ("say" in l) return t(`talk.${l.say}`);
+    return "spawn" in l ? `Task  ${label(nodeOf(l.spawn))}` : l.text;
+  };
   return (
     <div className="pg-talk">
       <div className="pg-talk-head">
         <span className={`model ${n.model}`}>[{n.model}]</span>
-        {n.label} · 대화
+        {label(n)} · {t("play.talk")}
       </div>
-      {n.talk.map((t, i) => (
-        <div key={i} className={`pg-msg ${t.who}`}>
-          <span className="pg-who">{WHO[t.who]}</span>
-          <span>{t.text}</span>
+      {n.talk.map((l, i) => (
+        <div key={i} className={`pg-msg ${l.who}`}>
+          <span className="pg-who">{who[l.who]}</span>
+          <span>{line(l)}</span>
         </div>
       ))}
     </div>
@@ -156,6 +171,7 @@ function Talk({ n }: { n: PNode }) {
 
 /** 키보드와 마우스로 직접 움직여 보는 TUI 데모. 화면에 포커스가 있을 때만 키를 받는다. */
 export function Playground() {
+  const t = useTranslations();
   const [s, setS] = useState<PState>(START);
   const [lit, setLit] = useState<PKey | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
@@ -188,12 +204,12 @@ export function Playground() {
         className="pg-screen"
         tabIndex={0}
         onKeyDown={onKey}
-        aria-label="Agentree 조작 데모. 화살표, a, v, Enter, Esc, q 키를 쓸 수 있습니다."
+        aria-label={t("play.label")}
       >
         <div className="pg-bar">
           <span>Agentree · ~/work/my-app</span>
           <span className="dim">
-            {s.showAll ? "전체" : "실행 중"} · {VIEW[s.view]}
+            {t(s.showAll ? "term.all" : "term.running")} · {t(`term.${s.view}`)}
           </span>
         </div>
         <div className="pg-body">
@@ -208,11 +224,11 @@ export function Playground() {
         </div>
         {!s.talk && <Detail n={cur} />}
         <div className="pg-help">
-          {s.talk ? "Esc 닫기  q 처음으로" : "↑↓ 이동  ←→ 접기/펼치기  a 전체/활성  v 보기  Enter 대화  q 처음으로"}
+          <Help text={t(s.talk ? "play.helpTalk" : "play.help")} />
+          <span className="pg-hint" aria-hidden="true">
+            {t("play.hint")}
+          </span>
         </div>
-        <span className="pg-hint" aria-hidden="true">
-          클릭한 뒤 키를 눌러 보세요
-        </span>
       </div>
 
       <table className="keys pg-keys">
@@ -241,7 +257,7 @@ export function Playground() {
                     ),
                   )}
                 </td>
-                <td>{row.desc}</td>
+                <td>{t(`play.keys.${row.desc}`)}</td>
               </tr>
             );
           })}

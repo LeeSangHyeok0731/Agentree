@@ -1,4 +1,5 @@
 import type { NextConfig } from "next";
+import createNextIntlPlugin from "next-intl/plugin";
 
 // GitHub Pages 프로젝트 사이트(…github.io/Agentree)로 정적 배포한다.
 const config: NextConfig = {
@@ -9,7 +10,8 @@ const config: NextConfig = {
   trailingSlash: true,
   // next dev가 AGENTS.md를 만들지 않게 한다
   agentRules: false,
-  experimental: { agentUpgrade: false },
+  // 언어마다 <html>이 달라 공통 레이아웃이 없으므로 404 페이지를 따로 둔다 (app/global-not-found.tsx)
+  experimental: { agentUpgrade: false, globalNotFound: true },
 };
 
-export default config;
+export default createNextIntlPlugin("./i18n/request.ts")(config);

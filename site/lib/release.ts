@@ -52,43 +52,8 @@ const PATTERNS: [AssetKind, RegExp][] = [
   ["cli-macos", /^agentree-.*-universal-macos\.tar\.gz$/],
 ];
 
-export const KIND_INFO: Record<AssetKind, { os: string; label: string; install: (name: string) => string }> = {
-  "windows-setup": {
-    os: "Windows",
-    label: "설치 파일",
-    install: () => "실행하면 앱과 agentree 명령이 함께 설치됩니다.",
-  },
-  "linux-deb": {
-    os: "Linux (Debian/Ubuntu)",
-    label: ".deb 패키지",
-    install: (name) => `sudo apt install ./${name}`,
-  },
-  "linux-appimage": {
-    os: "Linux (그 밖의 배포판)",
-    label: "AppImage (앱만)",
-    install: (name) => `chmod +x ${name} 후 실행합니다.`,
-  },
-  "macos-dmg": {
-    os: "macOS 12.3 이상 (실험적)",
-    label: ".dmg",
-    install: () => "열어서 Agentree를 Applications로 끌어 넣습니다.",
-  },
-  "cli-windows": {
-    os: "Windows",
-    label: "CLI만 (zip)",
-    install: () => "압축을 풀어 PATH에 있는 폴더에 넣습니다.",
-  },
-  "cli-linux": {
-    os: "Linux",
-    label: "CLI만 (tar.gz)",
-    install: () => "압축을 풀어 PATH에 있는 폴더에 넣습니다.",
-  },
-  "cli-macos": {
-    os: "macOS",
-    label: "CLI만 (tar.gz)",
-    install: () => "압축을 풀어 PATH에 있는 폴더에 넣습니다.",
-  },
-};
+/** 받은 폴더에서 .deb를 설치하는 명령 */
+export const debInstall = (name: string) => `sudo apt install ./${name}`;
 
 export function toLatestRelease(r: GithubRelease): LatestRelease {
   const downloads: Download[] = [];
@@ -127,6 +92,10 @@ export async function fetchLatestRelease(
     return null;
   }
 }
+
+let latest: Promise<LatestRelease | null> | undefined;
+/** 언어마다 페이지를 만들어도 빌드 프로세스마다 한 번만 읽는다. */
+export const latestRelease = () => (latest ??= fetchLatestRelease());
 
 const PRIMARY: Partial<Record<Platform, AssetKind>> = {
   windows: "windows-setup",

@@ -1,3 +1,5 @@
+import type { Locale } from "./locale";
+
 /** 파일 크기. 1 KB 미만은 바이트, 그 위는 소수 한 자리(100 이상은 정수). */
 export function formatBytes(n: number): string {
   if (n < 1024) return `${n} B`;
@@ -12,9 +14,8 @@ export function formatBytes(n: number): string {
 }
 
 /** 릴리스 날짜. 빌드 환경의 시간대와 상관없이 같은 결과가 나오도록 UTC로 읽는다. */
-export function formatDate(iso: string): string {
-  const d = new Date(iso);
-  return `${d.getUTCFullYear()}년 ${d.getUTCMonth() + 1}월 ${d.getUTCDate()}일`;
+export function formatDate(iso: string, locale: Locale): string {
+  return new Intl.DateTimeFormat(locale, { dateStyle: "long", timeZone: "UTC" }).format(new Date(iso));
 }
 
 /** 경과 시간. TUI와 같은 "12m 02s" 형식. */

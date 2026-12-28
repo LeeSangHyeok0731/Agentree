@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import {
-  KIND_INFO,
   cardFiles,
+  debInstall,
   fetchLatestRelease,
   primaryDownload,
   toLatestRelease,
@@ -110,9 +110,9 @@ describe("fetchLatestRelease", () => {
   });
 });
 
-describe("KIND_INFO", () => {
-  it(".deb 설치 안내에 파일 이름이 들어간다", () => {
-    expect(KIND_INFO["linux-deb"].install("Agentree_0.3.2_amd64.deb")).toContain("./Agentree_0.3.2_amd64.deb");
+describe("debInstall", () => {
+  it("받은 폴더에서 바로 쓸 수 있는 명령", () => {
+    expect(debInstall("Agentree_0.3.2_amd64.deb")).toBe("sudo apt install ./Agentree_0.3.2_amd64.deb");
   });
 });
 

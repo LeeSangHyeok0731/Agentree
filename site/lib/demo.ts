@@ -1,24 +1,23 @@
 import { formatElapsed } from "./format";
+import type { Label } from "./sample";
 
 export type Model = "opus" | "sonnet" | "haiku";
 
-interface DemoNode {
+interface DemoNode extends Label {
   id: string;
   parent: string | null;
   model: Model;
-  label: string;
   /** 생기는 단계 */
   start: number;
   /** 끝나는 단계. 세션은 끝나지 않는다. */
   end: number | null;
 }
 
-export interface DemoRow {
+export interface DemoRow extends Label {
   id: string;
   /** TUI와 같은 가지 그림 ("├─ ", "   └─ " 등) */
   prefix: string;
   model: Model;
-  label: string;
   status: "running" | "done";
   elapsed: string;
   /** 이 단계에서 막 생겼다 (강조) */
@@ -27,11 +26,11 @@ export interface DemoRow {
 
 // 가짜 데이터: 세션 하나가 서브에이전트를 띄우고, 그 안에서 다시 둘을 띄운다.
 const NODES: DemoNode[] = [
-  { id: "s", parent: null, model: "opus", label: "로그인 기능 추가", start: 0, end: null },
-  { id: "a", parent: "s", model: "haiku", label: "Explore — 관련 파일 탐색", start: 1, end: 6 },
-  { id: "b", parent: "s", model: "opus", label: "Plan — 작업 순서 설계", start: 2, end: 9 },
-  { id: "c", parent: "b", model: "sonnet", label: "general-purpose — 초안 작성", start: 3, end: 8 },
-  { id: "d", parent: "b", model: "sonnet", label: "Explore — 예시 조사", start: 4, end: 7 },
+  { id: "s", parent: null, model: "opus", kind: null, task: "login", start: 0, end: null },
+  { id: "a", parent: "s", model: "haiku", kind: "Explore", task: "find", start: 1, end: 6 },
+  { id: "b", parent: "s", model: "opus", kind: "Plan", task: "plan", start: 2, end: 9 },
+  { id: "c", parent: "b", model: "sonnet", kind: "general-purpose", task: "draft", start: 3, end: 8 },
+  { id: "d", parent: "b", model: "sonnet", kind: "Explore", task: "examples", start: 4, end: 7 },
 ];
 
 /** 한 바퀴의 단계 수. 마지막 두 단계는 모두 끝난 모습을 잠깐 보여준다. */
@@ -56,7 +55,8 @@ export function demoRows(step: number): DemoRow[] {
       id: node.id,
       prefix,
       model: node.model,
-      label: node.label,
+      kind: node.kind,
+      task: node.task,
       status: done ? "done" : "running",
       elapsed: formatElapsed((until - node.start) * STEP_SECONDS),
       fresh: node.start === step,
@@ -68,11 +68,10 @@ export function demoRows(step: number): DemoRow[] {
   return rows;
 }
 
-export interface TimelineRow {
+export interface TimelineRow extends Label {
   id: string;
   prefix: string;
   model: Model;
-  label: string;
   status: "running" | "done";
   /** 막대 시작 위치 (0~1) */
   from: number;
@@ -97,7 +96,8 @@ export function timelineRows(step: number): TimelineRow[] {
         id: r.id,
         prefix: r.prefix,
         model: r.model,
-        label: r.label,
+        kind: r.kind,
+        task: r.task,
         status: r.status,
         from: (n.start - begin) / span,
         to: (endAt(n, step) - begin) / span,

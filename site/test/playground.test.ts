@@ -89,7 +89,7 @@ describe("timeline / summary", () => {
 
   it("요약은 커서가 있는 세션 기준", () => {
     expect(summary(START)).toEqual({
-      session: "로그인 기능 추가",
+      session: "login",
       agents: 6,
       peak: 4,
       depth: 2,
@@ -101,6 +101,6 @@ describe("timeline / summary", () => {
       running: 2,
       done: 4,
     });
-    expect(summary(select(run(["all"]), "e"))).toMatchObject({ session: "README 정리", agents: 1 });
+    expect(summary(select(run(["all"]), "e"))).toMatchObject({ session: "readme", agents: 1 });
   });
 });

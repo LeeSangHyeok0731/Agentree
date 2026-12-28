@@ -1,7 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { DEMO_STEPS, demoRows, demoSummary, timelineRows } from "../lib/demo";
+import { labelOf } from "../lib/sample";
+import ko from "../messages/ko.json";
 
-const lines = (step: number) => demoRows(step).map((r) => `${r.prefix}${r.label}`);
+const label = (r: Parameters<typeof labelOf>[0]) => labelOf(r, (task) => ko.sample[task]);
+
+const lines = (step: number) => demoRows(step).map((r) => `${r.prefix}${label(r)}`);
 
 describe("demoRows", () => {
   it("처음에는 세션만 있다", () => {
@@ -20,14 +24,14 @@ describe("demoRows", () => {
 
   it("방금 생긴 노드는 fresh, 끝난 노드는 done", () => {
     const r = demoRows(6);
-    expect(r.find((x) => x.label.startsWith("Explore — 관련"))?.status).toBe("done");
-    expect(r.find((x) => x.label.startsWith("Plan"))?.status).toBe("running");
-    expect(demoRows(4).find((x) => x.label.startsWith("Explore — 예시"))?.fresh).toBe(true);
+    expect(r.find((x) => label(x).startsWith("Explore — 관련"))?.status).toBe("done");
+    expect(r.find((x) => label(x).startsWith("Plan"))?.status).toBe("running");
+    expect(demoRows(4).find((x) => label(x).startsWith("Explore — 예시"))?.fresh).toBe(true);
     expect(demoRows(5).some((x) => x.fresh)).toBe(false);
   });
 
   it("경과 시간은 끝나면 멈춘다", () => {
-    const at = (step: number) => demoRows(step).find((x) => x.label.startsWith("Explore — 관련"))?.elapsed;
+    const at = (step: number) => demoRows(step).find((x) => label(x).startsWith("Explore — 관련"))?.elapsed;
     expect(at(6)).toBe(at(10));
     expect(demoRows(4)[0].elapsed).toBe("0m 36s");
   });

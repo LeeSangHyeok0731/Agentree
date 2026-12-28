@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { formatBytes, formatDate, formatElapsed } from "../lib/format";
+import { LOCALES } from "../lib/locale";
 
 describe("formatBytes", () => {
   it("1 KB 미만은 바이트", () => expect(formatBytes(416)).toBe("416 B"));
@@ -12,7 +13,18 @@ describe("formatBytes", () => {
 });
 
 describe("formatDate", () => {
-  it("UTC 기준 한국어 날짜", () => expect(formatDate("2026-12-21T02:40:00Z")).toBe("2026년 12월 21일"));
+  it("UTC 기준으로 페이지 언어에 맞춘 날짜", () => {
+    const dates = LOCALES.map((l) => formatDate("2026-12-21T23:40:00Z", l));
+    expect(dates).toEqual([
+      "2026년 12월 21일",
+      "December 21, 2026",
+      "2026年12月21日",
+      "2026年12月21日",
+      "21 de diciembre de 2026",
+      "21 décembre 2026",
+      "21. Dezember 2026",
+    ]);
+  });
 });
 
 describe("formatElapsed", () => {
