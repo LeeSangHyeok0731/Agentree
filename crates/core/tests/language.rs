@@ -181,4 +181,15 @@ fn display_follows_current_language() {
             "파일 감시를 시작할 수 없습니다: boom",
         ]
     );
+
+    // 문장부호는 언어마다 다르다
+    for (lang, want) in [
+        (Lang::Fr, ["Échec : exit 1", "Contexte compacté"]),
+        (Lang::ZhCn, ["失败：exit 1", "上下文已压缩 2.0k → 1.0k"]),
+    ] {
+        let got = phrases(lang);
+        for text in want {
+            assert!(got.iter().any(|t| t == text), "{text}: {got:?}");
+        }
+    }
 }

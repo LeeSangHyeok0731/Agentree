@@ -35,6 +35,7 @@
   "conv.hook_timeout": "タイムアウト",
   "conv.hook_blocked": "ブロック",
   "conv.hook": "フック",
+  "conv.hook_detail": "{what}: {detail}",
   "conv.image": "[画像]",
   "error.no_home": "ホームディレクトリが見つかりません",
   "error.no_projects_root": "Claude Code のログフォルダーが見つかりません: {path}",

@@ -35,6 +35,7 @@
   "conv.hook_timeout": "Timed out",
   "conv.hook_blocked": "Blocked",
   "conv.hook": "hook",
+  "conv.hook_detail": "{what}: {detail}",
   "conv.image": "[image]",
   "error.no_home": "Home directory not found",
   "error.no_projects_root": "Claude Code log folder not found: {path}",

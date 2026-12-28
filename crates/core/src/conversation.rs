@@ -336,7 +336,7 @@ fn parse(v: &Value, tool_names: &mut HashMap<String, String>, out: &mut Vec<Entr
             let notice = if detail.is_empty() {
                 what.to_owned()
             } else {
-                format!("{what}: {detail}")
+                fill("conv.hook_detail", &[("what", &what), ("detail", &detail)])
             };
             out.push(entry(EntryKind::Hook, name, &notice, MAX_RESULT, true));
         }

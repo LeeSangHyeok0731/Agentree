@@ -35,6 +35,7 @@
   "conv.hook_timeout": "Tiempo agotado",
   "conv.hook_blocked": "Bloqueado",
   "conv.hook": "hook",
+  "conv.hook_detail": "{what}: {detail}",
   "conv.image": "[imagen]",
   "error.no_home": "No se encontró el directorio personal",
   "error.no_projects_root": "No se encontró la carpeta de registros de Claude Code: {path}",

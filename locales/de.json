@@ -35,6 +35,7 @@
   "conv.hook_timeout": "Zeitüberschreitung",
   "conv.hook_blocked": "Blockiert",
   "conv.hook": "Hook",
+  "conv.hook_detail": "{what}: {detail}",
   "conv.image": "[Bild]",
   "error.no_home": "Home-Verzeichnis nicht gefunden",
   "error.no_projects_root": "Claude-Code-Protokollordner nicht gefunden: {path}",
