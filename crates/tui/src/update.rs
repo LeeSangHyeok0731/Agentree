@@ -317,12 +317,13 @@ fn agent(timeout: Duration) -> ureq::Agent {
         .into()
 }
 
-fn fetch_latest(key: &str) -> Result<Option<Release>, String> {
+/// 실패하면 이유만 돌려준다. "확인 실패"라는 말은 화면이 붙인다.
+fn fetch_latest(url: &str, key: &str) -> Result<Option<Release>, String> {
     let body = agent(Duration::from_secs(30))
-        .get(&endpoint())
+        .get(url)
         .call()
         .and_then(|mut r| r.body_mut().read_to_string())
-        .map_err(|e| i18n::fill("update.check_failed", &[("reason", &e)]))?;
+        .map_err(|e| e.to_string())?;
     parse_manifest(&body, key, CURRENT)
 }
 
@@ -393,7 +394,7 @@ impl Updater {
                     let _ = checker.send(Msg::Installed(version));
                     return;
                 }
-                let msg = match fetch_latest(key) {
+                let msg = match fetch_latest(&endpoint(), key) {
                     Ok(Some(rel)) => {
                         // 주기 확인은 같은 버전을 한 번만 알린다
                         let new = told.as_deref() != Some(rel.version.as_str());
@@ -493,6 +494,16 @@ mod tests {
             Ok(None)
         );
         assert!(parse_manifest("not json", "k", "0.3.1").is_err());
+    }
+
+    #[test]
+    fn check_failure_returns_only_the_reason() {
+        // 주소가 잘못돼 네트워크에 나가지 않고 실패한다. "확인 실패"는 화면이 붙인다
+        let reason = fetch_latest("not a url", "k").unwrap_err();
+        assert!(
+            !reason.is_empty() && !reason.contains("확인 실패"),
+            "{reason}"
+        );
     }
 
     #[test]
