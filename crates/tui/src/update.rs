@@ -11,6 +11,7 @@ use std::fs;
 use std::io::{self, Read};
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
+use std::sync::Arc;
 use std::sync::mpsc::{self, Receiver, Sender};
 use std::thread;
 use std::time::{Duration, Instant};
@@ -19,6 +20,7 @@ use agentree_core::i18n;
 use base64::Engine;
 use base64::engine::general_purpose::STANDARD;
 use serde_json::Value;
+use ureq::tls::TlsConfig;
 
 pub const CURRENT: &str = env!("CARGO_PKG_VERSION");
 /// 앱 설정을 그대로 읽어 공개키와 주소를 한곳에서만 관리한다.
@@ -309,7 +311,16 @@ pub fn replace_exe(exe: &Path, data: &[u8]) -> io::Result<()> {
 }
 
 fn agent(timeout: Duration) -> ureq::Agent {
+    #[expect(
+        deprecated,
+        reason = "양자 내성 암호가 없다는 경고다. 공개된 파일만 받고 위조는 서명으로 막으므로 문제없다"
+    )]
+    let crypto = rustls::crypto::ring::default_provider();
+    let tls = TlsConfig::builder()
+        .unversioned_rustls_crypto_provider(Arc::new(crypto))
+        .build();
     ureq::Agent::config_builder()
+        .tls_config(tls)
         .timeout_connect(Some(Duration::from_secs(15)))
         .timeout_global(Some(timeout))
         .user_agent(concat!("agentree/", env!("CARGO_PKG_VERSION")))
@@ -494,6 +505,14 @@ mod tests {
             Ok(None)
         );
         assert!(parse_manifest("not json", "k", "0.3.1").is_err());
+    }
+
+    #[test]
+    fn https_does_not_rely_on_a_default_crypto_library() {
+        // 지정하지 않으면 aws-lc가 함께 들어가 실행 파일이 약 1MB 커지고, 빼면 첫 요청에서 패닉한다
+        let agent = agent(Duration::from_secs(1));
+        let tls = agent.config().tls_config();
+        assert!(tls.unversioned_rustls_crypto_provider().is_some());
     }
 
     #[test]

@@ -12,7 +12,9 @@ minisign-verify = "0.3"
 ratatui = "0.30.2"
 serde_json = "1.0.154"
 unicode-width = "0.2"
-ureq = "3"
+# ureq 기본값의 aws-lc 대신 데스크톱 앱과 같은 ring을 쓴다 (실행 파일이 약 1MB 작다)
+rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
+ureq = { version = "3", default-features = false, features = ["rustls-no-provider", "rustls-webpki-roots"] }
 
 [target.'cfg(windows)'.dependencies]
 windows-sys = { version = "0.101", features = ["Win32_UI_Input_KeyboardAndMouse"] }
