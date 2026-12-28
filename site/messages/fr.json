@@ -116,7 +116,7 @@
     "latest": "Dernière version v{version}",
     "notes": "Voir les changements",
     "failed": "Impossible de charger la dernière version. Les boutons mènent à <releases>GitHub Releases</releases>.",
-    "updates": "Une fois installées, l’application et la TUI signalent les nouvelles versions. Les fichiers de mise à jour ne sont installés qu’après vérification de leur signature. Si vous avez installé le .deb, téléchargez et installez vous-même le nouveau .deb.",
+    "updates": "Une fois installées, l’application et la TUI signalent les nouvelles versions. Les fichiers de mise à jour ne sont installés qu’après vérification de leur signature. Si vous avez installé le .deb, l’application demande le mot de passe administrateur lors de la mise à jour. Si la mise à jour échoue, téléchargez et installez vous-même le nouveau .deb.",
     "copy": "Copier",
     "copied": "Copié",
     "mine": "Votre ordinateur",
@@ -203,7 +203,7 @@
       "q": "Comment se font les mises à jour ? Peut-on les désactiver ?",
       "a": "L’application de bureau recherche une nouvelle version à l’ouverture, et la TUI toutes les 6 heures tant qu’elle est ouverte. S’il y en a une, l’application affiche une barre en haut de la fenêtre et la TUI une alerte sur la dernière ligne. Cliquez sur la barre, ou appuyez sur <kbd>u</kbd> dans la TUI, pour passer à un fichier dont la signature a été vérifiée, puis redémarrer. Pour vérifier tout de suite, utilisez le bouton ⟳ de l’application ou <kbd>c</kbd> dans la TUI.",
       "macos": "Sous macOS, si vous lancez par un lien l’<code>agentree</code> contenu dans l’application, la TUI n’affiche qu’une alerte. Il change avec l’application quand vous la mettez à jour. La mise à jour de l’application sous macOS n’a pas encore été vérifiée en conditions réelles ; si elle échoue, téléchargez le nouveau .dmg et remplacez l’application.",
-      "manual": "Si vous avez installé le .deb, il ne se met pas à jour tout seul : téléchargez et installez le nouveau .deb. Pour désactiver la vérification, définissez la variable d’environnement <code>AGENTREE_NO_UPDATE=1</code>. Si vous utilisez la version 0.2.0 ou une version antérieure, vous devez installer une fois vous-même une nouvelle version."
+      "manual": "Si vous avez installé le .deb, la mise à jour depuis l’application demande le mot de passe administrateur. Si elle échoue ou si vous n’utilisez que la TUI, téléchargez et installez le nouveau .deb. Pour désactiver la vérification, définissez la variable d’environnement <code>AGENTREE_NO_UPDATE=1</code>. Si vous utilisez la version 0.2.0 ou une version antérieure, vous devez installer une fois vous-même une nouvelle version."
     },
     "remove": {
       "q": "Comment le désinstaller ?",
