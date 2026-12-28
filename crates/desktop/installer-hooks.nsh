@@ -81,6 +81,21 @@
   ${EndIf}
 !macroend
 
+; 템플릿은 설치 화면이 끝날 때 언어를 레지스트리에 적으므로, 화면이 없는 조용한 설치(/S) 뒤에는 값이 빈다.
+; 그러면 다음 업데이트(/P /UPDATE)가 언어 창을 띄우고 멈춘다. 비어 있을 때만 설치에 쓴 언어로 채운다.
+; 사용자가 고른 것은 아니므로 위의 language 파일은 쓰지 않는다.
+!macro AGENTREE_SAVE_SILENT_LANGUAGE ROOT KEY NAME
+  ${If} ${Silent}
+    Push $R9
+    ReadRegStr $R9 ${ROOT} "${KEY}" "${NAME}"
+    ${If} $R9 == ""
+      WriteRegStr ${ROOT} "${KEY}" "${NAME}" $LANGUAGE
+    ${EndIf}
+    ClearErrors
+    Pop $R9
+  ${EndIf}
+!macroend
+
 !macro NSIS_HOOK_POSTINSTALL
   !insertmacro AGENTREE_INSTALL_CLI "${TAURIDIR}\..\..\target\release\agentree.exe"
   SetOutPath "$INSTDIR"
@@ -88,6 +103,7 @@
   Pop $0
   !insertmacro AGENTREE_NOTIFY_ENV
   !insertmacro AGENTREE_SAVE_LANGUAGE "$APPDATA\Agentree"
+  !insertmacro AGENTREE_SAVE_SILENT_LANGUAGE "${MUI_LANGDLL_REGISTRY_ROOT}" "${MUI_LANGDLL_REGISTRY_KEY}" "${MUI_LANGDLL_REGISTRY_VALUENAME}"
 !macroend
 
 !macro NSIS_HOOK_PREUNINSTALL

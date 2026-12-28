@@ -1,5 +1,6 @@
-﻿# 설치 프로그램이 고른 언어를 저장하는 매크로(AGENTREE_SAVE_LANGUAGE)를 임시 폴더에서 시험한다.
-# 진짜 Agentree의 설치 폴더, 설정, 레지스트리는 건드리지 않는다.
+﻿# 설치 프로그램의 언어 매크로(AGENTREE_SAVE_LANGUAGE, AGENTREE_SAVE_SILENT_LANGUAGE)를 시험한다.
+# 임시 폴더와 HKCU\Software 아래 임시 키 하나만 쓰고 끝나면 지운다. 진짜 Agentree의 설치 폴더, 설정,
+# 레지스트리는 건드리지 않는다.
 #   powershell -File scripts/installer/language-test.ps1
 param([string]$MakeNsis)
 $ErrorActionPreference = 'Stop'
@@ -16,17 +17,30 @@ if (-not $MakeNsis) {
 
 $work = Join-Path ([IO.Path]::GetTempPath()) "agentree-language-test-$([guid]::NewGuid())"
 $exe = Join-Path $work 'language-macro-test.exe'
+$key = "Software\language-macro-test-$([guid]::NewGuid())"
+$hkcu = [Microsoft.Win32.Registry]::CurrentUser
 $script:failed = 0
 
+function Show($file, $reg) {
+  "파일 $(ConvertTo-Json $file), 레지스트리 $(ConvertTo-Json $reg)"
+}
+
 # $before가 있으면 그 내용의 파일을 먼저 둔다. $want가 $null이면 파일이 없어야 한다.
-function Test-Case([string]$name, [string[]]$options, $before, $want) {
+# $regBefore와 $regWant는 레지스트리의 Installer Language 값에 대해 같은 뜻이다.
+function Test-Case([string]$name, [string[]]$options, $before, $want, $regBefore, $regWant) {
   $dir = Join-Path $work ([guid]::NewGuid())
   $file = Join-Path $dir 'language'
   if ($null -ne $before) {
     New-Item -ItemType Directory $dir | Out-Null
     [IO.File]::WriteAllText($file, $before)
   }
-  $p = Start-Process $exe -ArgumentList (@("/OUT=`"$dir`"") + $options) -PassThru
+  $hkcu.DeleteSubKeyTree($key, $false)
+  if ($null -ne $regBefore) {
+    $k = $hkcu.CreateSubKey($key)
+    $k.SetValue('Installer Language', $regBefore)
+    $k.Close()
+  }
+  $p = Start-Process $exe -ArgumentList (@("/OUT=`"$dir`"", "/KEY=$key") + $options) -PassThru
   $null = $p.Handle  # 잡아 두지 않으면 끝난 뒤 ExitCode가 빈다
   if (-not $p.WaitForExit(20000)) {
     $p.Kill()
@@ -39,10 +53,16 @@ function Test-Case([string]$name, [string[]]$options, $before, $want) {
   } else {
     $got = $null
   }
-  if ($got -ceq $want) {
+  $regGot = $null
+  $k = $hkcu.OpenSubKey($key)
+  if ($k) {
+    $regGot = $k.GetValue('Installer Language')
+    $k.Close()
+  }
+  if ($got -ceq $want -and $regGot -ceq $regWant) {
     Write-Host "ok   $name"
   } else {
-    Write-Host "FAIL $name : 기대 $(ConvertTo-Json $want), 실제 $(ConvertTo-Json $got)"
+    Write-Host "FAIL $name : 기대 $(Show $want $regWant) / 실제 $(Show $got $regGot)"
     $script:failed++
   }
 }
@@ -70,9 +90,14 @@ try {
   Test-Case '/UPDATE는 파일을 만들지 않는다' @('/ID=1033', '/UPDATE') $null $null
   Test-Case '레지스트리 1033이면 쓰지 않는다' @('/ID=1033', '/REG=1033') $null $null
   Test-Case '레지스트리 1033이면 있던 파일을 둔다' @('/ID=1033', '/REG=1033') "ja`n" "ja`n"
-  Test-Case '조용한 설치는 쓰지 않는다' @('/ID=1033', '/KEEPSILENT') $null $null
-  Test-Case '조용한 설치는 있던 파일을 둔다' @('/ID=1033', '/KEEPSILENT') "ja`n" "ja`n"
+  # 조용한 설치: 파일은 쓰지 않고, 다음 업데이트가 언어를 묻지 않도록 비어 있는 레지스트리만 채운다
+  Test-Case '조용한 설치는 레지스트리만 채운다' @('/ID=1042', '/KEEPSILENT') $null $null $null '1042'
+  Test-Case '조용한 설치는 있던 파일을 둔다' @('/ID=1033', '/KEEPSILENT') "ja`n" "ja`n" $null '1033'
+  Test-Case '조용한 설치는 빈 레지스트리 값도 채운다' @('/ID=1042', '/KEEPSILENT') $null $null '' '1042'
+  Test-Case '조용한 설치는 있던 레지스트리 값을 둔다' @('/ID=1042', '/REG=1033', '/KEEPSILENT') $null $null '1033' '1033'
+  Test-Case '보통 설치는 있던 레지스트리 값을 둔다' @('/ID=1042', '/REG=1033') $null $null '1033' '1033'
 } finally {
+  $hkcu.DeleteSubKeyTree($key, $false)
   Remove-Item -Recurse -Force $work -ErrorAction SilentlyContinue
 }
 

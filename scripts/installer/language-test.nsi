@@ -1,7 +1,7 @@
-; installer-hooks.nsh의 AGENTREE_SAVE_LANGUAGE만 임시 폴더에 실행하는 시험용 프로그램. language-test.ps1이 부른다.
-; 아무것도 설치하지 않고 레지스트리를 읽거나 쓰지 않는다. 진짜 설치 프로그램에서 Tauri 템플릿과
-; 언어 창이 정하는 값($LANGUAGE, $UpdateMode, $mui.LangDLL.RegistryLanguage)은 인자로 받는다.
-;   /OUT=폴더  /ID=언어 번호  /REG=시작할 때 읽은 레지스트리 값  /UPDATE  /KEEPSILENT
+; installer-hooks.nsh의 언어 매크로만 임시 폴더와 임시 레지스트리 키에 실행하는 시험용 프로그램.
+; language-test.ps1이 부르고, 키도 그쪽에서 지운다. 아무것도 설치하지 않는다. 진짜 설치 프로그램에서
+; Tauri 템플릿과 언어 창이 정하는 값($LANGUAGE, $UpdateMode, $mui.LangDLL.RegistryLanguage)은 인자로 받는다.
+;   /OUT=폴더  /KEY=임시 키  /ID=언어 번호  /REG=시작할 때 읽은 레지스트리 값  /UPDATE  /KEEPSILENT
 
 Unicode true
 !include LogicLib.nsh
@@ -17,10 +17,18 @@ Var UpdateMode
 Var mui.LangDLL.RegistryLanguage
 Var Args
 Var Out
+Var Key
 
 Function .onInit
   ${GetParameters} $Args
   ${GetOptions} $Args "/OUT=" $Out
+  ; 임시 키가 아니면 아무것도 하지 않는다
+  ${GetOptions} $Args "/KEY=" $Key
+  StrCpy $0 $Key 29
+  ${If} $0 != "Software\language-macro-test-"
+    SetErrorLevel 3
+    Quit
+  ${EndIf}
   ${GetOptions} $Args "/ID=" $LANGUAGE
   ${GetOptions} $Args "/REG=" $mui.LangDLL.RegistryLanguage
   ${GetOptions} $Args "/UPDATE" $UpdateMode
@@ -36,6 +44,7 @@ Function .onInit
     SetSilent normal
   ${EndIf}
   !insertmacro AGENTREE_SAVE_LANGUAGE "$Out"
+  !insertmacro AGENTREE_SAVE_SILENT_LANGUAGE HKCU "$Key" "Installer Language"
   SetSilent silent
   SetErrorLevel 0
   Quit
