@@ -129,7 +129,7 @@ jobs:
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
         run: |
-          for f in ../dist/*-setup.exe ../dist/*.AppImage ../dist/*-x86_64-windows.exe ../dist/*-x86_64-linux ../dist/*.app.tar.gz ../dist/*-universal-macos; do
+          for f in ../dist/*-setup.exe ../dist/*.AppImage ../dist/*.deb ../dist/*-x86_64-windows.exe ../dist/*-x86_64-linux ../dist/*.app.tar.gz ../dist/*-universal-macos; do
             ./node_modules/.bin/tauri signer sign --app-version "${GITHUB_REF_NAME#v}" "$f"
             test -s "$f.sig"
           done
@@ -159,6 +159,8 @@ jobs:
             platforms: {
               "windows-x86_64": pick("-setup.exe"),
               "linux-x86_64": pick(".AppImage"),
+              // .deb로 설치한 앱은 이 항목이 없으면 AppImage를 받아 설치에 실패한다
+              "linux-x86_64-deb": pick(".deb"),
               // TUI 자기 업데이트용 (crates/tui/src/update.rs)
               "cli-windows-x86_64": pick("-x86_64-windows.exe"),
               "cli-linux-x86_64": pick("-x86_64-linux"),
