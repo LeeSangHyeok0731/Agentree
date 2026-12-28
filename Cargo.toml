@@ -2,6 +2,14 @@
 resolver = "2"
 members = ["crates/*"]
 
+# 내려받는 크기를 줄인다. 속도 차이는 기록을 읽을 때 5~10%뿐이고, 대신 배포 빌드가 오래 걸린다.
+# panic = "abort"는 쓰지 않는다. 읽기 스레드가 실패해도 이어 가는 처리(core의 store.rs, multi.rs)가 사라진다.
+[profile.release]
+opt-level = "s"
+lto = true
+codegen-units = 1
+strip = true
+
 # CI는 경고를 모두 오류로 다룬다(-D warnings). 로컬에서는 경고로만 보인다.
 [workspace.lints.clippy]
 pedantic = { level = "warn", priority = -1 }
