@@ -3,7 +3,8 @@
     "targets": ["deb", "appimage"],
     "linux": {
       "deb": {
-        "files": { "/usr/bin/agentree": "../../target/release/agentree" }
+        "files": { "/usr/bin/agentree": "../../target/release/agentree" },
+        "compression": { "type": "xz", "level": 6 }
       }
     }
   }
