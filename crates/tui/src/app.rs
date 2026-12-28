@@ -191,7 +191,7 @@ pub struct App {
     pub language_menu: Option<usize>,
     /// 고른 언어를 저장하는 폴더
     pub language_dir: Option<PathBuf>,
-    /// 고른 언어를 저장하지 못한 이유. 아래 줄에 띄운다.
+    /// 고른 언어를 저장하지 못한 이유. 다음 키를 누를 때까지 아래 줄에 띄운다.
     pub language_error: Option<String>,
     /// Enter로 대화를 열어 달라는 노드 id. 실행 루프가 파일을 읽고 show_conversation을 부른다.
     pub open_request: Option<String>,
@@ -520,6 +520,8 @@ impl App {
     }
 
     pub fn handle_key(&mut self, key: Key) {
+        // 저장 오류가 다른 오류를 계속 가리지 않게 한 번 보여주고 지운다
+        self.language_error = None;
         if key == Key::ForceQuit {
             self.quit = true;
             return;
@@ -542,7 +544,6 @@ impl App {
             return;
         }
         if key == Key::Language {
-            self.language_error = None;
             self.language_menu = Lang::ALL.iter().position(|l| *l == i18n::current());
             return;
         }
@@ -1354,7 +1355,7 @@ mod tests {
     }
 
     #[test]
-    fn a_language_that_cannot_be_saved_is_reported_until_the_next_try() {
+    fn a_language_that_cannot_be_saved_is_reported_until_the_next_key() {
         let dir = tempfile::tempdir().unwrap();
         let file = dir.path().join("file");
         std::fs::write(&file, "").unwrap();
@@ -1363,10 +1364,11 @@ mod tests {
         for dir in [Some(file), None] {
             app.language_dir = dir;
             app.handle_key(Key::Language);
-            assert_eq!(app.language_error, None);
             app.handle_key(Key::Open);
             let error = app.language_error.as_deref().unwrap();
             assert!(error.starts_with("언어를 저장하지 못했습니다: "), "{error}");
+            app.handle_key(Key::Down);
+            assert_eq!(app.language_error, None);
         }
     }
 
