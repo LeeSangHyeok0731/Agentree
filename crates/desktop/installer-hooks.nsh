@@ -97,6 +97,18 @@
   ${EndIf}
 !macroend
 
+; 제거할 때 "앱 데이터 지우기"를 골랐으면 고른 언어도 지운다. 템플릿이 지우는 앱 데이터는 다른 폴더라
+; 여기서 따로 지운다. 업데이트 중의 제거에서는 두고, 폴더에 다른 파일이 있으면 폴더도 둔다.
+!macro AGENTREE_DELETE_LANGUAGE DIR
+  ${If} $DeleteAppDataCheckboxState = 1
+  ${AndIf} $UpdateMode <> 1
+    SetShellVarContext current
+    Delete "${DIR}\language"
+    RMDir "${DIR}"
+    ClearErrors
+  ${EndIf}
+!macroend
+
 !macro NSIS_HOOK_POSTINSTALL
   !insertmacro AGENTREE_INSTALL_CLI "${TAURIDIR}\..\..\target\release\agentree.exe"
   SetOutPath "$INSTDIR"
@@ -114,4 +126,8 @@
   nsExec::Exec `${AGENTREE_PS} if ($$parts.Count) { $$k.SetValue('Path', ($$parts -join ';'), 'ExpandString') } else { $$k.DeleteValue('Path', $$false) }"`
   Pop $0
   !insertmacro AGENTREE_NOTIFY_ENV
+!macroend
+
+!macro NSIS_HOOK_POSTUNINSTALL
+  !insertmacro AGENTREE_DELETE_LANGUAGE "$APPDATA\Agentree"
 !macroend
