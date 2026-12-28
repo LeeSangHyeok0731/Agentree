@@ -125,6 +125,12 @@ body, #lang-menu [lang] { font-family: ui-monospace, "Cascadia Mono", Consolas, 
 .conv-head button { font: inherit; color: var(--dim); background: transparent; border: 1px solid var(--border); border-radius: 4px; padding: 0 8px; cursor: pointer; }
 .conv-head button:hover { color: var(--fg); }
 #conv-body { flex: 1; overflow: auto; padding: 8px 12px 24px; outline: none; line-height: 1.5; }
+/* 화면 밖 항목은 높이만 어림하고 그리지 않아 긴 대화도 바로 열린다.
+   어림이 틀려도 스크롤 자리를 지켜 주는 브라우저에서만 쓰고, 끝쪽은 실제로 그려 맨 아래를 정확히 따라간다 */
+@supports (overflow-anchor: auto) {
+  #conv-body > * { content-visibility: auto; contain-intrinsic-size: auto 60px; }
+  #conv-body > :nth-last-child(-n + 100) { content-visibility: visible; }
+}
 #conv-body .empty { color: var(--dim); }
 #conv-body .empty.error, #conv-body .err { color: #e06c75; }
 #conv-body .turn { margin-top: 12px; }
