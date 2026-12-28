@@ -230,8 +230,9 @@ export function detailHtml(v: View, now: number, titles: ReadonlyMap<string, str
   );
 }
 
-/** 폴더를 아직 고르지 않았을 때 트리 자리에 보이는 안내. */
-export function pickHtml(): string {
+/** 연 폴더가 없을 때 트리 자리에 보이는 안내. 켠 직후 기록을 읽는 동안에는 고르라고 하지 않는다. */
+export function pickHtml(loading: boolean): string {
+  if (loading) return `<div class="empty">${tr("conv.loading")}</div>`;
   return (
     `<div class="empty">${tr("pick.hint")}` +
     `<br><br><button id="btn-pick">${tr("pick.button")}</button></div>`

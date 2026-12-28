@@ -36,6 +36,8 @@ let project = "";
 let error: (() => string) | null = null;
 /** 쓸 언어를 알았는지. 그 전에는 다른 언어가 잠깐 보이지 않게 아무것도 그리지 않는다. */
 let ready = false;
+/** 앱이 켠 뒤 처음 보여줄 폴더를 읽는 중인지. */
+let loading = true;
 let pip = false;
 /** 창을 바꾸는 중. 그동안 다시 누른 것은 무시한다. */
 let pipBusy = false;
@@ -87,8 +89,8 @@ function draw(): void {
     setHtml(pipBodyEl, pipHtml(view.snapshot, now));
     return;
   }
-  // Tauri에서 아직 폴더를 고르지 않았으면 트리 대신 폴더 선택 안내
-  const tree = tauri && project === "" ? pickHtml() : treeHtml(view, now, project === ALL_PROJECTS);
+  // Tauri에서 아직 연 폴더가 없으면 트리 대신 읽는 중이거나 폴더를 고르라는 안내
+  const tree = tauri && project === "" ? pickHtml(loading) : treeHtml(view, now, project === ALL_PROJECTS);
   let reveal = view.selected !== lastSelected || view.mode !== lastMode;
   if (tree !== lastTree) {
     // 새 노드 때문에 나무가 밀려도, 보이던 선택 상자는 계속 보이게 한다
@@ -737,6 +739,7 @@ async function start(): Promise<void> {
       const step = classify(msg, lastSeq);
       if (step.kind === "full") {
         lastSeq = msg.seq;
+        loading = step.loading;
         update({ project: step.project, snapshot: step.snapshot, added: [] });
       } else if (step.kind === "patch") {
         lastSeq = msg.seq;

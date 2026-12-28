@@ -15,7 +15,7 @@ describe("폴더 선택 표시", () => {
   });
 
   it("안내 화면에 폴더 선택 버튼이 있다", () => {
-    expect(pickHtml()).toContain('id="btn-pick"');
+    expect(pickHtml(false)).toContain('id="btn-pick"');
   });
 
   it("오류가 있으면 경고 수 대신 오류를 보여준다", () => {
@@ -47,6 +47,13 @@ function n(id: string, extra: Partial<Node> = {}, children: Node[] = []): Node {
     last_active_at: null, orphan: false, children, ...extra,
   };
 }
+
+describe("켠 직후", () => {
+  it("기록을 읽는 동안에는 폴더를 고르라고 하지 않는다", () => {
+    expect(pickHtml(true)).toContain("읽는 중");
+    expect(pickHtml(true)).not.toContain("btn-pick");
+  });
+});
 
 describe("모든 프로젝트 보기", () => {
   const session = n("s1", { kind: "Session", title: "회의", project: "C:\\work\\<api>" });

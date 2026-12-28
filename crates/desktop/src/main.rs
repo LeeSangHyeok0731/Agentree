@@ -25,7 +25,22 @@ struct Current {
     seq: u64,
     project: String,
     snapshot: Snapshot,
+    /// 켠 뒤 처음 보여줄 폴더의 기록을 아직 읽는 중인지
+    loading: bool,
     _watcher: Option<Watcher>,
+}
+
+impl Default for Current {
+    fn default() -> Self {
+        Current {
+            generation: 0,
+            seq: 0,
+            project: String::new(),
+            snapshot: Snapshot::default(),
+            loading: true,
+            _watcher: None,
+        }
+    }
 }
 
 impl Current {
@@ -34,7 +49,30 @@ impl Current {
             seq: self.seq,
             project: self.project.clone(),
             snapshot: self.snapshot.clone(),
+            loading: self.loading,
         }
+    }
+
+    /// 새로 연 폴더로 바꾸고, 화면에 보낼 메시지를 돌려준다.
+    /// 이전 Watcher는 여기서 drop되어 감시를 멈춘다.
+    fn opened(&mut self, project: String, snapshot: Snapshot, watcher: Option<Watcher>) -> Message {
+        self.generation += 1;
+        self.seq += 1;
+        self.project = project;
+        self.snapshot = snapshot;
+        self.loading = false;
+        self._watcher = watcher;
+        self.full()
+    }
+
+    /// 처음 열기가 끝났다. 열린 폴더가 없으면, 화면이 폴더를 고르게 할 메시지를 돌려준다.
+    fn stop_loading(&mut self) -> Option<Message> {
+        if !self.loading {
+            return None;
+        }
+        self.loading = false;
+        self.seq += 1;
+        Some(self.full())
     }
 }
 
@@ -206,12 +244,8 @@ fn open(app: &AppHandle, path: Option<&Path>) -> Result<(), String> {
         if requests.0.load(Ordering::SeqCst) != request {
             return Ok(());
         }
-        cur.generation += 1;
-        cur.seq += 1;
-        cur._watcher = Some(watcher); // 이전 Watcher는 여기서 drop되어 감시를 멈춘다
-        cur.project.clone_from(&project);
-        cur.snapshot = snapshot;
-        let _ = app.emit("tree", cur.full());
+        let msg = cur.opened(project.clone(), snapshot, Some(watcher));
+        let _ = app.emit("tree", msg);
         cur.generation
     };
     if let Ok(dir) = app.path().app_config_dir() {
@@ -245,6 +279,23 @@ fn open(app: &AppHandle, path: Option<&Path>) -> Result<(), String> {
     Ok(())
 }
 
+/// 앱을 켰을 때 보여줄 폴더를 연다.
+fn open_initial(app: &AppHandle, args: &[String], env: Option<PathBuf>) {
+    let dir = app.path().app_config_dir().ok();
+    // 폴더를 직접 지정하지 않았으면, 모든 폴더를 보던 중에 끝났을 때 그대로 이어 간다
+    if settings::pick_initial(args, env.clone(), None).is_none()
+        && dir.as_deref().is_some_and(settings::load_all)
+        && open(app, None).is_ok()
+    {
+        return;
+    }
+    let last = dir.and_then(|d| settings::load_last(&d));
+    // 시작 폴더를 열지 못하면(폴더가 사라짐 등) 빈 상태로 두고 화면에서 고르게 한다
+    if let Some(path) = settings::pick_initial(args, env, last) {
+        let _ = open(app, Some(&path));
+    }
+}
+
 #[expect(clippy::expect_used, reason = "창을 띄우지 못하면 더 할 일이 없다")]
 fn main() {
     // 창을 띄우기 전에 정해야 화면이 처음부터 그 언어로 묻고 받는다
@@ -256,13 +307,7 @@ fn main() {
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_updater::Builder::new().build())
         .plugin(tauri_plugin_process::init())
-        .manage::<Shared>(Mutex::new(Current {
-            generation: 0,
-            seq: 0,
-            project: String::new(),
-            snapshot: Snapshot::default(),
-            _watcher: None,
-        }))
+        .manage::<Shared>(Mutex::default())
         .manage::<Conversation>(Mutex::new(None))
         .manage(OpenRequests::default())
         .invoke_handler(tauri::generate_handler![
@@ -279,19 +324,16 @@ fn main() {
             set_language
         ])
         .setup(move |app| {
-            let dir = app.path().app_config_dir().ok();
-            // 폴더를 직접 지정하지 않았으면, 모든 폴더를 보던 중에 끝났을 때 그대로 이어 간다
-            if settings::pick_initial(&args, env.clone(), None).is_none()
-                && dir.as_deref().is_some_and(settings::load_all)
-                && open(app.handle(), None).is_ok()
-            {
-                return Ok(());
-            }
-            let last = dir.and_then(|d| settings::load_last(&d));
-            // 시작 폴더를 열지 못하면(폴더가 사라짐 등) 빈 상태로 두고 화면에서 고르게 한다
-            if let Some(path) = settings::pick_initial(&args, env, last) {
-                let _ = open(app.handle(), Some(&path));
-            }
+            // 기록이 많으면 읽는 데 걸린다. 메인 스레드에서 읽으면 그동안 창이 빈 채로 멈춘다
+            let app = app.handle().clone();
+            std::thread::spawn(move || {
+                open_initial(&app, &args, env);
+                let state = app.state::<Shared>();
+                let mut cur = lock(&state);
+                if let Some(msg) = cur.stop_loading() {
+                    let _ = app.emit("tree", msg);
+                }
+            });
             Ok(())
         })
         .run(tauri::generate_context!())
@@ -301,6 +343,37 @@ fn main() {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn is_loading(msg: &Message) -> bool {
+        serde_json::to_value(msg).unwrap()["loading"] == true
+    }
+
+    #[test]
+    fn the_first_state_says_the_logs_are_still_being_read() {
+        let msg = Current::default().full();
+        assert!(is_loading(&msg));
+    }
+
+    #[test]
+    fn opening_a_folder_ends_the_first_loading() {
+        let mut cur = Current::default();
+        let msg = cur.opened("p".into(), Snapshot::default(), None);
+        assert!(!is_loading(&msg));
+        assert_eq!((cur.generation, cur.seq), (1, 1));
+        // 화면은 이미 알고 있으므로 다시 알리지 않는다
+        assert!(cur.stop_loading().is_none());
+        assert_eq!(cur.seq, 1);
+    }
+
+    #[test]
+    fn the_screen_is_told_when_there_was_no_folder_to_open() {
+        let mut cur = Current::default();
+        let msg = cur.stop_loading().unwrap();
+        assert!(!is_loading(&msg));
+        // 순번이 오르지 않으면 화면이 옛 메시지로 보고 버린다
+        assert_eq!(cur.seq, 1);
+        assert!(cur.stop_loading().is_none());
+    }
 
     // 현재 언어는 프로세스 전체가 함께 쓰므로, 테스트는 한국어만 고른다
 

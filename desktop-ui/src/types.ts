@@ -89,7 +89,7 @@ export type TreeEvent =
 
 /** 데스크톱이 보내는 갱신 (desktop bridge::Message). seq는 보낼 때마다 1씩 오른다. */
 export type Message =
-  | { kind: "full"; seq: number; project: string; snapshot: Snapshot }
+  | { kind: "full"; seq: number; project: string; snapshot: Snapshot; loading: boolean }
   | { kind: "patch"; seq: number; project: string; events: TreeEvent[]; added: string[] };
 
 /** 자동 업데이트 진행 상태. */
