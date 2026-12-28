@@ -7,7 +7,9 @@
       "nsis": {
         "installMode": "currentUser",
         "installerIcon": "icons/icon.ico",
-        "installerHooks": "installer-hooks.nsh"
+        "installerHooks": "installer-hooks.nsh",
+        "displayLanguageSelector": true,
+        "languages": ["English", "Korean", "Japanese", "SimpChinese", "Spanish", "French", "German"]
       }
     }
   }

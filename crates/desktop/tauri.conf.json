@@ -43,7 +43,7 @@
       "icons/128x128.png",
       "icons/32x32.png"
     ],
-    "shortDescription": "Claude Code 세션과 서브에이전트를 실시간 트리로 보여주는 도구",
+    "shortDescription": "Shows Claude Code sessions and subagents as a live tree",
     "category": "DeveloperTool"
   },
   "plugins": {

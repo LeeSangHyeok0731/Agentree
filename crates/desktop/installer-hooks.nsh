@@ -37,12 +37,57 @@
   Pop $R8
 !macroend
 
+; 언어 창에서 고른 언어를 앱과 TUI가 함께 읽는 DIR\language에 저장한다. 창이 실제로 떴을 때만 쓴다.
+; 업데이트(/UPDATE)와 조용한 설치(/S)는 묻지 않으므로 건너뛴다. 시작할 때 읽은 레지스트리 값이
+; 있어도 창이 뜨지 않는다. 0.13.1까지는 아무도 고르지 않은 영어(1033)를 거기에 적어 두었으므로
+; 그 값을 사용자의 선택으로 보면 안 된다. 저장하지 못해도 설치는 계속하고, 앱은 컴퓨터의 언어를 따른다.
+!macro AGENTREE_SAVE_LANGUAGE DIR
+  ${If} $UpdateMode <> 1
+  ${AndIf} $mui.LangDLL.RegistryLanguage == ""
+  ${AndIfNot} ${Silent}
+    Push $R8
+    Push $R9
+    ${Select} $LANGUAGE
+      ${Case} 1042
+        StrCpy $R8 "ko"
+      ${Case} 1033
+        StrCpy $R8 "en"
+      ${Case} 1041
+        StrCpy $R8 "ja"
+      ${Case} 2052
+        StrCpy $R8 "zh-CN"
+      ${Case2} 1034 3082
+        StrCpy $R8 "es"
+      ${Case} 1036
+        StrCpy $R8 "fr"
+      ${Case} 1031
+        StrCpy $R8 "de"
+      ${CaseElse}
+        StrCpy $R8 ""
+    ${EndSelect}
+    ${If} $R8 != ""
+      CreateDirectory "${DIR}"
+      ClearErrors
+      FileOpen $R9 "${DIR}\language" w
+      ${IfNot} ${Errors}
+        ; FileWrite는 BOM 없는 ANSI로 쓴다. 코드는 모두 ASCII다
+        FileWrite $R9 "$R8$\n"
+        FileClose $R9
+      ${EndIf}
+      ClearErrors
+    ${EndIf}
+    Pop $R9
+    Pop $R8
+  ${EndIf}
+!macroend
+
 !macro NSIS_HOOK_POSTINSTALL
   !insertmacro AGENTREE_INSTALL_CLI "${TAURIDIR}\..\..\target\release\agentree.exe"
   SetOutPath "$INSTDIR"
   nsExec::Exec `${AGENTREE_PS} $$k.SetValue('Path', (($$parts + $$d) -join ';'), 'ExpandString')"`
   Pop $0
   !insertmacro AGENTREE_NOTIFY_ENV
+  !insertmacro AGENTREE_SAVE_LANGUAGE "$APPDATA\Agentree"
 !macroend
 
 !macro NSIS_HOOK_PREUNINSTALL
