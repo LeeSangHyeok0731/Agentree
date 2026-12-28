@@ -107,7 +107,7 @@
     "ended": "Beendet. Ein Subagent wurde mit Esc gestoppt oder seine Sitzung ist zu Ende; bei einer Sitzung wurde Claude Code geschlossen.",
     "unknown": "Unbekannt, oder der Ursprung wurde nicht gefunden",
     "detail": "Detailbereich",
-    "detailText": "Zeigt Modell, Status und Dauer der gewählten Zeile und was verwendet wurde: die Zahl der Aufrufe je Tool wie <code>Bash</code> oder <code>Read</code>, die aufgerufenen Tools je MCP-Server, die verwendeten Skills und wie oft Hooks liefen, fehlschlugen oder blockierten. In der Sitzung erstellte PRs erscheinen mit ihrem Titel; ein Klick (im Terminal <kbd>Ctrl</kbd>+Klick) öffnet sie im Browser.",
+    "detailText": "Zeigt Modell, Status und Dauer der gewählten Zeile und was verwendet wurde: die Zahl der Aufrufe je Tool wie <code>Bash</code> oder <code>Read</code>, die aufgerufenen Tools je MCP-Server, die verwendeten Skills und wie oft Hooks liefen, fehlschlugen oder blockierten. In der Sitzung erstellte PRs erscheinen mit ihrem Titel; ein Klick (im Terminal <kbd>Strg</kbd>+Klick) öffnet sie im Browser.",
     "talk": "Gespräch",
     "talkText": "Mit <kbd>Enter</kbd> lesen Sie das Gespräch der Sitzung oder des Subagents von Anfang an. Auftrag, Antworten von Claude, Toolaufrufe und Ergebnisse, fehlgeschlagene Hooks und Abbrüche erscheinen der Reihe nach. Von langen Toolergebnissen wird nur der Anfang gezeigt."
   },

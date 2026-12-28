@@ -13,7 +13,7 @@
     "download": "Download"
   },
   "hero": {
-    "title": "See the subagents\nClaude Code starts as a tree",
+    "title": "See Claude Code’s\nsubagents as a tree",
     "lead": "Claude Code splits big jobs among subagents, and those subagents can start subagents of their own. From the terminal alone it is hard to tell how many are running right now, or which one has been going for four minutes. Agentree reads the logs Claude Code leaves behind and draws that structure as a live tree.",
     "sub": "The <code>agentree</code> terminal command and a small desktop app are installed together. {mac, select, yes {Windows, Linux and macOS (experimental) are supported. On macOS you link the command yourself.} other {Windows and Linux are supported.}}"
   },

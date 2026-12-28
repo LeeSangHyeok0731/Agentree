@@ -13,7 +13,7 @@
     "download": "Descargar"
   },
   "hero": {
-    "title": "Los subagentes que inicia\nClaude Code, en un árbol",
+    "title": "Los subagentes de\nClaude Code en un árbol",
     "lead": "Claude Code reparte los trabajos grandes entre subagentes, y estos a veces inician otros subagentes. Mirando solo la terminal es difícil saber cuántos hay en marcha o cuál lleva cuatro minutos sin terminar. Agentree lee los registros que deja Claude Code y dibuja esa estructura como un árbol en vivo.",
     "sub": "El comando de terminal <code>agentree</code> y una pequeña aplicación de escritorio se instalan juntos. {mac, select, yes {Funciona en Windows, Linux y macOS (experimental). En macOS el comando se enlaza aparte.} other {Funciona en Windows y Linux.}}"
   },
@@ -84,7 +84,7 @@
     "title": "Así se usa",
     "prompt": "Añade el inicio\n  de sesión",
     "working": "…trabajando",
-    "login": "Iniciar sesión",
+    "login": "Acceso",
     "draft": "Boceto",
     "example": "Ejemplo",
     "talk": "Enter → petición · respuestas · herramientas",

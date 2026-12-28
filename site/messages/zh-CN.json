@@ -13,7 +13,7 @@
     "download": "下载"
   },
   "hero": {
-    "title": "以树形查看 Claude Code\n启动的子智能体",
+    "title": "以树形查看\nClaude Code 的子智能体",
     "lead": "Claude Code 会把大任务拆分给子智能体，子智能体还可能再启动自己的子智能体。只看终端，很难知道现在有几个在运行，哪一个过了 4 分钟还没结束。Agentree 读取 Claude Code 留下的记录，把这个结构画成实时的树。",
     "sub": "终端命令 <code>agentree</code> 和小巧的桌面应用会一起安装。{mac, select, yes {支持 Windows、Linux 和 macOS（实验性）。在 macOS 上需要另外链接命令。} other {支持 Windows 和 Linux。}}"
   },
