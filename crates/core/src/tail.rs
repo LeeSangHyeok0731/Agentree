@@ -1,9 +1,12 @@
 use std::fs::File;
-use std::io::{self, Read, Seek, SeekFrom};
+use std::io::{self, BufRead, BufReader, Read, Seek, SeekFrom};
 use std::path::PathBuf;
 
 /// 파일이 바뀌치기됐는지 보려고 기억해 두는, 읽은 위치 바로 앞의 바이트 수.
 const ANCHOR: usize = 256;
+
+/// 한 번에 읽는 크기. 기본값(8KB)은 큰 기록을 처음 읽을 때 읽기 횟수가 너무 많다.
+const BUFFER: usize = 256 * 1024;
 
 /// 읽은 위치와 그 바로 앞의 내용(최대 `ANCHOR`바이트).
 #[derive(Debug, Default)]
@@ -48,19 +51,21 @@ impl Position {
     }
 }
 
-/// 파일에서 이미 읽은 위치를 기억하고, 새로 추가된 완성 줄만 돌려준다.
+/// 파일에서 이미 읽은 위치를 기억하고, 새로 추가된 완성 줄만 넘겨준다.
+/// 한 줄씩 읽어 기록이 커도 메모리에 통째로 올리지 않는다.
 #[derive(Debug)]
 pub struct Tail {
     path: PathBuf,
     position: Position,
-    partial: Vec<u8>,
 }
 
-#[derive(Debug, Default, PartialEq)]
-pub struct ReadResult {
-    /// 파일이 줄거나 다른 내용으로 바뀌어 처음부터 다시 읽었다. 호출자는 누적 상태를 초기화해야 한다.
-    pub reset: bool,
-    pub lines: Vec<String>,
+/// `Tail::read_new`가 차례로 넘겨주는 것.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Chunk<'a> {
+    /// 파일이 줄거나 다른 내용으로 바뀌어 처음부터 다시 읽는다. 받는 쪽은 누적 상태를 초기화해야 한다.
+    Reset,
+    /// 줄바꿈을 뗀 한 줄. 빈 줄은 넘기지 않는다.
+    Line(&'a str),
 }
 
 impl Tail {
@@ -68,38 +73,28 @@ impl Tail {
         Tail {
             path: path.into(),
             position: Position::default(),
-            partial: Vec::new(),
         }
     }
 
-    pub fn read_new_lines(&mut self) -> io::Result<ReadResult> {
+    /// 새 줄을 끝까지 읽는다. 도중에 실패하면 이미 넘긴 줄 다음부터 이어 읽을 수 있다.
+    pub fn read_new(&mut self, mut each: impl FnMut(Chunk)) -> io::Result<()> {
         let mut file = File::open(&self.path)?;
-        let mut result = ReadResult {
-            reset: self.position.resume(&mut file)?,
-            ..ReadResult::default()
-        };
-        if result.reset {
-            self.partial.clear();
+        if self.position.resume(&mut file)? {
+            each(Chunk::Reset);
         }
+        let mut reader = BufReader::with_capacity(BUFFER, file);
         let mut buf = Vec::new();
-        file.read_to_end(&mut buf)?;
-        self.position.advance(&buf);
-        self.partial.extend_from_slice(&buf);
-
-        // 줄바꿈으로 끝난 줄만 꺼내고, 나머지(쓰는 중인 줄)는 다음 읽기로 남긴다
-        // 커서로 훑고 마지막에 한 번만 drain해서 선형 시간을 유지한다
-        let mut start = 0;
-        while let Some(rel) = self.partial[start..].iter().position(|&b| b == b'\n') {
-            let end = start + rel;
-            let line = String::from_utf8_lossy(&self.partial[start..end]);
+        // 줄바꿈으로 끝나지 않은 줄은 쓰는 중이므로, 위치를 옮기지 않고 다음에 처음부터 다시 읽는다
+        while reader.read_until(b'\n', &mut buf)? > 0 && buf.last() == Some(&b'\n') {
+            self.position.advance(&buf);
+            let line = String::from_utf8_lossy(&buf);
             let line = line.trim_end_matches(['\r', '\n']);
             if !line.is_empty() {
-                result.lines.push(line.to_owned());
+                each(Chunk::Line(line));
             }
-            start = end + 1;
+            buf.clear();
         }
-        self.partial.drain(..start);
-        Ok(result)
+        Ok(())
     }
 }
 
@@ -117,21 +112,40 @@ mod tests {
         f.write_all(text.as_bytes()).unwrap();
     }
 
+    #[derive(Default)]
+    struct Read {
+        reset: bool,
+        lines: Vec<String>,
+    }
+
+    fn read(tail: &mut Tail) -> Read {
+        let mut r = Read::default();
+        tail.read_new(|chunk| match chunk {
+            Chunk::Reset => {
+                assert!(r.lines.is_empty(), "초기화는 줄보다 먼저 온다");
+                r.reset = true;
+            }
+            Chunk::Line(line) => r.lines.push(line.to_owned()),
+        })
+        .unwrap();
+        r
+    }
+
     #[test]
     fn reads_only_new_complete_lines() {
         let dir = tempfile::tempdir().unwrap();
         let path = dir.path().join("s.jsonl");
         append(&path, "a\r\nb");
         let mut tail = Tail::new(&path);
-        let r = tail.read_new_lines().unwrap();
+        let r = read(&mut tail);
         assert_eq!(r.lines, vec!["a"]);
         assert!(!r.reset);
 
         append(&path, "c\n\nd\n");
-        let r = tail.read_new_lines().unwrap();
+        let r = read(&mut tail);
         assert_eq!(r.lines, vec!["bc", "d"]);
 
-        let r = tail.read_new_lines().unwrap();
+        let r = read(&mut tail);
         assert!(r.lines.is_empty());
     }
 
@@ -141,10 +155,10 @@ mod tests {
         let path = dir.path().join("s.jsonl");
         append(&path, "first line\nsecond line\n");
         let mut tail = Tail::new(&path);
-        tail.read_new_lines().unwrap();
+        read(&mut tail);
 
         std::fs::write(&path, "x\n").unwrap();
-        let r = tail.read_new_lines().unwrap();
+        let r = read(&mut tail);
         assert!(r.reset);
         assert_eq!(r.lines, vec!["x"]);
     }
@@ -155,23 +169,23 @@ mod tests {
         let path = dir.path().join("s.jsonl");
         append(&path, "aaaa\nbbbb\n");
         let mut tail = Tail::new(&path);
-        tail.read_new_lines().unwrap();
+        read(&mut tail);
 
         // 같은 크기
         std::fs::write(&path, "cccc\ndddd\n").unwrap();
-        let r = tail.read_new_lines().unwrap();
+        let r = read(&mut tail);
         assert!(r.reset);
         assert_eq!(r.lines, vec!["cccc", "dddd"]);
 
         // 더 큰 크기
         std::fs::write(&path, "eeee\nffff\ngggg\n").unwrap();
-        let r = tail.read_new_lines().unwrap();
+        let r = read(&mut tail);
         assert!(r.reset);
         assert_eq!(r.lines, vec!["eeee", "ffff", "gggg"]);
 
         // 이어 쓴 것은 처음부터 읽지 않는다
         append(&path, "hhhh\n");
-        let r = tail.read_new_lines().unwrap();
+        let r = read(&mut tail);
         assert!(!r.reset);
         assert_eq!(r.lines, vec!["hhhh"]);
     }
@@ -183,7 +197,7 @@ mod tests {
         let mut tail = Tail::new(&path);
         for i in 0..50 {
             append(&path, &format!("{i}:{}\n", "x".repeat(i * 20)));
-            let r = tail.read_new_lines().unwrap();
+            let r = read(&mut tail);
             assert!(!r.reset);
             assert_eq!(r.lines.len(), 1);
         }
@@ -204,7 +218,7 @@ mod tests {
 
         let mut tail = Tail::new(&path);
         let start = std::time::Instant::now();
-        let r = tail.read_new_lines().unwrap();
+        let r = read(&mut tail);
         let elapsed = start.elapsed();
         assert_eq!(r.lines.len(), 200_000);
         assert!(
@@ -216,6 +230,6 @@ mod tests {
     #[test]
     fn missing_file_is_error() {
         let mut tail = Tail::new("does/not/exist.jsonl");
-        assert!(tail.read_new_lines().is_err());
+        assert!(tail.read_new(|_| {}).is_err());
     }
 }

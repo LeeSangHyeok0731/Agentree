@@ -6,7 +6,7 @@ use std::thread;
 
 use crate::meta::SubagentMeta;
 use crate::record::parse_line;
-use crate::tail::Tail;
+use crate::tail::{Chunk, Tail};
 use crate::transcript::Transcript;
 
 /// 처음 읽을 때 함께 쓰는 스레드의 최대 수. 여러 폴더를 한꺼번에 열 때도 PC가 버겁지 않게 묶어 둔다.
@@ -81,29 +81,24 @@ impl LogState {
     }
 
     /// 새 줄을 읽어 반영하고, 읽지 못한 줄 수를 돌려준다.
-    /// 읽기에 실패하면(권한 오류 등) 실패가 이어지는 동안 한 번만 1을 돌려주고,
-    /// 파일이 없어진 경우(NotFound)는 경고가 아니므로 0을 돌려준다. 다음 변경 때 다시 시도한다.
+    /// 읽기에 실패하면(권한 오류 등) 실패가 이어지는 동안 한 번만 1을 더하고,
+    /// 파일이 없어진 경우(NotFound)는 경고가 아니므로 더하지 않는다. 다음 변경 때 다시 시도한다.
     fn refresh(&mut self) -> usize {
-        let read = match self.tail.read_new_lines() {
-            Ok(read) => {
-                self.failing = false;
-                read
-            }
-            Err(e) if e.kind() == std::io::ErrorKind::NotFound => return 0,
-            Err(_) => {
-                let warn = !self.failing;
-                self.failing = true;
-                return usize::from(warn);
-            }
-        };
-        if read.reset {
-            self.transcript = Transcript::default();
-        }
         let mut bad = 0;
-        for line in read.lines {
-            match parse_line(&line) {
-                Some(f) => self.transcript.apply(f),
+        let transcript = &mut self.transcript;
+        let read = self.tail.read_new(|chunk| match chunk {
+            Chunk::Reset => *transcript = Transcript::default(),
+            Chunk::Line(line) => match parse_line(line) {
+                Some(f) => transcript.apply(f),
                 None => bad += 1,
+            },
+        });
+        match read {
+            Ok(()) => self.failing = false,
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
+            Err(_) => {
+                bad += usize::from(!self.failing);
+                self.failing = true;
             }
         }
         bad
