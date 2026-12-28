@@ -276,7 +276,8 @@ function conversationKey(e: KeyboardEvent): void {
   } else if (searching && (e.key === "Enter" || (!typing && pressed === "n"))) {
     moveHit(e.shiftKey ? -1 : 1);
   } else if (!typing && (e.key === "Escape" || pressed === "q" || e.key === "Enter")) {
-    closeConversation();
+    // 누르고 있던 Enter의 반복 입력이 방금 연 대화를 닫지 않게 한다
+    if (!(e.key === "Enter" && e.repeat)) closeConversation();
   } else {
     return;
   }
@@ -617,11 +618,11 @@ treeEl.addEventListener("dblclick", (e) => {
   draw();
 });
 detailEl.addEventListener("click", (e) => {
-  const t = e.target as Element;
-  if (t.closest("#btn-conv")) void openConversation();
-  const pr = t.closest<HTMLElement>("[data-pr]")?.dataset.pr;
+  const target = e.target as Element;
+  if (target.closest("#btn-conv")) void openConversation();
+  const pr = target.closest<HTMLElement>("[data-pr]")?.dataset.pr;
   if (pr) void openPr(pr);
-  if (t.closest("#btn-prs")) {
+  if (target.closest("#btn-prs")) {
     togglePrs(view);
     draw();
   }
@@ -633,9 +634,9 @@ convSearchEl.addEventListener("input", () => {
   showHit(true);
 });
 updateEl.addEventListener("click", (e) => {
-  const t = e.target as Element;
-  if (t.closest("#btn-update")) void installUpdate();
-  else if (t.closest("#btn-recheck")) void checkUpdate(true);
+  const target = e.target as Element;
+  if (target.closest("#btn-update")) void installUpdate();
+  else if (target.closest("#btn-recheck")) void checkUpdate(true);
 });
 statusEl.addEventListener("click", (e) => {
   if ((e.target as Element).closest("#btn-help")) openHelp();

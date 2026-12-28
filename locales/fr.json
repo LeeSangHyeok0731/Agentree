@@ -32,7 +32,7 @@
   "tip.view": "Changer de vue (v)",
   "tip.show_all": "Afficher tous les projets ouverts (p)",
   "tip.pip": "PiP : seulement l’état dans une petite fenêtre (t)",
-  "tip.pip_exit": "Rétablir (t, Esc, double-clic)",
+  "tip.pip_exit": "Restaurer (t, Esc, double-clic)",
   "tip.notify": "Alerte en cas d’attente de saisie (n)",
   "tip.language": "Choisir la langue (g)",
   "tip.check_update": "Rechercher des mises à jour",
