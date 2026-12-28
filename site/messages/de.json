@@ -86,7 +86,7 @@
     "working": "…arbeitet",
     "login": "Anmeldung",
     "draft": "Entwurf",
-    "example": "Muster",
+    "example": "Beispiel",
     "talk": "Enter → Auftrag · Antworten · Tools",
     "side": "Neben claude geöffnet lassen",
     "sideText": "Teilen Sie das Terminal: Auf der einen Seite arbeitet <code>claude</code>, auf der anderen bleibt <code>agentree</code> geöffnet. Für jeden Subagent, den Claude startet, kommt eine Zeile hinzu, und sobald einer fertig ist, wird ● zu ✓.",

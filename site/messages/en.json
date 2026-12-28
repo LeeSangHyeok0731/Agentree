@@ -175,7 +175,7 @@
     },
     "smartscreen": {
       "q": "“Windows protected your PC” appears when I install it.",
-      "a": "This is a Windows SmartScreen warning, shown because no code signing certificate is used. Click <b>More info → Run anyway</b> to continue. Agentree checks the signature of the updates it downloads after installation on its own."
+      "a": "This is a Windows SmartScreen warning, shown because no code signing certificate is used. Click <b>More info → Run anyway</b> to continue. After installation, Agentree verifies the signature of each update it downloads."
     },
     "path": {
       "q": "I get <code>agentree: command not found</code>.",

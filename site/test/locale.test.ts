@@ -15,8 +15,8 @@ describe("pickLocale", () => {
   it("맞는 언어가 없으면 영어", () => {
     expect(pickLocale([])).toBe("en");
     expect(pickLocale(["pt"])).toBe("en");
-    // 앞부분만 같은 다른 언어(코르시카어 cos, 필리핀어 fil 등)를 잘못 고르지 않는다
-    expect(pickLocale(["kok-IN", "est"])).toBe("en");
+    // 앞부분이 겹치는 언어(콘칸어 kok, 에스토니아어 est)나 첫 글자만 같은 언어(필리핀어 fil)를 잘못 고르지 않는다
+    expect(pickLocale(["kok-IN", "est", "fil-PH"])).toBe("en");
   });
 
   it("언어 목록의 순서는 앱과 같다", () => {

@@ -82,10 +82,10 @@
   },
   "scenes": {
     "title": "Así se usa",
-    "prompt": "Añade el inicio\n  de sesión",
+    "prompt": "Añade el acceso",
     "working": "…trabajando",
     "login": "Acceso",
-    "draft": "Boceto",
+    "draft": "Borrador",
     "example": "Ejemplo",
     "talk": "Enter → petición · respuestas · herramientas",
     "side": "Junto a claude",

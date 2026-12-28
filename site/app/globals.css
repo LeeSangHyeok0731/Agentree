@@ -120,7 +120,7 @@ main { max-width: 1120px; margin: 0 auto; padding: 0 24px; }
 .mock-desk .float { position: absolute; right: 10px; bottom: 10px; width: 56%; padding: 6px 8px; background: var(--bg); border: 1px solid var(--line); border-radius: 6px; white-space: pre; box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45); }
 .mock-tl { display: grid; gap: 7px; align-content: start; padding: 14px; }
 .mock-tl div { display: flex; align-items: center; }
-.mock-tl .name { flex: 0 0 9ch; color: var(--dim); white-space: pre; }
+.mock-tl .name { flex: 0 0 11ch; color: var(--dim); white-space: pre; }
 .mock-tl i { display: block; height: 8px; border-radius: 2px; }
 .mock-tl .talk { margin-top: 6px; padding-top: 8px; border-top: 1px solid var(--border); color: var(--dim); }
 

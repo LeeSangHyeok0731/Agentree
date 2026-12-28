@@ -147,7 +147,7 @@
     "title": "亲自试试",
     "intro": "下面的界面使用与真实 TUI 相同的按键。点击界面后用方向键选择一行，按 Enter 打开该智能体的对话。也可以点击表格中的按键。单击一行可选中，双击可收起或展开（桌面应用也一样）。",
     "label": "Agentree 操作演示。可以使用方向键、a、v、Enter、Esc 和 q 键。",
-    "counts": "运行中 {running} · 已停止 {done}",
+    "counts": "运行中 {running} · 已完成 {done}",
     "hook": "{event} {n} 次",
     "hookFailed": "{event} {n} 次（失败 {failed}）",
     "talk": "对话",
@@ -182,7 +182,7 @@
       "a": "这是因为终端在安装前就已打开，不知道 PATH 已更改。请打开新的终端。如果是 VS Code 这类内置终端的程序，需要重新启动该程序。{mac, select, yes {在 macOS 上，需要用<download>下载</download>部分的命令链接 <code>agentree</code>。} other {}}"
     },
     "empty": {
-      "q": "只显示“没有会话”。",
+      "q": "只显示“没有正在运行的会话”。",
       "a": "Agentree 只在运行 Claude Code 的那个文件夹中查找会话。如果在子文件夹中运行了 Claude Code，请选择该子文件夹。默认只显示运行中的会话，也可以按 <kbd>a</kbd> 查看过去的会话。"
     },
     "running": {
