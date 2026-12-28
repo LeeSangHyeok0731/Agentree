@@ -21,7 +21,7 @@ const TARGETS = {
   website: {
     install: "site",
     cwd: "site",
-    command: () => [process.execPath, [path.join(root, "site/node_modules/next/dist/bin/next"), "dev", "-p", "3000"]],
+    command: () => [process.execPath, [path.join(root, "site/node_modules/next/dist/bin/next"), "dev", "-H", "127.0.0.1", "-p", "3000"]],
   },
   app: {
     install: "desktop-ui",
@@ -147,5 +147,5 @@ function main() {
   }
 }
 
-module.exports = { parseArgs };
+module.exports = { TARGETS, parseArgs };
 if (require.main === module) main();
