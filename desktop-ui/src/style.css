@@ -5,15 +5,26 @@
   --dim: #8b9099;
   --line: #4b4f56;
   --border: #2d3036;
+  --cjk: "Malgun Gothic";
 }
+/* 같은 한자도 언어마다 모양이 다르므로 그 언어의 글꼴을 먼저 쓴다 */
+:lang(ja) { --cjk: "Yu Gothic UI", "Hiragino Sans", "Malgun Gothic"; }
+:lang(zh-CN) { --cjk: "Microsoft YaHei", "PingFang SC", "Malgun Gothic"; }
 * { box-sizing: border-box; }
 html, body { margin: 0; height: 100%; background: var(--bg); color: var(--fg); }
-body { font: 13px ui-monospace, "Cascadia Mono", Consolas, "Malgun Gothic", monospace; overflow: hidden; }
+body { font: 13px monospace; overflow: hidden; }
+body { font-family: ui-monospace, "Cascadia Mono", Consolas, var(--cjk), monospace; }
 #app { display: flex; flex-direction: column; height: 100vh; }
 
-#header { display: flex; align-items: center; justify-content: space-between; padding: 6px 10px; border-bottom: 1px solid var(--border); }
-#header .buttons { display: flex; gap: 6px; flex-shrink: 0; }
+/* 긴 언어에서는 버튼이 다음 줄로 넘어간다 */
+#header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 0; padding: 6px 10px; border-bottom: 1px solid var(--border); }
+#header .buttons { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 4px 6px; margin-left: auto; }
 #header button { font: inherit; color: var(--dim); background: transparent; border: 1px solid var(--border); border-radius: 4px; padding: 2px 8px; cursor: pointer; }
+/* 처음 크기(400)에서는 어느 언어든 한 줄, 가장 좁은 창(320)에서도 두 줄을 넘지 않게 한다 */
+@media (max-width: 480px) {
+  #header .buttons { gap: 4px 3px; }
+  #header .buttons button { padding: 2px 3px; }
+}
 #header button:hover { color: var(--fg); border-color: var(--line); }
 #header button.on { color: #e5c07b; border-color: #e5c07b; }
 
@@ -47,11 +58,9 @@ body { font: 13px ui-monospace, "Cascadia Mono", Consolas, "Malgun Gothic", mono
 .row .bar { position: absolute; top: 5px; bottom: 5px; min-width: 2px; border-radius: 2px; background: currentColor; }
 
 /* 요약 블록 */
-.summary { padding: 6px 10px 8px; margin-bottom: 4px; border-bottom: 1px solid var(--border); line-height: 20px; white-space: pre; }
+.summary { padding: 6px 10px 8px; margin-bottom: 4px; border-bottom: 1px solid var(--border); line-height: 20px; white-space: pre-wrap; }
 .summary .dim { color: var(--dim); }
 .summary .mbar { display: inline-block; height: 8px; border-radius: 2px; background: currentColor; vertical-align: middle; }
-
-.summary .tokens { white-space: normal; }
 
 .st-running { color: #98c379; font-weight: bold; }
 .st-waiting { color: #e5c07b; font-weight: bold; }
@@ -62,12 +71,14 @@ body { font: 13px ui-monospace, "Cascadia Mono", Consolas, "Malgun Gothic", mono
 @keyframes fade { from { opacity: 0.45; } to { opacity: 0; } }
 
 #detail { min-height: 130px; max-height: 45vh; flex-shrink: 0; overflow: auto; padding: 8px 10px; border-top: 1px solid var(--border); line-height: 1.6; }
-#detail .fact { display: flex; gap: 8px; }
-#detail .label { color: var(--dim); flex-shrink: 0; min-width: 2em; }
+/* 이름 칸은 그 언어에서 가장 긴 이름에 맞춘다 */
+#detail .facts { display: grid; grid-template-columns: minmax(2em, auto) minmax(0, 1fr); column-gap: 8px; }
+#detail .fact { display: contents; }
+#detail .label { color: var(--dim); white-space: nowrap; }
 #detail .value, #detail .name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* 경로처럼 끝이 중요한 값은 앞을 자른다 */
 #detail .value.tail { direction: rtl; text-align: left; }
-#detail .link { font: inherit; color: #61afef; background: none; border: 0; padding: 0; cursor: pointer; }
+#detail .link { font: inherit; color: #61afef; background: none; border: 0; padding: 0; cursor: pointer; justify-self: start; max-width: 100%; }
 #detail .pr { display: flex; gap: 6px; min-width: 0; }
 #detail .pr .go { flex-shrink: 0; }
 #detail .link:hover { text-decoration: underline; }
@@ -80,10 +91,10 @@ body { font: 13px ui-monospace, "Cascadia Mono", Consolas, "Malgun Gothic", mono
 #detail .tr.head .name { font-weight: bold; }
 #detail .tr.head .num { color: var(--dim); }
 
-#status { display: flex; justify-content: space-between; padding: 4px 10px; color: var(--dim); border-top: 1px solid var(--border); font-size: 12px; }
-#header button.folder { border-color: transparent; color: var(--fg); font-weight: bold; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: left; padding-left: 0; }
+#status { display: flex; justify-content: space-between; gap: 12px; padding: 4px 10px; color: var(--dim); border-top: 1px solid var(--border); font-size: 12px; }
+#header button.folder { border-color: transparent; color: var(--fg); font-weight: bold; flex: 1 1 56px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: left; padding-left: 0; }
 #header button.folder:hover { border-color: var(--border); padding-left: 8px; }
-#status .error { color: #e06c75; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 50%; }
+#status .error { color: #e06c75; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
 .empty button { font: inherit; color: var(--fg); background: transparent; border: 1px solid var(--line); border-radius: 4px; padding: 4px 14px; cursor: pointer; }
 .empty button:hover { border-color: var(--fg); }
 
@@ -136,7 +147,7 @@ body { font: 13px ui-monospace, "Cascadia Mono", Consolas, "Malgun Gothic", mono
 #help-body dl { display: grid; grid-template-columns: 90px 1fr; gap: 4px 12px; margin: 0; }
 #help-body dt { color: #e5c07b; }
 #help-body dd { margin: 0; }
-#status button { font: inherit; color: var(--dim); background: transparent; border: 0; padding: 0; cursor: pointer; }
+#status button { flex-shrink: 0; font: inherit; color: var(--dim); background: transparent; border: 0; padding: 0; cursor: pointer; }
 #status button:hover { color: var(--fg); }
 
 /* 대화 보기 위에도 보이고, 아래 줄과 겹치지 않게 띄운다 */

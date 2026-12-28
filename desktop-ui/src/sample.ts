@@ -21,6 +21,9 @@ function mk(id: string, over: Partial<Node>): Node {
   };
 }
 
+/** 업데이트 확인을 눌렀을 때 버전 자리에 보이는 글자. */
+export const SAMPLE_VERSION = "개발 화면";
+
 /** 지어낸 PR 제목. 8번은 제목을 읽지 못한 경우를 보여준다. */
 export const sampleTitles: Record<string, string> = {
   "https://github.com/sample/app/pull/12": "feat: 로그인 상태 유지",

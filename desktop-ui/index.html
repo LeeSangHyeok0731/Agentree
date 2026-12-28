@@ -1,11 +1,12 @@
 <!doctype html>
-<html lang="ko">
+<html>
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Agentree</title>
   </head>
   <body>
+    <!-- data-t가 붙은 문구는 main.ts의 fillText가 고른 언어로 채운다 -->
     <div id="app">
       <header id="header"></header>
       <div id="updatebar"></div>
@@ -13,17 +14,17 @@
       <section id="detail"></section>
       <footer id="status"></footer>
       <section id="conv" hidden>
-        <div class="conv-head"><span id="conv-title"></span><input id="conv-search" type="search" placeholder="찾기 (/)" spellcheck="false" autocomplete="off" /><span id="conv-count"></span><button id="btn-conv-close" title="닫기 (Esc)">✕</button></div>
+        <div class="conv-head"><span id="conv-title"></span><input id="conv-search" type="search" data-t-placeholder="conv.search" spellcheck="false" autocomplete="off" /><span id="conv-count"></span><button id="btn-conv-close" data-t-title="tip.close">✕</button></div>
         <div id="conv-body" tabindex="-1"></div>
       </section>
       <section id="help" hidden>
-        <div class="conv-head"><span>도움말</span><button id="btn-help-close" title="닫기 (Esc)">✕</button></div>
+        <div class="conv-head"><span data-t="help.title"></span><button id="btn-help-close" data-t-title="tip.close">✕</button></div>
         <div id="help-body" tabindex="-1"></div>
       </section>
-      <div id="caps" hidden>Caps Lock 켜짐</div>
+      <div id="caps" data-t="header.caps_lock" hidden></div>
       <section id="pip" hidden>
         <div id="pip-body"></div>
-        <button id="btn-pip-exit" title="원래대로 (t, Esc, 더블클릭)">⤢</button>
+        <button id="btn-pip-exit" data-t-title="tip.pip_exit">⤢</button>
       </section>
     </div>
     <script type="module" src="/src/main.ts"></script>

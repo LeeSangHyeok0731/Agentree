@@ -1,3 +1,4 @@
+import { t } from "./i18n";
 import type { Activity, HookCount, Node, TokenUsage } from "./types";
 
 /** "claude-opus-5-5" → "opus". 알파벳이 들어간 첫 조각을 쓴다. */
@@ -29,16 +30,16 @@ export function statusSymbol(n: Node): string {
 
 /** 상세 패널용 상태 이름. */
 export function statusLabel(n: Node): string {
-  if (n.waiting) return "입력 대기";
+  if (n.waiting) return t("status.waiting");
   switch (n.status) {
     case "Running":
-      return "실행 중";
+      return t("status.running");
     case "Done":
-      return "완료";
+      return t("status.done");
     case "Ended":
-      return "종료";
+      return t("status.ended");
     case "Unknown":
-      return "알 수 없음";
+      return t("status.unknown");
   }
 }
 
@@ -96,14 +97,21 @@ export function prLabel(url: string, title?: string): string {
 
 /** "API 기준 $15.38". 빠진 비용이 있으면 "API 기준 $15.38 이상" (core display::format_cost와 같음). */
 export function formatCost(c: { usd: number; partial: boolean }): string {
-  return `API 기준 $${(Math.round(c.usd * 100) / 100).toFixed(2)}${c.partial ? " 이상" : ""}`;
+  return t(c.partial ? "cost.partial" : "cost.exact", { usd: (Math.round(c.usd * 100) / 100).toFixed(2) });
 }
 
+/** 토큰 종류의 이름과 칸. 보여주는 순서다. */
+export const TOKEN_KEYS = [
+  ["tokens.input", "input"],
+  ["tokens.output", "output"],
+  ["tokens.cache_read", "cache_read"],
+  ["tokens.cache_write", "cache_creation"],
+] as const;
+
 /** 토큰 한 줄. 쓴 것이 없으면 null. core display::token_line과 같은 모양. */
-export function tokenLine(t: TokenUsage | undefined): string | null {
-  if (!t || (t.input === 0 && t.output === 0 && t.cache_read === 0 && t.cache_creation === 0)) return null;
-  const f = formatTokens;
-  return `입력 ${f(t.input)} · 출력 ${f(t.output)} · 캐시 읽기 ${f(t.cache_read)} · 캐시 쓰기 ${f(t.cache_creation)}`;
+export function tokenLine(u: TokenUsage | undefined): string | null {
+  if (!u || TOKEN_KEYS.every(([, k]) => u[k] === 0)) return null;
+  return TOKEN_KEYS.map(([label, k]) => `${t(label)} ${formatTokens(u[k])}`).join(" · ");
 }
 
 /** 묶음 하나에 보여주는 줄 수 (core SECTION_ROWS). */
@@ -131,10 +139,15 @@ export function activitySections(a: Activity | undefined): Section[] {
   );
   const hooks = Object.entries(a.hooks).map(([name, h]) => ({
     name,
-    bad: [h.failed > 0 ? `실패 ${h.failed}` : "", h.blocked > 0 ? `차단 ${h.blocked}` : ""].filter(Boolean).join(", "),
+    bad: [h.failed > 0 ? t("section.failed", { n: h.failed }) : "", h.blocked > 0 ? t("section.blocked", { n: h.blocked }) : ""].filter(Boolean).join(", "),
     count: h.ok + h.failed + h.blocked,
   }));
-  const all: [string, SectionRow[]][] = [["도구", counts(a.tools)], ["MCP", mcp], ["스킬", counts(a.skills)], ["훅", hooks]];
+  const all: [string, SectionRow[]][] = [
+    [t("section.tools"), counts(a.tools)],
+    [t("section.mcp"), mcp],
+    [t("section.skills"), counts(a.skills)],
+    [t("section.hooks"), hooks],
+  ];
   return all.filter(([, rows]) => rows.length > 0).map(([label, rows]) => section(label, rows));
 }
 
@@ -150,7 +163,7 @@ function section(label: string, rows: SectionRow[]): Section {
   const total = sum(rows);
   if (rows.length > SECTION_ROWS) {
     const rest = rows.splice(SECTION_ROWS - 1);
-    rows.push({ name: `그 밖 ${rest.length}종`, bad: "", count: sum(rest) });
+    rows.push({ name: t("section.rest", { n: rest.length }), bad: "", count: sum(rest) });
   }
   return { label, total, rows };
 }
@@ -162,7 +175,7 @@ export function projectName(n: Node): string | null {
 
 /** 대화 보기 제목에 쓸 노드 이름 (TUI node_title과 같음). */
 export function nodeTitle(n: Node): string {
-  if (n.kind === "Session") return n.title ?? "세션";
+  if (n.kind === "Session") return n.title ?? t("node.session");
   if (n.agent_type && n.description) return `${n.agent_type} — ${n.description}`;
-  return n.agent_type ?? n.description ?? "서브에이전트";
+  return n.agent_type ?? n.description ?? t("node.subagent");
 }

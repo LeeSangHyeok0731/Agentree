@@ -1,11 +1,17 @@
-import { PR_ROWS, activitySections, elapsedMs, formatCost, formatDuration, formatTokens, modelColor, nodeTitle, prLabel, projectName, shortModel, statusLabel, statusSymbol, tokenLine, versionedModel, type Section } from "./format";
+import { PR_ROWS, TOKEN_KEYS, activitySections, elapsedMs, formatCost, formatDuration, formatTokens, modelColor, nodeTitle, prLabel, projectName, shortModel, statusLabel, statusSymbol, tokenLine, versionedModel, type Section } from "./format";
+import { t, type Key } from "./i18n";
 import { ALL_PROJECTS, type Entry, type Node, type UpdateState } from "./types";
 import { barFraction, interval, sessionStats, timeRange, totalTokens, type SessionStats, type Span } from "./stats";
 import { BOX_H, BOX_W, layout, type Placed } from "./topdown";
-import { isFlashing, MODE_LABEL, rows, selectedNode, selectedSession, visibleForest, type Row, type View, shownPrs } from "./view";
+import { isFlashing, modeLabel, rows, selectedNode, selectedSession, visibleForest, type Row, type View, shownPrs } from "./view";
 
 export function esc(s: string): string {
   return s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+}
+
+/** HTML에 넣을 번역 문구. 번역과 값을 함께 이스케이프한다. */
+function tr(key: Key, args?: Record<string, string | number>): string {
+  return esc(t(key, args));
 }
 
 export function shortOf(n: Node): string {
@@ -57,8 +63,8 @@ function rowHtml(r: Row, v: View, now: number, range: Span | null = null): strin
     if (n.title) title += ` ${esc(n.title)}`;
   } else if (timeline) {
     // 타임라인은 이름 칸이 좁아 설명(없으면 역할) 하나만
-    const t = n.description ?? n.agent_type;
-    if (t) title += ` ${esc(t)}`;
+    const name = n.description ?? n.agent_type;
+    if (name) title += ` ${esc(name)}`;
   } else {
     if (n.agent_type) title += ` ${esc(n.agent_type)}`;
     if (n.description) title += ` <span class="desc">— ${esc(n.description)}</span>`;
@@ -79,9 +85,9 @@ export function treeHtml(v: View, now: number, all = false): string {
   if (list.length === 0) {
     const msg =
       v.snapshot.sessions.length === 0
-        ? all ? "켜져 있는 Claude Code가 없습니다. 실행하면 표시됩니다." : "이 폴더에서 실행된 Claude Code 세션이 없습니다."
-        : "실행 중인 세션이 없습니다. a 키를 누르면 전체 세션을 봅니다.";
-    return `<div class="empty">${msg}</div>`;
+        ? all ? "empty.all" : "empty.folder_none"
+        : "empty.active";
+    return `<div class="empty">${tr(msg)}</div>`;
   }
   if (v.mode === "topdown") return topdownHtml(v, now);
   let range: Span | null = null;
@@ -99,7 +105,7 @@ function boxHtml(b: Placed, v: View, now: number): string {
   const n = b.v.node;
   const short = shortOf(n);
   const project = projectName(n);
-  const name = n.kind === "Session" ? (project ? `${project} · ` : "") + (n.title ?? "세션") : (n.description ?? n.agent_type ?? "서브에이전트");
+  const name = n.kind === "Session" ? (project ? `${project} · ` : "") + (n.title ?? t("node.session")) : (n.description ?? n.agent_type ?? t("node.subagent"));
   const more = b.v.collapsed ? ` <span class="more">▸${b.v.hidden}</span>` : "";
   return (
     `<div class="box${v.selected === n.id ? " sel" : ""}" data-id="${esc(n.id)}" title="${esc(nodeTitle(n))}" ` +
@@ -131,7 +137,7 @@ export function summaryHtml(st: SessionStats): string {
             `<span class="mbar" style="width:${Math.max(4, (count / most) * 60).toFixed(0)}px"></span></span> ${count}`,
         )
         .join("  ")
-    : `<span class="dim">서브에이전트 없음</span>`;
+    : `<span class="dim">${tr("summary.no_subagents")}</span>`;
   const status = [`<span class="st-running">●</span> ${st.running}`];
   for (const [sym, count, cls] of [["✓", st.done, "st-done"], ["○", st.ended, "st-ended"], ["?", st.unknown, "st-unknown"]] as const) {
     if (count > 0) status.push(`<span class="${cls}">${sym}</span> ${count}`);
@@ -139,9 +145,9 @@ export function summaryHtml(st: SessionStats): string {
   const tokens = tokenLine(st.tokens);
   return (
     `<div class="summary">` +
-    `<div><span class="dim">에이전트</span> ${st.agents} <span class="dim">· 동시 최대</span> ${st.maxConcurrent} <span class="dim">· 깊이</span> ${st.maxDepth}</div>` +
+    `<div><span class="dim">${tr("summary.agents")}</span> ${st.agents} <span class="dim">· ${tr("summary.max_concurrent")}</span> ${st.maxConcurrent} <span class="dim">· ${tr("summary.depth")}</span> ${st.maxDepth}</div>` +
     `<div>${models}</div><div>${status.join("  ")}</div>` +
-    (tokens ? `<div class="tokens"><span class="dim">토큰</span> ${tokens}</div>` : "") +
+    (tokens ? `<div class="tokens"><span class="dim">${tr("tokens.title")}</span> ${esc(tokens)}</div>` : "") +
     `</div>`
   );
 }
@@ -166,48 +172,46 @@ function tokenTable(n: Node): string {
   if (tokenLine(all) === null) return "";
   const own = n.tokens;
   const withTotal = n.children.length > 0;
-  const rows = ([["입력", "input"], ["출력", "output"], ["캐시 읽기", "cache_read"], ["캐시 쓰기", "cache_creation"]] as const)
-    .map(([label, k]) => {
-      const mine = formatTokens(own?.[k] ?? 0);
-      return tableRow(label, withTotal ? [mine, formatTokens(all[k])] : [mine]);
-    })
-    .join("");
+  const rows = TOKEN_KEYS.map(([label, k]) => {
+    const mine = formatTokens(own?.[k] ?? 0);
+    return tableRow(t(label), withTotal ? [mine, formatTokens(all[k])] : [mine]);
+  }).join("");
   // 컨텍스트는 노드마다 따로인 값이라 합계 칸은 비운다
-  const context = n.context == null ? "" : tableRow("컨텍스트", withTotal ? [formatTokens(n.context), ""] : [formatTokens(n.context)]);
-  return `<div class="table">${tableRow("토큰", withTotal ? ["자신", "합계"] : [], "head")}${rows}${context}</div>`;
+  const context = n.context == null ? "" : tableRow(t("tokens.context"), withTotal ? [formatTokens(n.context), ""] : [formatTokens(n.context)]);
+  return `<div class="table">${tableRow(t("tokens.title"), withTotal ? [t("tokens.own"), t("tokens.total")] : [], "head")}${rows}${context}</div>`;
 }
 
 /** titles: PR 주소 → GitHub에서 읽은 제목. */
 export function detailHtml(v: View, now: number, titles: ReadonlyMap<string, string> = new Map()): string {
   const n = selectedNode(v);
   if (!n) return "";
-  const row = (label: string, value: string, cls = "") =>
-    `<div class="fact"><span class="label">${label}</span><span class="value ${cls}" title="${esc(value)}">` +
+  const row = (label: Key, value: string, cls = "") =>
+    `<div class="fact"><span class="label">${tr(label)}</span><span class="value ${cls}" title="${esc(value)}">` +
     `<bdi>${esc(value)}</bdi></span></div>`;
   const dash = (s: string | null) => s ?? "-";
-  const model = n.model ?? "알 수 없음";
+  const model = n.model ?? t("status.unknown");
   const rows: string[] = [];
   if (n.kind === "Session") {
-    rows.push(row("제목", dash(n.title)));
-    if (n.project) rows.push(row("폴더", n.project, "tail"));
-    rows.push(row("모델", model));
+    rows.push(row("detail.title", dash(n.title)));
+    if (n.project) rows.push(row("detail.folder", n.project, "tail"));
+    rows.push(row("detail.model", model));
     if (n.model_history.length > 1) {
-      rows.push(row("이력", n.model_history.map(versionedModel).join(" → "), "tail"));
+      rows.push(row("detail.history", n.model_history.map(versionedModel).join(" → "), "tail"));
     }
   } else {
-    rows.push(row("설명", dash(n.description)), row("역할", dash(n.agent_type)), row("모델", model));
+    rows.push(row("detail.description", dash(n.description)), row("detail.role", dash(n.agent_type)), row("detail.model", model));
   }
-  rows.push(row("상태", statusLabel(n) + (n.orphan ? " · 부모 불명" : "")));
+  rows.push(row("detail.status", statusLabel(n) + (n.orphan ? ` · ${t("status.orphan")}` : "")));
   const ms = elapsedMs(n, now);
-  rows.push(row("시간", ms === null ? "-" : formatDuration(ms)));
-  if (n.cost) rows.push(row("비용", formatCost(n.cost)));
+  rows.push(row("detail.time", ms === null ? "-" : formatDuration(ms)));
+  if (n.cost) rows.push(row("detail.cost", formatCost(n.cost)));
   const prs = n.prs ?? [];
   const foldable = prs.length > PR_ROWS;
   const open = v.prsOpen.has(n.id);
   if (foldable) {
     rows.push(
       `<div class="fact"><span class="label">PR</span><button id="btn-prs" class="value link" aria-expanded="${open}" ` +
-        `title="PR 목록 ${open ? "접기" : "펼치기"} (r)">${prs.length}개 ${open ? "▾" : "▸"}</button></div>`,
+        `title="${tr(open ? "tip.prs_open" : "tip.prs_closed")}">${tr("detail.prs", { n: prs.length })} ${open ? "▾" : "▸"}</button></div>`,
     );
   }
   for (const url of shownPrs(v)) {
@@ -219,33 +223,35 @@ export function detailHtml(v: View, now: number, titles: ReadonlyMap<string, str
         `<span class="value ${title === undefined ? "tail" : ""}"><bdi>${esc(prLabel(url, title))}</bdi></span><span class="go">↗</span></button></div>`,
     );
   }
-  rows.push(`<div class="tables">${tokenTable(n)}${activitySections(n.activity).map(sectionTable).join("")}</div>`);
-  rows.push(`<button id="btn-conv" class="conv">대화 보기 (Enter)</button>`);
-  return rows.join("");
+  return (
+    `<div class="facts">${rows.join("")}</div>` +
+    `<div class="tables">${tokenTable(n)}${activitySections(n.activity).map(sectionTable).join("")}</div>` +
+    `<button id="btn-conv" class="conv">${tr("detail.conversation")}</button>`
+  );
 }
 
 /** 폴더를 아직 고르지 않았을 때 트리 자리에 보이는 안내. */
 export function pickHtml(): string {
   return (
-    `<div class="empty">보여줄 폴더를 고르세요. Claude Code를 실행한 폴더를 고르면 그 세션들이 나타납니다.` +
-    `<br><br><button id="btn-pick">폴더 선택</button></div>`
+    `<div class="empty">${tr("pick.hint")}` +
+    `<br><br><button id="btn-pick">${tr("pick.button")}</button></div>`
   );
 }
 
 export function headerHtml(project: string, v: View, notify = false): string {
   const all = project === ALL_PROJECTS;
   const short = project.split(/[\\/]/).filter(Boolean).slice(-2).join("/");
-  const label = all ? "모든 프로젝트" : project === "" ? "폴더 선택" : short;
-  const tip = all ? "켜져 있는 모든 프로젝트 (o: 폴더 하나 고르기)" : project === "" ? "감시할 폴더 고르기 (o)" : `${project} (o: 다른 폴더)`;
+  const label = all ? t("header.all_short") : project === "" ? t("pick.button") : short;
+  const tip = all ? t("tip.all") : project === "" ? t("tip.pick") : t("tip.folder", { path: project });
   return (
     `<button id="btn-folder" class="folder" title="${esc(tip)}">📁 ${esc(label)}</button>` +
     `<span class="buttons">` +
-    `<button id="btn-mode" title="보기 바꾸기 (v)">${MODE_LABEL[v.mode]}</button>` +
-    `<button id="btn-active">${v.activeOnly ? "활성만" : "전체"}</button>` +
-    `<button id="btn-all" class="${all ? "on" : ""}" title="켜져 있는 모든 프로젝트 보기 (p)">🗂️</button>` +
-    `<button id="btn-pip" title="PiP: 작은 창에 상황만 보기 (t)">📌</button>` +
-    `<button id="btn-notify" class="${notify ? "on" : ""}" title="입력 대기 알림 (n)">🔔</button>` +
-    `<button id="btn-check" title="업데이트 확인">⟳</button>` +
+    `<button id="btn-mode" title="${tr("tip.view")}">${esc(modeLabel(v.mode))}</button>` +
+    `<button id="btn-active">${tr(v.activeOnly ? "filter.active" : "filter.all")}</button>` +
+    `<button id="btn-all" class="${all ? "on" : ""}" title="${tr("tip.show_all")}">🗂️</button>` +
+    `<button id="btn-pip" title="${tr("tip.pip")}">📌</button>` +
+    `<button id="btn-notify" class="${notify ? "on" : ""}" title="${tr("tip.notify")}">🔔</button>` +
+    `<button id="btn-check" title="${tr("tip.check_update")}">⟳</button>` +
     `</span>`
   );
 }
@@ -254,51 +260,51 @@ export function statusHtml(v: View, error = ""): string {
   const w = v.snapshot.warnings;
   const right = error
     ? `<span class="error" title="${esc(error)}">${esc(error)}</span>`
-    : `<span>${w > 0 ? `경고 ${w}` : ""}</span>`;
-  return `<button id="btn-help">? 도움말</button>${right}`;
+    : `<span>${w > 0 ? tr("footer.warnings", { n: w }) : ""}</span>`;
+  return `<button id="btn-help">${tr("help.hint")}</button>${right}`;
 }
 
 /** 도움말 화면에 보여줄 단축키. */
-const HELP: [string, [string, string][]][] = [
+const HELP: [Key, [string, Key][]][] = [
   [
-    "세션 목록",
+    "help.section_list",
     [
-      ["↑ ↓ (k j)", "위아래로 이동합니다."],
-      ["← → (h l)", "서브에이전트를 접거나 펼칩니다."],
-      ["Enter", "선택한 세션이나 서브에이전트의 대화를 봅니다."],
-      ["a", "실행 중인 것만 볼지 모두 볼지 바꿉니다."],
-      ["v", "트리, 나무, 타임라인, 요약 순서로 보기를 바꿉니다."],
-      ["o", "세션을 볼 폴더를 고릅니다."],
-      ["p", "이 폴더만 볼지 켜져 있는 모든 폴더를 볼지 바꿉니다."],
-      ["r", "상세 패널의 PR 목록을 펼치거나 접습니다."],
-      ["t", "실행 상황만 보여주는 작은 창(PiP)으로 바꿉니다."],
-      ["n", "세션이 입력을 기다리면 알려 주는 알림을 켜거나 끕니다."],
-      ["q", "Agentree를 종료합니다."],
+      ["↑ ↓ (k j)", "help.move"],
+      ["← → (h l)", "help.fold"],
+      ["Enter", "help.open"],
+      ["a", "help.active"],
+      ["v", "help.view"],
+      ["o", "help.folder"],
+      ["p", "help.projects"],
+      ["r", "help.prs"],
+      ["t", "help.pip"],
+      ["n", "help.notify"],
+      ["q", "help.quit"],
     ],
   ],
   [
-    "나무 보기",
+    "help.section_topdown",
     [
-      ["↑ ↓ (k j)", "부모나 자식으로 이동합니다."],
-      ["← → (h l)", "옆 상자로 이동합니다."],
-      ["Space", "선택한 상자의 서브에이전트를 접거나 펼칩니다."],
+      ["↑ ↓ (k j)", "help.topdown_move"],
+      ["← → (h l)", "help.topdown_beside"],
+      ["Space", "help.topdown_fold"],
     ],
   ],
   [
-    "대화 보기",
+    "help.section_conversation",
     [
-      ["/", "대화에서 글자를 찾습니다."],
-      ["Ctrl+F", "대화에서 글자를 찾습니다."],
-      ["n / Enter", "다음으로 찾은 곳으로 이동합니다."],
-      ["Shift+n", "이전으로 찾은 곳으로 이동합니다."],
-      ["q / Esc", "찾는 중이면 찾기를 지우고, 아니면 대화를 닫습니다."],
+      ["/", "help.find"],
+      ["Ctrl+F", "help.find"],
+      ["n / Enter", "help.next_match"],
+      ["Shift+n", "help.prev_match"],
+      ["q / Esc", "help.conversation_close"],
     ],
   ],
 ];
 
 export function helpHtml(): string {
   return HELP.map(
-    ([title, keys]) => `<h2>${esc(title)}</h2><dl>${keys.map(([k, d]) => `<dt>${esc(k)}</dt><dd>${esc(d)}</dd>`).join("")}</dl>`,
+    ([title, keys]) => `<h2>${tr(title)}</h2><dl>${keys.map(([k, d]) => `<dt>${esc(k)}</dt><dd>${tr(d)}</dd>`).join("")}</dl>`,
   ).join("");
 }
 
@@ -327,18 +333,18 @@ export function markHtml(text: string, query: string): string {
 
 /** 대화 보기 본문. entries가 문자열이면 읽지 못한 이유, null이면 읽는 중. */
 export function conversationHtml(entries: Entry[] | string | null, query = ""): string {
-  if (entries === null) return `<div class="empty">읽는 중…</div>`;
+  if (entries === null) return `<div class="empty">${tr("conv.loading")}</div>`;
   if (typeof entries === "string") return `<div class="empty error">${esc(entries)}</div>`;
-  if (entries.length === 0) return `<div class="empty">대화 내용이 없습니다.</div>`;
+  if (entries.length === 0) return `<div class="empty">${tr("conv.empty")}</div>`;
   const mark = (s: string) => markHtml(s, query);
-  const cut = `<div class="cut">… (잘림)</div>`;
+  const cut = `<div class="cut">${tr("conv.cut")}</div>`;
   return entries
     .map((e) => {
       const err = e.error ? " err" : "";
       switch (e.kind) {
         case "user":
         case "assistant": {
-          const who = e.kind === "user" ? "▶ 지시" : "◆ Claude";
+          const who = e.kind === "user" ? `▶ ${tr("conv.user")}` : "◆ Claude";
           return (
             `<div class="turn ${e.kind}"><div class="who">${who}<span class="at">${hhmmss(e.at)}</span></div>` +
             `<div class="text">${mark(e.text)}</div>${e.truncated ? cut : ""}</div>`
@@ -350,12 +356,12 @@ export function conversationHtml(entries: Entry[] | string | null, query = ""): 
             `<span class="input">${mark(e.text.split("\n")[0] ?? "")}</span></div>`
           );
         case "tool_result": {
-          const lines = (e.text || "(결과 없음)").split("\n");
+          const lines = (e.text || t("conv.no_result")).split("\n");
           const more = lines.length > RESULT_LINES || e.truncated;
           return `<div class="result${err}">${mark(lines.slice(0, RESULT_LINES).join("\n"))}${more ? cut : ""}</div>`;
         }
         case "hook":
-          return `<div class="hook err">⚠ 훅 ${mark(e.label)} ${mark(e.text.split("\n")[0] ?? "")}</div>`;
+          return `<div class="hook err">⚠ ${tr("conv.hook")} ${mark(e.label)} ${mark(e.text.split("\n")[0] ?? "")}</div>`;
         case "interrupt":
           return `<div class="hook err">⏹ ${mark(e.text)}</div>`;
         case "compact":
@@ -374,20 +380,20 @@ export function updateBarHtml(u: UpdateState): string {
     case "none":
       return "";
     case "available":
-      return `<span>새 버전 ${esc(u.version)}</span><button id="btn-update">업데이트</button>`;
+      return `<span>${tr("update.available", { version: u.version })}</span><button id="btn-update">${tr("update.button")}</button>`;
     case "downloading":
-      return `<span>내려받는 중${u.percent === null ? "…" : ` ${Math.floor(u.percent)}%`}</span>`;
+      return `<span>${u.percent === null ? tr("update.downloading") : tr("update.downloading_percent", { percent: Math.floor(u.percent) })}</span>`;
     case "installing":
-      return `<span>설치하는 중… 끝나면 다시 켜집니다</span>`;
+      return `<span>${tr("update.installing_app")}</span>`;
     case "error":
-      return `<span class="error" title="${esc(u.message)}">업데이트 실패: ${esc(u.message)}</span><button id="btn-update">다시 시도</button>`;
+      return `<span class="error" title="${esc(u.message)}">${tr("update.failed", { reason: u.message })}</span><button id="btn-update">${tr("update.retry")}</button>`;
     case "checking":
-      return `<span>업데이트 확인 중…</span>`;
+      return `<span>${tr("update.checking")}</span>`;
     case "latest":
-      return `<span>최신 버전입니다 (${esc(u.version)})</span>`;
+      return `<span>${tr("update.latest", { version: u.version })}</span>`;
     case "disabled":
-      return `<span>업데이트 확인을 꺼 두었습니다 (AGENTREE_NO_UPDATE)</span>`;
+      return `<span>${tr("update.disabled")}</span>`;
     case "check-error":
-      return `<span class="error" title="${esc(u.message)}">확인 실패: ${esc(u.message)}</span><button id="btn-recheck">다시 확인</button>`;
+      return `<span class="error" title="${esc(u.message)}">${tr("update.check_failed", { reason: u.message })}</span><button id="btn-recheck">${tr("update.check_again")}</button>`;
   }
 }

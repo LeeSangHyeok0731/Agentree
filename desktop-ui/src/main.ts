@@ -1,7 +1,8 @@
 import "./style.css";
 import { nodeTitle } from "./format";
+import { isLang, lang, setLang, t, type Key as TextKey } from "./i18n";
 import { conversationHtml, detailHtml, headerHtml, helpHtml, pickHtml, statusHtml, treeHtml, updateBarHtml } from "./render";
-import { SAMPLE_PROJECT, fakeTick, sampleConversation, sampleSnapshot, sampleTitles } from "./sample";
+import { SAMPLE_PROJECT, SAMPLE_VERSION, fakeTick, sampleConversation, sampleSnapshot, sampleTitles } from "./sample";
 import { applyEvents, classify } from "./patch";
 import { pipHtml } from "./pip";
 import { inside } from "./topdown";
@@ -30,7 +31,10 @@ let convSeq = 0;
 
 let view: View = newView({ sessions: [], warnings: 0 }, !new URLSearchParams(location.search).has("all"));
 let project = "";
-let error = "";
+/** 아래 줄에 보일 오류. 언어를 바꾸면 다시 쓰도록 문구 대신 만드는 함수를 둔다. */
+let error: (() => string) | null = null;
+/** 쓸 언어를 알았는지. 그 전에는 다른 언어가 잠깐 보이지 않게 아무것도 그리지 않는다. */
+let ready = false;
 let pip = false;
 /** 창을 바꾸는 중. 그동안 다시 누른 것은 무시한다. */
 let pipBusy = false;
@@ -69,6 +73,7 @@ function revealSelected(): void {
 }
 
 function draw(): void {
+  if (!ready) return;
   const now = Date.now();
   pipEl.hidden = !pip;
   if (pip) {
@@ -91,7 +96,7 @@ function draw(): void {
   setHtml(headerEl, headerHtml(project, view, notify));
   setHtml(updateEl, updateBarHtml(updState));
   setHtml(detailEl, detailHtml(view, now, prTitles));
-  setHtml(statusEl, statusHtml(view, error));
+  setHtml(statusEl, statusHtml(view, error?.()));
   void askTitles(now);
 }
 
@@ -115,16 +120,16 @@ async function pickFolder(): Promise<void> {
   const { open } = await import("@tauri-apps/plugin-dialog");
   const dir = await open({
     directory: true,
-    title: "Claude Code를 실행한 폴더 선택",
+    title: t("pick.dialog"),
     defaultPath: project === ALL_PROJECTS ? undefined : project || undefined,
   });
   if (typeof dir !== "string") return; // 취소
   const { invoke } = await import("@tauri-apps/api/core");
   try {
     await invoke("open_project", { path: dir });
-    error = "";
+    error = null;
   } catch (e) {
-    error = `폴더를 열지 못했습니다: ${String(e)}`;
+    error = () => t("error.open_folder", { reason: String(e) });
   }
   draw();
 }
@@ -135,11 +140,11 @@ async function toggleAll(): Promise<void> {
   const { invoke } = await import("@tauri-apps/api/core");
   try {
     const shown = await invoke<boolean>("show_all", { on: project !== ALL_PROJECTS });
-    error = "";
+    error = null;
     // 돌아갈 폴더가 없으면 고르게 한다
     if (!shown) await pickFolder();
   } catch (e) {
-    error = `프로젝트를 열지 못했습니다: ${String(e)}`;
+    error = () => t("error.open_projects", { reason: String(e) });
   }
   draw();
 }
@@ -160,7 +165,7 @@ function showHit(move: boolean): void {
   convBodyEl.querySelector("mark.cur")?.classList.remove("cur");
   marks[convHit]?.classList.add("cur");
   if (move) marks[convHit]?.scrollIntoView({ block: "center" });
-  convCountEl.textContent = convSearchEl.value === "" ? "" : marks.length ? `${convHit + 1}/${marks.length}` : "없음";
+  convCountEl.textContent = convSearchEl.value === "" ? "" : marks.length ? `${convHit + 1}/${marks.length}` : t("conv.no_match");
 }
 
 function drawConversation(): void {
@@ -175,7 +180,7 @@ async function openConversation(): Promise<void> {
   const seq = ++convSeq;
   const opened: NonNullable<typeof conv> = { project: selectedSession(view)?.project ?? project, id: n.id, entries: null };
   conv = opened;
-  convTitleEl.textContent = `대화 · ${nodeTitle(n)}`;
+  convTitleEl.textContent = t("conv.title", { title: nodeTitle(n) });
   convSearchEl.value = "";
   convHit = 0;
   drawConversation();
@@ -277,7 +282,7 @@ const LATEST_SHOWN_MS = 5000;
 async function checkUpdate(manual = false): Promise<void> {
   if (updState.kind === "downloading" || updState.kind === "installing" || updState.kind === "checking") return;
   if (!tauri) {
-    if (manual) showBriefly({ kind: "latest", version: "개발 화면" });
+    if (manual) showBriefly({ kind: "latest", version: SAMPLE_VERSION });
     return;
   }
   if (manual) {
@@ -364,10 +369,10 @@ async function togglePip(): Promise<void> {
       draw();
       if (tauri) await (await import("./pipWindow")).enterPip();
     }
-    error = "";
+    error = null;
   } catch (e) {
     pip = false;
-    error = `창을 바꾸지 못했습니다: ${e instanceof Error ? e.message : String(e)}`;
+    error = () => t("error.change_window", { reason: e instanceof Error ? e.message : String(e) });
   } finally {
     pipBusy = false;
   }
@@ -411,9 +416,9 @@ async function openPr(url: string): Promise<void> {
   const { invoke } = await import("@tauri-apps/api/core");
   try {
     await invoke("open_pr", { url });
-    error = "";
+    error = null;
   } catch (e) {
-    error = `PR을 열지 못했습니다: ${String(e)}`;
+    error = () => t("error.open_pr", { reason: String(e) });
   }
   draw();
 }
@@ -434,7 +439,14 @@ const KEYS: Record<string, Key> = {
   " ": "fold",
 };
 
-helpBodyEl.innerHTML = helpHtml();
+/** 매번 그리지 않는 문구(index.html, 도움말)를 지금 언어로 채운다. */
+function fillText(): void {
+  document.documentElement.lang = lang();
+  for (const e of document.querySelectorAll<HTMLElement>("[data-t]")) e.textContent = t(e.dataset.t as TextKey);
+  for (const e of document.querySelectorAll<HTMLElement>("[data-t-title]")) e.title = t(e.dataset.tTitle as TextKey);
+  convSearchEl.placeholder = t(convSearchEl.dataset.tPlaceholder as TextKey);
+  helpBodyEl.innerHTML = helpHtml();
+}
 
 function openHelp(): void {
   helpEl.hidden = false;
@@ -459,6 +471,7 @@ for (const type of ["keydown", "keyup", "mousemove", "mousedown"] as const) {
 }
 
 window.addEventListener("keydown", (e) => {
+  if (!ready) return;
   const pressed = shortcut(e.key);
   if (pip) {
     if (e.ctrlKey || e.metaKey || e.altKey) return;
@@ -606,10 +619,25 @@ pipEl.addEventListener("dblclick", (e) => {
 });
 el("btn-pip-exit").addEventListener("click", () => void togglePip());
 
-setInterval(draw, 1000);
-setInterval(() => void pollConversation(), 1000);
+/** 앱이 정한 언어(저장한 선택이나 컴퓨터의 언어). 읽지 못하면 영어를 쓴다. */
+async function appLanguage(): Promise<string> {
+  try {
+    const { invoke } = await import("@tauri-apps/api/core");
+    return await invoke<string>("get_language");
+  } catch {
+    return "en";
+  }
+}
 
 async function start(): Promise<void> {
+  if (tauri) {
+    const code = await appLanguage();
+    setLang(isLang(code) ? code : "en");
+  }
+  fillText();
+  ready = true;
+  setInterval(draw, 1000);
+  setInterval(() => void pollConversation(), 1000);
   if (tauri) {
     // 이벤트 등록을 먼저 해야 get_state와의 사이에 온 갱신을 놓치지 않는다.
     const { listen } = await import("@tauri-apps/api/event");

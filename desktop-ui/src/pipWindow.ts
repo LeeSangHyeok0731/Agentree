@@ -1,5 +1,6 @@
 import { LogicalSize, PhysicalPosition, PhysicalSize } from "@tauri-apps/api/dpi";
 import { availableMonitors, currentMonitor, getCurrentWindow, type Monitor } from "@tauri-apps/api/window";
+import { t } from "./i18n";
 import { centerRect, defaultRect, onScreen, parseRect, type Rect } from "./pip";
 
 const RECT_KEY = "pipRect";
@@ -97,7 +98,7 @@ async function restore(): Promise<void> {
 export async function enterPip(): Promise<void> {
   const w = getCurrentWindow();
   // macOS의 전체 화면에서는 제목 표시줄을 없앨 수 없고, 화면 전체가 PiP 자리로 저장된다
-  if (await w.isFullscreen()) throw new Error("전체 화면을 끝낸 뒤 다시 누르세요");
+  if (await w.isFullscreen()) throw new Error(t("error.fullscreen"));
   const maximized = await w.isMaximized();
   // 최대화를 풀어야 돌아갈 크기를 알 수 있다
   if (maximized) await w.unmaximize();

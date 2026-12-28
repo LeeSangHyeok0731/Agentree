@@ -1,4 +1,5 @@
 import { elapsedMs, formatDuration, modelColor, projectName, statusSymbol } from "./format";
+import { t } from "./i18n";
 import { esc, shortOf, statusClass } from "./render";
 import type { Snapshot } from "./types";
 import { newView, rows, visibleForest, type Row } from "./view";
@@ -22,7 +23,7 @@ function pipRow(r: Row, now: number): string {
   const n = r.v.node;
   const short = shortOf(n);
   const project = projectName(n);
-  const name = n.kind === "Session" ? (n.title ?? "세션") : (n.description ?? n.agent_type ?? "서브에이전트");
+  const name = n.kind === "Session" ? (n.title ?? t("node.session")) : (n.description ?? n.agent_type ?? t("node.subagent"));
   const ms = elapsedMs(n, now);
   return (
     `<div class="pip-row${n.waiting ? " waiting" : ""}"><span class="main">` +
@@ -36,7 +37,7 @@ function pipRow(r: Row, now: number): string {
 /** PiP 본문: 실행 중인 것만. 큰 창의 필터와 접힘은 따르지 않는다. */
 export function pipHtml(snapshot: Snapshot, now: number): string {
   const list = rows(visibleForest(newView(snapshot, true)));
-  if (list.length === 0) return `<div class="pip-empty">실행 중인 세션 없음</div>`;
+  if (list.length === 0) return `<div class="pip-empty">${esc(t("empty.pip"))}</div>`;
   return list.map((r) => pipRow(r, now)).join("");
 }
 

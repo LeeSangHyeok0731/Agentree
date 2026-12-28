@@ -1,4 +1,5 @@
 import { PR_ROWS } from "./format";
+import { t } from "./i18n";
 import type { Node, Snapshot, Update } from "./types";
 
 /** 새로 추가된 노드를 강조하는 시간. */
@@ -14,7 +15,10 @@ export type Key = "up" | "down" | "left" | "right" | "toggleActive" | "cycleView
 /** 트리 창의 보기 방식. v 키로 차례로 바꾼다. */
 export type Mode = "tree" | "topdown" | "timeline" | "summary";
 const NEXT_MODE: Record<Mode, Mode> = { tree: "topdown", topdown: "timeline", timeline: "summary", summary: "tree" };
-export const MODE_LABEL: Record<Mode, string> = { tree: "트리", topdown: "나무", timeline: "타임라인", summary: "요약" };
+
+export function modeLabel(mode: Mode): string {
+  return t(`view.${mode}`);
+}
 
 export interface View {
   snapshot: Snapshot;
