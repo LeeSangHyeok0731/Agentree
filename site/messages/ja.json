@@ -1,0 +1,217 @@
+{
+  "meta": {
+    "title": "Agentree · Claude Code のサブエージェントをリアルタイムのツリーで",
+    "description": "Claude Code のセッションとサブエージェントをリアルタイムのツリーで表示するツール。ターミナル画面と小さなデスクトップウィンドウを Windows と Linux で使えます。"
+  },
+  "language": {
+    "label": "言語"
+  },
+  "nav": {
+    "use": "使い方",
+    "try": "試す",
+    "faq": "質問",
+    "download": "ダウンロード"
+  },
+  "hero": {
+    "title": "Claude Code が起動した\nサブエージェントをツリーで",
+    "lead": "Claude Code は大きな仕事を分けてサブエージェントに任せ、そのサブエージェントがさらにサブエージェントを起動することもあります。ターミナルだけでは、今いくつ動いているのか、どれが4分たっても終わらないのかがよくわかりません。Agentree は Claude Code が残す記録を読み、その構造をリアルタイムのツリーで描きます。",
+    "sub": "ターミナル用の <code>agentree</code> コマンドと小さなデスクトップアプリが一緒にインストールされます。{mac, select, yes {Windows、Linux、macOS(実験的)に対応しています。macOS ではコマンドを別途リンクします。} other {Windows と Linux に対応しています。}}"
+  },
+  "cta": {
+    "windows": "Windows 用インストーラーを入手",
+    "linux": "Linux 用 .deb を入手",
+    "macos": "macOS 用 .dmg を入手 (実験的)",
+    "download": "ダウンロード",
+    "others": "ほかの OS 用のファイル",
+    "supported": "{mac, select, yes {Windows、Linux(x86_64)、macOS(実験的)に対応しています。} other {Windows と Linux(x86_64)に対応しています。macOS にはまだ対応していません。}}",
+    "releases": "GitHub Releases から入手できます。"
+  },
+  "term": {
+    "running": "実行中",
+    "done": "完了",
+    "ended": "終了",
+    "all": "すべて",
+    "tree": "ツリー",
+    "timeline": "タイムライン",
+    "summary": "概要",
+    "tools": "ツール",
+    "skills": "スキル",
+    "hooks": "フック",
+    "user": "指示",
+    "stats": "サブエージェント <b>{agents}</b> · 最大同時 <b>{peak}</b> · 深さ <b>{depth}</b>"
+  },
+  "sample": {
+    "login": "ログイン機能の追加",
+    "find": "関連ファイルの調査",
+    "plan": "作業手順の設計",
+    "draft": "下書きの作成",
+    "examples": "例の調査",
+    "tests": "テストの作成",
+    "review": "変更のレビュー",
+    "readme": "README の整理",
+    "docs": "文書構成の把握"
+  },
+  "talk": {
+    "loginAsk": "ログイン機能を追加して。メールアドレスとパスワードでログインし、セッションは Cookie で維持して。",
+    "loginStart": "まず関連ファイルを探し、作業手順を決めます。",
+    "loginBuilt": "実装が終わりました。テストの作成と変更のレビューを任せます。",
+    "findAsk": "ログインに関係するファイルを探して。ルーター、セッション処理、テストの場所を教えて。",
+    "findGrep": "Grep  \"session\" src/  → 14件",
+    "findAnswer": "関連ファイルは src/routes/auth.ts、src/auth/session.ts、test/auth.test.ts の3つです。セッションはまだメモリにだけ保存しています。",
+    "planAsk": "見つかったファイルをもとに、ログインを実装する手順を立てて。",
+    "planAnswer": "1) パスワードのハッシュ化 2) ログインのルート 3) Cookie セッション 4) テスト の順に進めます。",
+    "draftAsk": "計画の1〜3段階目のコードの下書きを書いて。",
+    "draftAnswer": "ハッシュ化とログインのルートの下書きを作りました。Cookie のオプションは確認が必要です。",
+    "examplesAsk": "Cookie セッションの設定例を探して。",
+    "examplesAnswer": "httpOnly、secure、sameSite=lax を一緒に使う例が多いです。",
+    "testsAsk": "ログインの成功と失敗、セッション期限切れのテストを書いて実行して。",
+    "testsRun": "Bash  npm test  → 2件失敗",
+    "testsAnswer": "失敗した2つのテストを直しています。",
+    "reviewAsk": "今回の変更をレビューし、セキュリティの問題があれば教えて。",
+    "reviewAnswer": "Cookie の設定を見ています。",
+    "readmeAsk": "README のインストールの部分を整理して。",
+    "readmeAnswer": "インストールの表を OS ごとに分けました。",
+    "docsAsk": "docs フォルダーの構成を教えて。",
+    "docsAnswer": "docs の下に設計文書が3つ、計画が9つあります。"
+  },
+  "demo": {
+    "label": "Agentree の画面デモ。タブか v キーで表示を切り替えます。",
+    "views": "表示",
+    "empty": "サブエージェントはまだありません",
+    "help": "↑↓ 移動  ←→ 折りたたみ/展開  Enter 会話  a すべて/実行中  v 表示  q 終了"
+  },
+  "scenes": {
+    "title": "使い方",
+    "prompt": "ログイン機能を追加して",
+    "working": "…作業中",
+    "login": "ログイン機能",
+    "draft": "下書き",
+    "example": "例",
+    "talk": "Enter → 指示 · 回答 · ツール呼び出し",
+    "side": "claude の隣に開いておく",
+    "sideText": "ターミナルを2つに分け、片方で <code>claude</code> に仕事を任せ、もう片方に <code>agentree</code> を開いておきます。Claude がサブエージェントを起動するとその分だけ行が増え、1つ終わるたびに ● が ✓ に変わります。",
+    "small": "ほかの作業をしながら小さなウィンドウで見る",
+    "smallText": "長い作業を任せてエディターやブラウザーに移るときは、デスクトップアプリが便利です。<kbd>t</kbd> を押すとタイトルバーのない小さなウィンドウになり、常に手前に表示されます。実行中のセッションとサブエージェントだけが表示され、終わったものは消えるので、画面の隅に置いて行が残っているかだけ見れば十分です。",
+    "after": "終わってから振り返る",
+    "afterText": "作業が終わったら <kbd>v</kbd> でタイムラインを開きます。Claude Code をもう閉じた場合は、<kbd>a</kbd> で過去のセッションも表示してから開きます。いくつが同時に動いたか、どのエージェントに時間がかかったかが棒の長さでわかります。気になる行で <kbd>Enter</kbd> を押すと、そのエージェントが受けた指示と回答、ツール呼び出しを順に読めます。"
+  },
+  "row": {
+    "title": "各行に表示されるもの",
+    "label": "1行の構成: 状態、モデル、エージェントの種類と担当した仕事、経過時間",
+    "status": "状態",
+    "model": "モデル",
+    "task": "エージェントの種類 — 担当した仕事",
+    "elapsed": "経過時間",
+    "marks": "状態の記号",
+    "done": "完了。結果が返ってきました。",
+    "ended": "終了。サブエージェントは Esc で止めたかセッションが終わったもの、セッションは Claude Code を閉じたものです。",
+    "unknown": "不明、または親が見つからない",
+    "detail": "詳細パネル",
+    "detailText": "選んだ行のモデル、状態、時間と、何を使ったかを表示します。<code>Bash</code> や <code>Read</code> などツールごとの呼び出し回数、MCP サーバーごとに呼び出したツール、使ったスキル、フックの実行と失敗・ブロックの回数までわかります。セッションで作った PR は題名で表示され、クリックすると(ターミナルでは <kbd>Ctrl</kbd>+クリック)ブラウザーで開きます。",
+    "talk": "会話",
+    "talkText": "<kbd>Enter</kbd> を押すと、そのセッションやサブエージェントの会話を最初から読めます。受けた指示、Claude の回答、ツール呼び出しと結果、失敗したフック、中断が順に表示されます。長いツールの結果は先頭だけ表示します。"
+  },
+  "download": {
+    "title": "ダウンロード",
+    "latest": "最新バージョン v{version}",
+    "notes": "変更点を見る",
+    "failed": "最新バージョンの情報を読み込めませんでした。ボタンは <releases>GitHub Releases</releases> につながります。",
+    "updates": "インストール後は、アプリと TUI が新しいバージョンを知らせます。更新ファイルは署名を確認してからインストールします。.deb でインストールした場合は、新しい .deb を自分でダウンロードしてインストールしてください。",
+    "copy": "コピー",
+    "copied": "コピーしました",
+    "mine": "このパソコン",
+    "windowsNote": "64ビット版 Windows",
+    "windowsButton": "インストーラーを入手",
+    "windowsRun": "ダウンロードしたファイルを実行します。管理者権限は必要ありません。「Windows によって PC が保護されました」と表示されたら、<b>詳細情報 → 実行</b> を押してください。コード署名証明書がないために出る警告です。",
+    "windowsTerminal": "<b>ターミナルを新しく開き</b>、Claude Code を使うフォルダーで <code>agentree</code> を実行します。インストール前に開いたターミナルは、変更後の PATH を認識しません。",
+    "windowsApp": "デスクトップアプリはスタート メニューの <b>Agentree</b> から起動します。",
+    "linuxNote": "Debian・Ubuntu 系、x86_64",
+    "linuxButton": ".deb を入手",
+    "linuxInstall": "ファイルをダウンロードしたフォルダーで、次のコマンドを使ってインストールします。",
+    "linuxInstallAny": "ダウンロードした .deb ファイルがあるフォルダーで <code>sudo apt install ./ファイル名.deb</code> を実行してインストールします。",
+    "linuxTerminal": "Claude Code を使うフォルダーで <code>agentree</code> を実行します。",
+    "linuxApp": "デスクトップアプリはアプリメニューの <b>Agentree</b> から起動します。",
+    "linuxOther": "ほかのディストリビューションでは <file>AppImage</file>({size})をダウンロードし、<code>chmod +x</code> をしてから実行してください。アプリだけが入っていて、<code>agentree</code> コマンドはありません。",
+    "macNote": "macOS 12.3 以降、Apple Silicon・Intel。実験的な対応のため、問題が起きることがあります。",
+    "macButton": ".dmg を入手",
+    "macDrag": "ダウンロードしたファイルを開き、Agentree を <b>Applications</b> にドラッグします。",
+    "macOpen": "Agentree を一度開きます。Apple の開発者証明書で署名していないため、最初は開きません。<b>システム設定 → プライバシーとセキュリティ → このまま開く</b> を押してください。",
+    "macTerminal": "<code>agentree</code> コマンドを使うには、アプリが開いたあとにターミナルで次のコマンドを実行してリンクします。",
+    "macNone": "まだ対応していません。",
+    "macNoneText": "今は Windows と Linux 用のファイルだけを作っています。",
+    "cli": "ターミナル(TUI)だけを使う",
+    "cliText": "アプリなしで <code>agentree</code> コマンドだけが必要なら、圧縮ファイルをダウンロードして展開し、中の実行ファイルを PATH の通ったフォルダーに置いてください。この方法でも TUI は自動で更新できます。{mac, select, yes {macOS で最初の実行がブロックされたら、アプリと同じようにシステム設定で許可してください。} other {}}",
+    "cliNone": "ターミナル(TUI)だけを使うには、<releases>GitHub Releases</releases> から圧縮ファイルをダウンロードしてください。"
+  },
+  "play": {
+    "title": "試してみる",
+    "intro": "下の画面は実際の TUI と同じキーで動きます。画面をクリックしてから矢印キーで行を選び、Enter でそのエージェントの会話を開いてみてください。表のキーを押しても動きます。行をクリックすると選択、ダブルクリックすると折りたたみや展開ができます(デスクトップアプリも同じです)。",
+    "label": "Agentree の操作デモ。矢印、a、v、Enter、Esc、q キーを使えます。",
+    "counts": "実行中 {running} · 終了済み {done}",
+    "hook": "{event} {n}回",
+    "hookFailed": "{event} {n}回 (失敗 {failed})",
+    "talk": "会話",
+    "help": "↑↓ 移動  ←→ 折りたたみ/展開  a すべて/実行中  v 表示  Enter 会話  q 最初に戻る",
+    "helpTalk": "Esc 閉じる  q 最初に戻る",
+    "hint": "クリックしてからキーを押してください",
+    "keys": {
+      "move": "移動 (j k)",
+      "fold": "折りたたみ / 展開 (h l)",
+      "all": "実行中のみ / すべて",
+      "view": "ツリー → タイムライン → 概要",
+      "talk": "会話を開く / 閉じる",
+      "quit": "終了 (デモでは最初に戻る)",
+      "language": "言語を選ぶ",
+      "desktop": "フォルダーを選ぶ / PiP (デスクトップ)",
+      "update": "更新の確認 / インストール (TUI)"
+    }
+  },
+  "faq": {
+    "title": "よくある質問",
+    "mac": {
+      "q": "macOS でも使えますか?",
+      "a": "macOS 12.3 以降に実験的に対応しています。Apple の開発者証明書で署名していないため、最初の一度だけ <b>システム設定 → プライバシーとセキュリティ → このまま開く</b> で許可する必要があります。インストール方法は<download>ダウンロード</download>にあります。",
+      "none": "まだ使えません。今は Windows と Linux(x86_64)用のファイルだけを作っています。"
+    },
+    "smartscreen": {
+      "q": "インストール時に「Windows によって PC が保護されました」と表示されます。",
+      "a": "コード署名証明書を使っていないため、Windows SmartScreen が出す警告です。<b>詳細情報 → 実行</b> を押すとインストールが進みます。インストール後にダウンロードする更新ファイルは、Agentree が独自に署名を確認します。"
+    },
+    "path": {
+      "q": "<code>agentree: command not found</code> と表示されます。",
+      "a": "インストール前に開いたターミナルが、変更後の PATH を認識していません。ターミナルを新しく開いてください。VS Code のようにターミナルを内蔵したプログラムなら、そのプログラムを再起動してください。{mac, select, yes {macOS では<download>ダウンロード</download>にあるコマンドで <code>agentree</code> をリンクする必要があります。} other {}}"
+    },
+    "empty": {
+      "q": "「セッションはありません」としか表示されません。",
+      "a": "Agentree は Claude Code を実行したフォルダーそのものを基準にセッションを探します。サブフォルダーで Claude Code を実行した場合は、そのサブフォルダーを選んでください。初期画面では実行中のセッションだけを表示するので、<kbd>a</kbd> を押して過去のセッションを見ることもできます。"
+    },
+    "running": {
+      "q": "実行中かどうかはどう判断していますか?",
+      "a": "セッションは、Claude Code が <code>~/.claude/sessions</code> に残す情報を使い、そのプロセスがまだ動いているかを確認します。そのため入力を待っているセッションも ● のままで、Claude Code を閉じると2秒以内に ○ に変わります。サブエージェントは結果が返ると ✓、Esc で止めたかセッションが終わると ○ になります。"
+    },
+    "privacy": {
+      "q": "会話の内容が外部に送られますか?",
+      "a": "いいえ。Agentree は Claude Code がこのパソコンの <code>~/.claude</code> に残す記録を読むだけで、変更したりどこかに送ったりはしません。インターネットに接続するのは、GitHub で新しいバージョンを確認してダウンロードするときと、詳細パネルに表示する PR の題名を読むときだけです。PR の題名はこのパソコンでログイン済みの GitHub CLI(<code>gh</code>)で読み、送るのは PR のアドレスだけです。"
+    },
+    "language": {
+      "q": "表示言語はどう変えますか?",
+      "a": "デスクトップアプリは上部の 🌐 ボタンか <kbd>g</kbd>、ターミナルは <kbd>g</kbd> を押して選びます。한국어、English、日本語、简体中文、Español、Français、Deutsch に対応し、更新しても選んだ言語はそのままです。",
+      "first": "Windows では、初めてインストールするときに言語を尋ねます。macOS、Linux、CLI の圧縮ファイルでは、最初はパソコンの言語で起動し、対応していない言語なら英語で起動します。",
+      "once": "ターミナルで一度だけ別の言語にするには、<code>agentree --lang en</code> のように実行してください。コードは <code>ko</code>、<code>en</code>、<code>ja</code>、<code>zh-CN</code>、<code>es</code>、<code>fr</code>、<code>de</code> です。"
+    },
+    "update": {
+      "q": "更新はどう行われますか? オフにできますか?",
+      "a": "デスクトップアプリは起動時に、TUI は開いている間6時間ごとに新しいバージョンを確認します。新しいバージョンがあると、アプリはウィンドウの上部にバーを、TUI は一番下の行に通知を出します。バーをクリックするか TUI で <kbd>u</kbd> を押すと、署名を確認したファイルに置き換えてから再起動します。すぐに確認するには、アプリの ⟳ ボタンか TUI の <kbd>c</kbd> を押してください。",
+      "macos": "macOS でアプリに入っている <code>agentree</code> をリンクから実行すると、TUI は通知だけを出します。アプリを更新すると一緒に変わります。macOS でのアプリの更新はまだ実際に確認できていないので、うまくいかないときは新しい .dmg をダウンロードしてアプリを置き換えてください。",
+      "manual": ".deb でインストールした場合は自動で更新されないので、新しい .deb をダウンロードしてもう一度インストールしてください。確認をオフにするには、環境変数 <code>AGENTREE_NO_UPDATE=1</code> を設定します。0.2.0 以前を使っている場合は、一度だけ新しいバージョンを自分でインストールする必要があります。"
+    },
+    "remove": {
+      "q": "削除するにはどうしますか?",
+      "a": "Windows では <b>設定 → アプリ</b> で Agentree をアンインストールします。PATH に追加した項目も一緒に消えます。.deb でインストールした場合は <code>sudo apt remove agentree</code> を実行し、AppImage と CLI の圧縮ファイルはファイルを削除するだけです。{mac, select, yes {macOS では「アプリケーション」(Applications)から Agentree.app を削除し、コマンドをリンクした場合は <code>sudo rm /usr/local/bin/agentree</code> を実行します。} other {}}"
+    }
+  },
+  "footer": {
+    "official": "Agentree は Anthropic が作った公式ツールではありません。",
+    "notes": "リリースノート"
+  }
+}

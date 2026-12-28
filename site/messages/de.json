@@ -1,0 +1,217 @@
+{
+  "meta": {
+    "title": "Agentree · Subagents von Claude Code als Live-Baum",
+    "description": "Ein Tool, das Sitzungen und Subagents von Claude Code als Live-Baum zeigt. Im Terminal und in einem kleinen Desktopfenster, unter Windows und Linux."
+  },
+  "language": {
+    "label": "Sprache"
+  },
+  "nav": {
+    "use": "Verwendung",
+    "try": "Ausprobieren",
+    "faq": "Fragen",
+    "download": "Download"
+  },
+  "hero": {
+    "title": "Die Subagents von\nClaude Code als Baum",
+    "lead": "Claude Code verteilt große Aufgaben auf Subagents, und diese starten manchmal weitere Subagents. Im Terminal allein ist schwer zu erkennen, wie viele gerade laufen oder welcher nach vier Minuten noch nicht fertig ist. Agentree liest die Protokolle, die Claude Code hinterlässt, und zeichnet diese Struktur als Live-Baum.",
+    "sub": "Der Terminalbefehl <code>agentree</code> und eine kleine Desktop-App werden zusammen installiert. {mac, select, yes {Unterstützt werden Windows, Linux und macOS (experimentell). Unter macOS wird der Befehl separat verknüpft.} other {Unterstützt werden Windows und Linux.}}"
+  },
+  "cta": {
+    "windows": "Für Windows herunterladen",
+    "linux": ".deb für Linux herunterladen",
+    "macos": ".dmg für macOS herunterladen (experimentell)",
+    "download": "Download",
+    "others": "Dateien für andere Systeme",
+    "supported": "{mac, select, yes {Läuft unter Windows, Linux (x86_64) und macOS (experimentell).} other {Läuft unter Windows und Linux (x86_64). macOS wird noch nicht unterstützt.}}",
+    "releases": "Erhältlich bei GitHub Releases."
+  },
+  "term": {
+    "running": "Läuft",
+    "done": "Fertig",
+    "ended": "Beendet",
+    "all": "Alle",
+    "tree": "Baum",
+    "timeline": "Zeitleiste",
+    "summary": "Übersicht",
+    "tools": "Tools",
+    "skills": "Skills",
+    "hooks": "Hooks",
+    "user": "Eingabe",
+    "stats": "Subagents <b>{agents}</b> · Max. parallel <b>{peak}</b> · Tiefe <b>{depth}</b>"
+  },
+  "sample": {
+    "login": "Anmeldung hinzufügen",
+    "find": "Dateien suchen",
+    "plan": "Schritte planen",
+    "draft": "Entwurf schreiben",
+    "examples": "Beispiele suchen",
+    "tests": "Tests schreiben",
+    "review": "Änderungen prüfen",
+    "readme": "README aufräumen",
+    "docs": "Dokumente sichten"
+  },
+  "talk": {
+    "loginAsk": "Füge eine Anmeldung hinzu. Mit E-Mail und Passwort, und die Sitzung soll per Cookie erhalten bleiben.",
+    "loginStart": "Ich suche zuerst die passenden Dateien und plane dann die Schritte.",
+    "loginBuilt": "Die Umsetzung ist fertig. Tests und Prüfung der Änderungen gebe ich weiter.",
+    "findAsk": "Suche die Dateien zur Anmeldung. Sag mir, wo Router, Sitzungsverwaltung und Tests liegen.",
+    "findGrep": "Grep  \"session\" src/  → 14 Treffer",
+    "findAnswer": "Es gibt drei passende Dateien: src/routes/auth.ts, src/auth/session.ts und test/auth.test.ts. Sitzungen werden bisher nur im Speicher gehalten.",
+    "planAsk": "Plane anhand der gefundenen Dateien die Reihenfolge für die Anmeldung.",
+    "planAnswer": "Die Reihenfolge: 1) Passwort-Hash 2) Anmelderoute 3) Cookie-Sitzung 4) Tests.",
+    "draftAsk": "Schreibe einen Codeentwurf für die Schritte 1 bis 3 des Plans.",
+    "draftAnswer": "Hash und Anmelderoute sind entworfen. Die Cookie-Optionen müssen noch geprüft werden.",
+    "examplesAsk": "Suche Beispiele für die Einrichtung von Cookie-Sitzungen.",
+    "examplesAnswer": "Viele Beispiele verwenden httpOnly, secure und sameSite=lax zusammen.",
+    "testsAsk": "Schreibe Tests für erfolgreiche und fehlgeschlagene Anmeldung und abgelaufene Sitzungen und führe sie aus.",
+    "testsRun": "Bash  npm test  → 2 fehlgeschlagen",
+    "testsAnswer": "Ich behebe gerade die zwei fehlgeschlagenen Tests.",
+    "reviewAsk": "Prüfe diese Änderungen und melde mir Sicherheitsprobleme.",
+    "reviewAnswer": "Ich sehe mir gerade die Cookie-Einstellungen an.",
+    "readmeAsk": "Räume den Installationsteil der README auf.",
+    "readmeAnswer": "Ich habe die Installationstabelle nach Betriebssystem aufgeteilt.",
+    "docsAsk": "Sag mir, wie der Ordner docs aufgebaut ist.",
+    "docsAnswer": "In docs liegen 3 Entwurfsdokumente und 9 Pläne."
+  },
+  "demo": {
+    "label": "Demo der Agentree-Anzeige. Die Ansicht wechselt mit den Tabs oder der Taste v.",
+    "views": "Ansicht",
+    "empty": "Noch keine Subagents",
+    "help": "↑↓ Bewegen  ←→ Ein-/ausklappen  Enter Gespräch  a Alle/aktive  v Ansicht  q Beenden"
+  },
+  "scenes": {
+    "title": "So wird es verwendet",
+    "prompt": "Anmeldung hinzufügen",
+    "working": "…arbeitet",
+    "login": "Anmeldung",
+    "draft": "Entwurf",
+    "example": "Muster",
+    "talk": "Enter → Auftrag · Antworten · Tools",
+    "side": "Neben claude geöffnet lassen",
+    "sideText": "Teilen Sie das Terminal: Auf der einen Seite arbeitet <code>claude</code>, auf der anderen bleibt <code>agentree</code> geöffnet. Für jeden Subagent, den Claude startet, kommt eine Zeile hinzu, und sobald einer fertig ist, wird ● zu ✓.",
+    "small": "Nebenbei in einem kleinen Fenster",
+    "smallText": "Wenn eine lange Aufgabe läuft und Sie zum Editor oder Browser wechseln, ist die Desktop-App praktisch. Mit <kbd>t</kbd> wird sie zu einem kleinen Fenster ohne Titelleiste, das immer im Vordergrund bleibt. Es zeigt nur laufende Sitzungen und Subagents, Fertiges verschwindet. So genügt ein Blick in die Ecke, ob noch Zeilen übrig sind.",
+    "after": "Nach dem Ende zurückblicken",
+    "afterText": "Nach dem Ende öffnet <kbd>v</kbd> die Zeitleiste. Ist Claude Code schon geschlossen, blenden Sie vorher mit <kbd>a</kbd> auch vergangene Sitzungen ein. Die Länge der Balken zeigt, wie viele Agenten gleichzeitig liefen und welcher lange gebraucht hat. Mit <kbd>Enter</kbd> lesen Sie in einer Zeile der Reihe nach Auftrag, Antworten und Toolaufrufe dieses Agenten."
+  },
+  "row": {
+    "title": "Was jede Zeile zeigt",
+    "label": "Aufbau einer Zeile: Status, Modell, Agententyp und Aufgabe, verstrichene Zeit",
+    "status": "Status",
+    "model": "Modell",
+    "task": "Agententyp — Aufgabe",
+    "elapsed": "Dauer",
+    "marks": "Statussymbole",
+    "done": "Fertig. Das Ergebnis ist da.",
+    "ended": "Beendet. Ein Subagent wurde mit Esc gestoppt oder seine Sitzung ist zu Ende; bei einer Sitzung wurde Claude Code geschlossen.",
+    "unknown": "Unbekannt, oder der Ursprung wurde nicht gefunden",
+    "detail": "Detailbereich",
+    "detailText": "Zeigt Modell, Status und Dauer der gewählten Zeile und was verwendet wurde: die Zahl der Aufrufe je Tool wie <code>Bash</code> oder <code>Read</code>, die aufgerufenen Tools je MCP-Server, die verwendeten Skills und wie oft Hooks liefen, fehlschlugen oder blockierten. In der Sitzung erstellte PRs erscheinen mit ihrem Titel; ein Klick (im Terminal <kbd>Ctrl</kbd>+Klick) öffnet sie im Browser.",
+    "talk": "Gespräch",
+    "talkText": "Mit <kbd>Enter</kbd> lesen Sie das Gespräch der Sitzung oder des Subagents von Anfang an. Auftrag, Antworten von Claude, Toolaufrufe und Ergebnisse, fehlgeschlagene Hooks und Abbrüche erscheinen der Reihe nach. Von langen Toolergebnissen wird nur der Anfang gezeigt."
+  },
+  "download": {
+    "title": "Download",
+    "latest": "Neueste Version v{version}",
+    "notes": "Änderungen ansehen",
+    "failed": "Die neueste Version konnte nicht geladen werden. Die Schaltflächen führen zu <releases>GitHub Releases</releases>.",
+    "updates": "Nach der Installation melden App und TUI neue Versionen. Updatedateien werden erst nach Prüfung ihrer Signatur installiert. Wenn Sie das .deb installiert haben, laden Sie das neue .deb selbst herunter und installieren es.",
+    "copy": "Kopieren",
+    "copied": "Kopiert",
+    "mine": "Ihr Computer",
+    "windowsNote": "64-Bit-Windows",
+    "windowsButton": "Installer herunterladen",
+    "windowsRun": "Führen Sie die heruntergeladene Datei aus. Administratorrechte sind nicht nötig. Erscheint „Der Computer wurde durch Windows geschützt“, klicken Sie auf <b>Weitere Informationen → Trotzdem ausführen</b>. Die Warnung erscheint, weil es kein Codesignaturzertifikat gibt.",
+    "windowsTerminal": "<b>Öffnen Sie ein neues Terminal</b> und führen Sie <code>agentree</code> in dem Ordner aus, in dem Sie Claude Code verwenden. Vor der Installation geöffnete Terminals kennen den neuen PATH nicht.",
+    "windowsApp": "Die Desktop-App starten Sie über <b>Agentree</b> im Startmenü.",
+    "linuxNote": "Debian, Ubuntu und verwandte, x86_64",
+    "linuxButton": ".deb herunterladen",
+    "linuxInstall": "Installieren Sie die Datei im Downloadordner mit diesem Befehl.",
+    "linuxInstallAny": "Installieren Sie im Ordner der heruntergeladenen .deb-Datei mit <code>sudo apt install ./datei.deb</code>.",
+    "linuxTerminal": "Führen Sie <code>agentree</code> in dem Ordner aus, in dem Sie Claude Code verwenden.",
+    "linuxApp": "Die Desktop-App starten Sie über <b>Agentree</b> im Anwendungsmenü.",
+    "linuxOther": "Auf anderen Distributionen laden Sie das <file>AppImage</file> ({size}) herunter, setzen <code>chmod +x</code> und starten es. Es enthält nur die App, nicht den Befehl <code>agentree</code>.",
+    "macNote": "macOS 12.3 oder neuer, Apple Silicon und Intel. Die Unterstützung ist experimentell, Probleme sind möglich.",
+    "macButton": ".dmg herunterladen",
+    "macDrag": "Öffnen Sie die heruntergeladene Datei und ziehen Sie Agentree auf <b>Applications</b>.",
+    "macOpen": "Öffnen Sie Agentree einmal. Die App ist nicht mit einem Apple-Entwicklerzertifikat signiert und öffnet sich deshalb zunächst nicht. Klicken Sie auf <b>Systemeinstellungen → Datenschutz & Sicherheit → Dennoch öffnen</b>.",
+    "macTerminal": "Um den Befehl <code>agentree</code> zu verwenden, verknüpfen Sie ihn im Terminal mit diesem Befehl, nachdem sich die App geöffnet hat.",
+    "macNone": "Wird noch nicht unterstützt.",
+    "macNoneText": "Derzeit gibt es nur Dateien für Windows und Linux.",
+    "cli": "Nur Terminal (TUI)",
+    "cliText": "Wenn Sie nur den Befehl <code>agentree</code> ohne die App brauchen, laden Sie das Archiv herunter, entpacken es und legen die ausführbare Datei in einen Ordner im PATH. Auch so installiert aktualisiert sich die TUI selbst.{mac, select, yes { Blockiert macOS den ersten Start, erlauben Sie ihn wie bei der App in den Systemeinstellungen.} other {}}",
+    "cliNone": "Für das Terminal (TUI) allein laden Sie das Archiv von <releases>GitHub Releases</releases> herunter."
+  },
+  "play": {
+    "title": "Selbst ausprobieren",
+    "intro": "Die Anzeige unten reagiert auf dieselben Tasten wie die echte TUI. Klicken Sie hinein, wählen Sie mit den Pfeiltasten eine Zeile und öffnen Sie mit Enter das Gespräch dieses Agenten. Sie können auch die Tasten in der Tabelle anklicken. Ein Klick wählt eine Zeile, ein Doppelklick klappt sie ein oder aus (wie in der Desktop-App).",
+    "label": "Interaktive Agentree-Demo. Verfügbare Tasten: Pfeiltasten, a, v, Enter, Esc und q.",
+    "counts": "Laufend {running} · Abgeschlossen {done}",
+    "hook": "{event} ×{n}",
+    "hookFailed": "{event} ×{n} (Fehler {failed})",
+    "talk": "Gespräch",
+    "help": "↑↓ Bewegen  ←→ Ein-/ausklappen  a Alle/aktive  v Ansicht  Enter Gespräch  q Von vorn",
+    "helpTalk": "Esc Schließen  q Von vorn",
+    "hint": "Klicken, dann eine Taste drücken",
+    "keys": {
+      "move": "Bewegen (j k)",
+      "fold": "Ein- / ausklappen (h l)",
+      "all": "Nur laufende / alle",
+      "view": "Baum → Zeitleiste → Übersicht",
+      "talk": "Gespräch öffnen / schließen",
+      "quit": "Beenden (hier: von vorn)",
+      "language": "Sprache wählen",
+      "desktop": "Ordner wählen / PiP (Desktop)",
+      "update": "Updates suchen / installieren (TUI)"
+    }
+  },
+  "faq": {
+    "title": "Häufige Fragen",
+    "mac": {
+      "q": "Läuft es unter macOS?",
+      "a": "macOS 12.3 und neuer wird experimentell unterstützt. Die App ist nicht mit einem Apple-Entwicklerzertifikat signiert und muss deshalb einmal über <b>Systemeinstellungen → Datenschutz & Sicherheit → Dennoch öffnen</b> erlaubt werden. Die Schritte stehen unter <download>Download</download>.",
+      "none": "Noch nicht. Derzeit gibt es nur Dateien für Windows und Linux (x86_64)."
+    },
+    "smartscreen": {
+      "q": "Beim Installieren erscheint „Der Computer wurde durch Windows geschützt“.",
+      "a": "Das ist eine Warnung von Windows SmartScreen, weil kein Codesignaturzertifikat verwendet wird. Mit <b>Weitere Informationen → Trotzdem ausführen</b> geht die Installation weiter. Bei Updates, die nach der Installation geladen werden, prüft Agentree die Signatur selbst."
+    },
+    "path": {
+      "q": "Es erscheint <code>agentree: command not found</code>.",
+      "a": "Das Terminal war schon vor der Installation geöffnet und kennt den neuen PATH nicht. Öffnen Sie ein neues Terminal. Gehört das Terminal zu einem anderen Programm wie VS Code, starten Sie dieses Programm neu.{mac, select, yes { Unter macOS müssen Sie <code>agentree</code> mit dem Befehl unter <download>Download</download> verknüpfen.} other {}}"
+    },
+    "empty": {
+      "q": "Es heißt nur, dass keine Sitzungen da sind.",
+      "a": "Agentree sucht Sitzungen genau in dem Ordner, in dem Claude Code ausgeführt wurde. Lief Claude Code in einem Unterordner, wählen Sie diesen Unterordner. Standardmäßig werden nur laufende Sitzungen gezeigt; mit <kbd>a</kbd> sehen Sie auch vergangene."
+    },
+    "running": {
+      "q": "Woran erkennt Agentree, was läuft?",
+      "a": "Bei Sitzungen prüft es anhand der Angaben, die Claude Code in <code>~/.claude/sessions</code> hinterlässt, ob der Prozess noch lebt. Deshalb bleibt auch eine Sitzung, die auf Ihre Eingabe wartet, bei ● und wechselt innerhalb von 2 Sekunden zu ○, wenn Claude Code geschlossen wird. Ein Subagent wird zu ✓, wenn sein Ergebnis da ist, und zu ○, wenn er mit Esc gestoppt wurde oder die Sitzung zu Ende ist."
+    },
+    "privacy": {
+      "q": "Verlassen meine Gespräche den Computer?",
+      "a": "Nein. Agentree liest nur die Protokolle, die Claude Code auf diesem Computer unter <code>~/.claude</code> hinterlässt. Es ändert sie nicht und sendet sie nirgendwohin. Eine Internetverbindung gibt es nur, um neue Versionen auf GitHub zu suchen und herunterzuladen und um die Titel der PRs im Detailbereich zu lesen. PR-Titel werden mit der auf diesem Computer angemeldeten GitHub CLI (<code>gh</code>) gelesen; gesendet wird dabei nur die Adresse des PR."
+    },
+    "language": {
+      "q": "Wie ändere ich die Anzeigesprache?",
+      "a": "In der Desktop-App mit der Schaltfläche 🌐 oben oder mit <kbd>g</kbd>, im Terminal mit <kbd>g</kbd>. Verfügbar sind 한국어, English, 日本語, 简体中文, Español, Français und Deutsch, und Updates behalten Ihre Auswahl bei.",
+      "first": "Unter Windows fragt der Installer bei der ersten Installation nach der Sprache. Unter macOS, unter Linux und mit den CLI-Archiven startet Agentree in der Sprache des Computers, oder auf Englisch, wenn diese nicht verfügbar ist.",
+      "once": "Um im Terminal nur einmal eine andere Sprache zu verwenden, starten Sie zum Beispiel <code>agentree --lang en</code>. Die Codes sind <code>ko</code>, <code>en</code>, <code>ja</code>, <code>zh-CN</code>, <code>es</code>, <code>fr</code> und <code>de</code>."
+    },
+    "update": {
+      "q": "Wie funktionieren Updates? Kann ich sie abschalten?",
+      "a": "Die Desktop-App sucht beim Start nach einer neuen Version, die TUI alle 6 Stunden, solange sie geöffnet ist. Gibt es eine, zeigt die App oben im Fenster eine Leiste und die TUI einen Hinweis in der untersten Zeile. Ein Klick auf die Leiste oder <kbd>u</kbd> in der TUI wechselt zu einer Datei mit geprüfter Signatur und startet neu. Sofort prüfen Sie mit der Schaltfläche ⟳ in der App oder mit <kbd>c</kbd> in der TUI.",
+      "macos": "Wird unter macOS das in der App enthaltene <code>agentree</code> über einen Link gestartet, zeigt die TUI nur einen Hinweis. Es wird zusammen mit der App aktualisiert. Das Update der App unter macOS wurde noch nicht in der Praxis geprüft. Falls es nicht klappt, laden Sie das neue .dmg herunter und ersetzen die App.",
+      "manual": "Ein installiertes .deb aktualisiert sich nicht selbst; laden Sie das neue .deb herunter und installieren Sie es. Um die Suche abzuschalten, setzen Sie die Umgebungsvariable <code>AGENTREE_NO_UPDATE=1</code>. Bei Version 0.2.0 oder älter müssen Sie einmal selbst eine neue Version installieren."
+    },
+    "remove": {
+      "q": "Wie entferne ich es?",
+      "a": "Unter Windows deinstallieren Sie Agentree unter <b>Einstellungen → Apps</b>. Der Eintrag im PATH wird ebenfalls entfernt. Beim .deb führen Sie <code>sudo apt remove agentree</code> aus; bei AppImage und CLI-Archiven löschen Sie einfach die Dateien.{mac, select, yes { Unter macOS löschen Sie Agentree.app aus „Programme“ (Applications) und führen, falls der Befehl verknüpft ist, <code>sudo rm /usr/local/bin/agentree</code> aus.} other {}}"
+    }
+  },
+  "footer": {
+    "official": "Agentree ist kein offizielles Tool von Anthropic.",
+    "notes": "Versionshinweise"
+  }
+}

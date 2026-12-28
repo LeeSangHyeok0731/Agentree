@@ -1,0 +1,217 @@
+{
+  "meta": {
+    "title": "Agentree · 以实时树形查看 Claude Code 子智能体",
+    "description": "以实时树形显示 Claude Code 会话和子智能体的工具。可在 Windows 和 Linux 上使用终端界面和小巧的桌面窗口。"
+  },
+  "language": {
+    "label": "语言"
+  },
+  "nav": {
+    "use": "用法",
+    "try": "试用",
+    "faq": "问题",
+    "download": "下载"
+  },
+  "hero": {
+    "title": "以树形查看 Claude Code\n启动的子智能体",
+    "lead": "Claude Code 会把大任务拆分给子智能体，子智能体还可能再启动自己的子智能体。只看终端，很难知道现在有几个在运行，哪一个过了 4 分钟还没结束。Agentree 读取 Claude Code 留下的记录，把这个结构画成实时的树。",
+    "sub": "终端命令 <code>agentree</code> 和小巧的桌面应用会一起安装。{mac, select, yes {支持 Windows、Linux 和 macOS（实验性）。在 macOS 上需要另外链接命令。} other {支持 Windows 和 Linux。}}"
+  },
+  "cta": {
+    "windows": "下载 Windows 安装程序",
+    "linux": "下载 Linux .deb",
+    "macos": "下载 macOS .dmg（实验性）",
+    "download": "下载",
+    "others": "其他系统的文件",
+    "supported": "{mac, select, yes {支持 Windows、Linux（x86_64）和 macOS（实验性）。} other {支持 Windows 和 Linux（x86_64）。暂不支持 macOS。}}",
+    "releases": "可从 GitHub Releases 下载。"
+  },
+  "term": {
+    "running": "运行中",
+    "done": "已完成",
+    "ended": "已结束",
+    "all": "全部",
+    "tree": "树形",
+    "timeline": "时间线",
+    "summary": "摘要",
+    "tools": "工具",
+    "skills": "技能",
+    "hooks": "钩子",
+    "user": "指令",
+    "stats": "子智能体 <b>{agents}</b> · 最大并行 <b>{peak}</b> · 深度 <b>{depth}</b>"
+  },
+  "sample": {
+    "login": "添加登录功能",
+    "find": "查找相关文件",
+    "plan": "规划步骤",
+    "draft": "编写初稿",
+    "examples": "查找示例",
+    "tests": "编写测试",
+    "review": "审查改动",
+    "readme": "整理 README",
+    "docs": "了解文档结构"
+  },
+  "talk": {
+    "loginAsk": "请添加登录功能。用邮箱和密码登录，会话用 Cookie 保持。",
+    "loginStart": "我先查找相关文件，再确定步骤。",
+    "loginBuilt": "实现已完成。接下来交给子智能体编写测试和审查改动。",
+    "findAsk": "请查找与登录有关的文件，告诉我路由、会话处理和测试在哪里。",
+    "findGrep": "Grep  \"session\" src/  → 14 处",
+    "findAnswer": "相关文件有三个：src/routes/auth.ts、src/auth/session.ts、test/auth.test.ts。会话目前只保存在内存中。",
+    "planAsk": "请根据找到的文件，规划实现登录的顺序。",
+    "planAnswer": "按以下顺序进行：1) 密码哈希 2) 登录路由 3) Cookie 会话 4) 测试。",
+    "draftAsk": "请编写计划第 1 至 3 步的代码初稿。",
+    "draftAnswer": "已写好哈希和登录路由的初稿。Cookie 选项需要审查。",
+    "examplesAsk": "请查找 Cookie 会话的配置示例。",
+    "examplesAnswer": "很多示例同时使用 httpOnly、secure 和 sameSite=lax。",
+    "testsAsk": "请编写并运行登录成功、登录失败和会话过期的测试。",
+    "testsRun": "Bash  npm test  → 2 个失败",
+    "testsAnswer": "正在修复两个失败的测试。",
+    "reviewAsk": "请审查这次改动，如有安全问题请告诉我。",
+    "reviewAnswer": "正在查看 Cookie 设置。",
+    "readmeAsk": "请整理 README 的安装部分。",
+    "readmeAnswer": "已按操作系统拆分安装表格。",
+    "docsAsk": "请告诉我 docs 文件夹的结构。",
+    "docsAnswer": "docs 下有 3 份设计文档和 9 份计划。"
+  },
+  "demo": {
+    "label": "Agentree 界面演示。用标签或 v 键切换视图。",
+    "views": "视图",
+    "empty": "还没有子智能体",
+    "help": "↑↓ 移动  ←→ 收起/展开  Enter 对话  a 全部/活动  v 视图  q 退出"
+  },
+  "scenes": {
+    "title": "使用方式",
+    "prompt": "请添加登录功能",
+    "working": "…处理中",
+    "login": "登录功能",
+    "draft": "初稿",
+    "example": "示例",
+    "talk": "Enter → 指令 · 回答 · 工具调用",
+    "side": "放在 claude 旁边",
+    "sideText": "把终端分成两半，一边用 <code>claude</code> 处理工作，另一边开着 <code>agentree</code>。Claude 每启动一个子智能体就多一行，每完成一个，● 就变成 ✓。",
+    "small": "做别的事时用小窗口查看",
+    "smallText": "交代完耗时的任务、转到编辑器或浏览器时，桌面应用很方便。按 <kbd>t</kbd> 会变成没有标题栏的小窗口，并始终置顶。它只显示运行中的会话和子智能体，结束的会消失，所以放在屏幕角落，看看还有没有剩下的行就够了。",
+    "after": "结束后回顾",
+    "afterText": "任务结束后，按 <kbd>v</kbd> 打开时间线。如果已经关闭 Claude Code，先按 <kbd>a</kbd> 显示过去的会话再打开。从条形的长度可以看出有几个同时运行、哪个智能体耗时较长。在想了解的行上按 <kbd>Enter</kbd>，可以依次阅读该智能体收到的指令、回答和工具调用。"
+  },
+  "row": {
+    "title": "每一行显示的内容",
+    "label": "一行的构成：状态、模型、智能体类型和任务、已用时间",
+    "status": "状态",
+    "model": "模型",
+    "task": "智能体类型 — 任务",
+    "elapsed": "已用时间",
+    "marks": "状态符号",
+    "done": "已完成。结果已返回。",
+    "ended": "已结束。子智能体表示被 Esc 停止或会话已结束，会话表示 Claude Code 已关闭。",
+    "unknown": "未知，或找不到父级",
+    "detail": "详情面板",
+    "detailText": "显示所选行的模型、状态和时间，以及使用了什么：<code>Bash</code>、<code>Read</code> 等每个工具的调用次数，每个 MCP 服务器上调用的工具，使用的技能，以及钩子的运行、失败和拦截次数。会话中创建的 PR 以标题显示，点击（终端中为 <kbd>Ctrl</kbd>+点击）即可在浏览器中打开。",
+    "talk": "对话",
+    "talkText": "按 <kbd>Enter</kbd> 可从头查看该会话或子智能体的对话。收到的指令、Claude 的回答、工具调用和结果、失败的钩子以及中断会依次显示。较长的工具结果只显示开头部分。"
+  },
+  "download": {
+    "title": "下载",
+    "latest": "最新版本 v{version}",
+    "notes": "查看更新内容",
+    "failed": "无法加载最新版本信息。按钮会转到 <releases>GitHub Releases</releases>。",
+    "updates": "安装后，应用和 TUI 会提示新版本。更新文件只有在验证签名后才会安装。如果用 .deb 安装，请自行下载并安装新的 .deb。",
+    "copy": "复制",
+    "copied": "已复制",
+    "mine": "我的电脑",
+    "windowsNote": "64 位 Windows",
+    "windowsButton": "下载安装程序",
+    "windowsRun": "运行下载的文件，不需要管理员权限。如果出现“Windows 已保护你的电脑”，请点击 <b>更多信息 → 仍要运行</b>。出现这个警告是因为没有代码签名证书。",
+    "windowsTerminal": "<b>打开新的终端</b>，在使用 Claude Code 的文件夹中运行 <code>agentree</code>。安装前打开的终端不知道 PATH 已更改。",
+    "windowsApp": "在“开始”菜单中点击 <b>Agentree</b> 打开桌面应用。",
+    "linuxNote": "Debian、Ubuntu 系列，x86_64",
+    "linuxButton": "下载 .deb",
+    "linuxInstall": "在下载文件所在的文件夹中，用下面的命令安装。",
+    "linuxInstallAny": "在下载的 .deb 文件所在的文件夹中，用 <code>sudo apt install ./文件名.deb</code> 安装。",
+    "linuxTerminal": "在使用 Claude Code 的文件夹中运行 <code>agentree</code>。",
+    "linuxApp": "在应用菜单中点击 <b>Agentree</b> 打开桌面应用。",
+    "linuxOther": "其他发行版请下载 <file>AppImage</file>（{size}），执行 <code>chmod +x</code> 后运行。其中只有应用，没有 <code>agentree</code> 命令。",
+    "macNote": "macOS 12.3 或更高版本，Apple Silicon 和 Intel。目前为实验性支持，可能会有问题。",
+    "macButton": "下载 .dmg",
+    "macDrag": "打开下载的文件，把 Agentree 拖到 <b>Applications</b>。",
+    "macOpen": "打开一次 Agentree。由于没有用 Apple 开发者证书签名，第一次无法打开。请点击 <b>系统设置 → 隐私与安全性 → 仍要打开</b>。",
+    "macTerminal": "要使用 <code>agentree</code> 命令，请在应用打开之后，在终端中用下面的命令创建链接。",
+    "macNone": "暂不支持。",
+    "macNoneText": "目前只制作 Windows 和 Linux 的文件。",
+    "cli": "只使用终端（TUI）",
+    "cliText": "如果不需要应用，只需要 <code>agentree</code> 命令，请下载并解压压缩包，把其中的可执行文件放到 PATH 中的文件夹。这样安装后，TUI 仍会自行更新。{mac, select, yes {如果 macOS 阻止首次运行，请像应用一样在系统设置中允许。} other {}}",
+    "cliNone": "如果只使用终端（TUI），请从 <releases>GitHub Releases</releases> 下载压缩包。"
+  },
+  "play": {
+    "title": "亲自试试",
+    "intro": "下面的界面使用与真实 TUI 相同的按键。点击界面后用方向键选择一行，按 Enter 打开该智能体的对话。也可以点击表格中的按键。单击一行可选中，双击可收起或展开（桌面应用也一样）。",
+    "label": "Agentree 操作演示。可以使用方向键、a、v、Enter、Esc 和 q 键。",
+    "counts": "运行中 {running} · 已停止 {done}",
+    "hook": "{event} {n} 次",
+    "hookFailed": "{event} {n} 次（失败 {failed}）",
+    "talk": "对话",
+    "help": "↑↓ 移动  ←→ 收起/展开  a 全部/活动  v 视图  Enter 对话  q 重新开始",
+    "helpTalk": "Esc 关闭  q 重新开始",
+    "hint": "点击后按键试试",
+    "keys": {
+      "move": "移动 (j k)",
+      "fold": "收起 / 展开 (h l)",
+      "all": "仅运行中 / 全部",
+      "view": "树形 → 时间线 → 摘要",
+      "talk": "打开 / 关闭对话",
+      "quit": "退出（演示中为重新开始）",
+      "language": "选择语言",
+      "desktop": "选择文件夹 / PiP（桌面）",
+      "update": "检查 / 安装更新 (TUI)"
+    }
+  },
+  "faq": {
+    "title": "常见问题",
+    "mac": {
+      "q": "可以在 macOS 上使用吗？",
+      "a": "实验性支持 macOS 12.3 或更高版本。由于没有用 Apple 开发者证书签名，第一次需要通过 <b>系统设置 → 隐私与安全性 → 仍要打开</b> 来允许。安装方法见<download>下载</download>。",
+      "none": "暂时不行。目前只制作 Windows 和 Linux（x86_64）的文件。"
+    },
+    "smartscreen": {
+      "q": "安装时出现“Windows 已保护你的电脑”。",
+      "a": "这是 Windows SmartScreen 的警告，因为没有使用代码签名证书。点击 <b>更多信息 → 仍要运行</b> 即可继续安装。安装后下载的更新文件由 Agentree 另行验证签名。"
+    },
+    "path": {
+      "q": "出现 <code>agentree: command not found</code>。",
+      "a": "这是因为终端在安装前就已打开，不知道 PATH 已更改。请打开新的终端。如果是 VS Code 这类内置终端的程序，需要重新启动该程序。{mac, select, yes {在 macOS 上，需要用<download>下载</download>部分的命令链接 <code>agentree</code>。} other {}}"
+    },
+    "empty": {
+      "q": "只显示“没有会话”。",
+      "a": "Agentree 只在运行 Claude Code 的那个文件夹中查找会话。如果在子文件夹中运行了 Claude Code，请选择该子文件夹。默认只显示运行中的会话，也可以按 <kbd>a</kbd> 查看过去的会话。"
+    },
+    "running": {
+      "q": "如何判断是否在运行？",
+      "a": "对于会话，Agentree 根据 Claude Code 留在 <code>~/.claude/sessions</code> 中的信息，确认该进程是否仍在运行。因此等待输入的会话也保持 ●，关闭 Claude Code 后会在 2 秒内变成 ○。子智能体在结果返回时变成 ✓，被 Esc 停止或会话结束时变成 ○。"
+    },
+    "privacy": {
+      "q": "对话内容会发送到外部吗？",
+      "a": "不会。Agentree 只读取 Claude Code 在这台电脑的 <code>~/.claude</code> 下留下的记录，不会修改，也不会发送到任何地方。只有在从 GitHub 检查和下载新版本，以及读取详情面板中 PR 的标题时才会联网。PR 标题通过这台电脑上已登录的 GitHub CLI（<code>gh</code>）读取，发送的只有 PR 地址。"
+    },
+    "language": {
+      "q": "如何更改界面语言？",
+      "a": "在桌面应用中点击顶部的 🌐 按钮或按 <kbd>g</kbd>，在终端中按 <kbd>g</kbd> 选择。支持 한국어、English、日本語、简体中文、Español、Français 和 Deutsch，更新后仍保留所选语言。",
+      "first": "在 Windows 上，首次安装时会询问语言。在 macOS、Linux 上以及使用 CLI 压缩包时，最初以电脑的语言启动；如果不支持该语言，则以英语启动。",
+      "once": "如果只想在终端中临时使用另一种语言，请运行类似 <code>agentree --lang en</code> 的命令。代码有 <code>ko</code>、<code>en</code>、<code>ja</code>、<code>zh-CN</code>、<code>es</code>、<code>fr</code>、<code>de</code>。"
+    },
+    "update": {
+      "q": "如何更新？可以关闭吗？",
+      "a": "桌面应用在启动时检查新版本，TUI 在打开期间每 6 小时检查一次。有新版本时，应用会在窗口顶部显示提示栏，TUI 会在底部一行显示提示。点击提示栏或在 TUI 中按 <kbd>u</kbd>，就会换成已验证签名的文件并重新启动。要立即检查，请点击应用的 ⟳ 按钮或在 TUI 中按 <kbd>c</kbd>。",
+      "macos": "在 macOS 上，如果通过链接运行应用内的 <code>agentree</code>，TUI 只显示提示。更新应用后它会一起更新。macOS 上的应用更新尚未实际验证，如果不成功，请下载新的 .dmg 替换应用。",
+      "manual": "如果用 .deb 安装，则不会自动更新，请下载新的 .deb 重新安装。要关闭检查，请设置环境变量 <code>AGENTREE_NO_UPDATE=1</code>。如果使用 0.2.0 或更早版本，需要自行安装一次新版本。"
+    },
+    "remove": {
+      "q": "如何卸载？",
+      "a": "在 Windows 上，通过 <b>设置 → 应用</b> 卸载 Agentree。添加到 PATH 的条目也会一并删除。如果用 .deb 安装，请运行 <code>sudo apt remove agentree</code>；AppImage 和 CLI 压缩包只需删除文件。{mac, select, yes {在 macOS 上，从“应用程序”(Applications) 中删除 Agentree.app；如果链接过命令，请运行 <code>sudo rm /usr/local/bin/agentree</code>。} other {}}"
+    }
+  },
+  "footer": {
+    "official": "Agentree 不是 Anthropic 制作的官方工具。",
+    "notes": "发行说明"
+  }
+}
