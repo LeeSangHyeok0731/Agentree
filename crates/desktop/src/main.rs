@@ -375,6 +375,20 @@ mod tests {
         assert!(cur.stop_loading().is_none());
     }
 
+    #[test]
+    fn windows_only_adds_a_background_color_to_the_window() {
+        let window = |conf: &str| {
+            let conf: serde_json::Value = serde_json::from_str(conf).unwrap();
+            conf["app"]["windows"][0].clone()
+        };
+        // Tauri는 플랫폼 설정의 배열을 합치지 않고 통째로 바꾸므로 창 설정이 두 파일에 있다
+        let mut expected = window(include_str!("../tauri.conf.json"));
+        // 화면을 그리기 전까지 보이는 색. macOS에서는 제목 표시줄이 하얘져서 지정하지 않는다
+        assert!(expected.get("backgroundColor").is_none());
+        expected["backgroundColor"] = "#1b1d21".into();
+        assert_eq!(window(include_str!("../tauri.windows.conf.json")), expected);
+    }
+
     // 현재 언어는 프로세스 전체가 함께 쓰므로, 테스트는 한국어만 고른다
 
     #[test]
