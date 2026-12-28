@@ -140,7 +140,7 @@ describe("index.html", () => {
   it("고정 문구는 번역 키로만 적는다", () => {
     const html = page.replace(/<!--.*?-->/gs, "");
     expect(html).not.toMatch(/\p{Script=Hangul}/u);
-    const keys = [...html.matchAll(/data-t(?:-title|-placeholder)?="([^"]*)"/g)].map((m) => m[1] as Key);
+    const keys = [...html.matchAll(/data-t(?:-title|-label|-placeholder)?="([^"]*)"/g)].map((m) => m[1] as Key);
     expect(keys.length).toBeGreaterThan(0);
     for (const key of keys) expect(Object.hasOwn(ko, key), key).toBe(true);
   });

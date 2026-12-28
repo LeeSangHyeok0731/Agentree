@@ -13,7 +13,7 @@
 * { box-sizing: border-box; }
 html, body { margin: 0; height: 100%; background: var(--bg); color: var(--fg); }
 body { font: 13px monospace; overflow: hidden; }
-body { font-family: ui-monospace, "Cascadia Mono", Consolas, var(--cjk), monospace; }
+body, #lang-menu [lang] { font-family: ui-monospace, "Cascadia Mono", Consolas, var(--cjk), monospace; }
 #app { display: flex; flex-direction: column; height: 100vh; }
 
 /* 긴 언어에서는 버튼이 다음 줄로 넘어간다 */
@@ -27,6 +27,15 @@ body { font-family: ui-monospace, "Cascadia Mono", Consolas, var(--cjk), monospa
 }
 #header button:hover { color: var(--fg); border-color: var(--line); }
 #header button.on { color: #e5c07b; border-color: #e5c07b; }
+
+/* 언어 목록: 🌐 아래에 띄운다 */
+#lang-anchor { position: relative; z-index: 8; }
+#lang-menu { position: absolute; top: 2px; right: 10px; max-height: calc(100vh - 80px); overflow: auto; padding: 4px 0; background: #22252a; border: 1px solid var(--line); border-radius: 5px; outline: none; }
+#lang-menu[hidden] { display: none; }
+#lang-menu [data-lang] { padding: 0 14px 0 8px; line-height: 24px; white-space: nowrap; cursor: pointer; }
+#lang-menu [data-lang]:hover { background: #282b31; }
+#lang-menu .sel { background: #3a3f4b; box-shadow: inset 2px 0 0 var(--fg); }
+#lang-menu .mark { display: inline-block; width: 18px; }
 
 #tree { flex: 1; overflow: auto; padding: 4px 0; }
 #tree .empty { padding: 24px 16px; color: var(--dim); white-space: normal; }

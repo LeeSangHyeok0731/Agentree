@@ -1,5 +1,5 @@
 import { PR_ROWS } from "./format";
-import { t } from "./i18n";
+import { LANGS, lang, t, type Lang } from "./i18n";
 import type { Node, Snapshot, Update } from "./types";
 
 /** 새로 추가된 노드를 강조하는 시간. */
@@ -29,6 +29,8 @@ export interface View {
   /** PR 목록을 펼친 노드 */
   prsOpen: Set<string>;
   flash: Map<string, number>; // id → 추가된 시각(ms)
+  /** 언어 목록이 열려 있으면 그 안에서 고른 줄(LANGS에서의 위치) */
+  langMenu: number | null;
 }
 
 export interface VNode {
@@ -47,9 +49,54 @@ export function newView(snapshot: Snapshot, activeOnly: boolean): View {
     collapsed: new Set(),
     prsOpen: new Set(),
     flash: new Map(),
+    langMenu: null,
   };
   fixSelection(v);
   return v;
+}
+
+/** 다른 폴더를 보여준다. 접힘·선택·강조는 새로 시작하고 보기 모드와 언어 목록은 유지한다. */
+export function showProject(v: View, snapshot: Snapshot): View {
+  return { ...newView(snapshot, v.activeOnly), mode: v.mode, langMenu: v.langMenu };
+}
+
+/** 언어 목록을 연다. 지금 언어에서 시작한다. */
+export function openLangMenu(v: View): void {
+  v.langMenu = LANGS.findIndex((l) => l.code === lang());
+}
+
+/** 언어 목록의 키. 언어를 골랐으면 돌려준다. 고르거나 닫는 키가 아니면 열어 둔다. */
+export function langMenuKey(v: View, key: string): Lang | null {
+  const at = v.langMenu;
+  if (at === null) return null;
+  const last = LANGS.length - 1;
+  switch (key) {
+    case "ArrowUp":
+    case "k":
+      v.langMenu = Math.max(0, at - 1);
+      break;
+    case "ArrowDown":
+    case "j":
+      v.langMenu = Math.min(last, at + 1);
+      break;
+    case "Home":
+      v.langMenu = 0;
+      break;
+    case "End":
+      v.langMenu = last;
+      break;
+    case "Enter":
+    case " ":
+      v.langMenu = null;
+      return LANGS[at]?.code ?? null;
+    case "Escape":
+    case "Tab":
+    case "g":
+    case "q":
+      v.langMenu = null;
+      break;
+  }
+  return null;
 }
 
 /** 실행 중이거나 실행 중인 자손이 있는 노드. */

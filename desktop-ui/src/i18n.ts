@@ -47,3 +47,28 @@ export function t(key: Key, args: Record<string, string | number> = {}): string 
     Object.hasOwn(args, name) ? String(args[name]) : whole,
   );
 }
+
+/** 마지막으로 고른 번호. 연달아 고르면 앞선 결과는 버린다. */
+let changes = 0;
+
+/**
+ * 언어를 바꾸고 앱에 알려 저장하게 한다. 화면은 답을 기다리지 않고 바로 바뀐다.
+ * 실패하면 앱이 실제로 쓰는 언어에 맞추고, 보여줄 이유를 돌려준다.
+ */
+export async function changeLang(
+  code: Lang,
+  call: (cmd: string, args?: { code: string }) => Promise<unknown>,
+): Promise<string | null> {
+  const change = ++changes;
+  setLang(code);
+  try {
+    await call("set_language", { code });
+    return null;
+  } catch (e) {
+    // 저장만 못 했으면 앱도 새 언어를 쓰고, 모르는 코드였으면 이전 언어 그대로다
+    const used = await call("get_language").catch(() => code);
+    if (change !== changes) return null;
+    if (typeof used === "string" && isLang(used)) setLang(used);
+    return String(e);
+  }
+}

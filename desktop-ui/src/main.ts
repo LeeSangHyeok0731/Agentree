@@ -1,17 +1,18 @@
 import "./style.css";
 import { nodeTitle } from "./format";
-import { isLang, lang, setLang, t, type Key as TextKey } from "./i18n";
-import { conversationHtml, detailHtml, headerHtml, helpHtml, pickHtml, statusHtml, treeHtml, updateBarHtml } from "./render";
+import { LANGS, changeLang, isLang, lang, setLang, t, type Key as TextKey, type Lang } from "./i18n";
+import { conversationHtml, detailHtml, headerHtml, helpHtml, langMenuHtml, pickHtml, statusHtml, treeHtml, updateBarHtml } from "./render";
 import { SAMPLE_PROJECT, SAMPLE_VERSION, fakeTick, sampleConversation, sampleSnapshot, sampleTitles } from "./sample";
 import { applyEvents, classify } from "./patch";
 import { pipHtml } from "./pip";
 import { inside } from "./topdown";
 import { ALL_PROJECTS, type ConversationChange, type Entry, type Message, type Update, type UpdateState } from "./types";
-import { applyUpdate, handleKey, newView, selectedNode, selectedSession, shortcut, shownPrs, startedWaiting, toggleCollapse, togglePrs, type Key, type View } from "./view";
+import { applyUpdate, handleKey, langMenuKey, newView, openLangMenu, selectedNode, selectedSession, shortcut, showProject, shownPrs, startedWaiting, toggleCollapse, togglePrs, type Key, type View } from "./view";
 
 const tauri = "__TAURI_INTERNALS__" in window;
 const el = (id: string) => document.getElementById(id)!;
 const headerEl = el("header");
+const langEl = el("lang-menu");
 const updateEl = el("updatebar");
 const treeEl = el("tree");
 const detailEl = el("detail");
@@ -53,8 +54,14 @@ let updState: UpdateState = { kind: "none" };
 /** check()가 돌려준 새 버전. 내려받기를 다시 시도할 때도 쓴다. */
 let pendingUpdate: import("@tauri-apps/plugin-updater").Update | null = null;
 
+/** 자리마다 마지막으로 그린 HTML. innerHTML은 브라우저가 고쳐 돌려주므로 비교할 수 없다. */
+const drawn = new Map<HTMLElement, string>();
+
+/** 바뀐 때만 다시 그려서 버튼의 포커스와 누르던 자리를 지킨다. */
 function setHtml(target: HTMLElement, html: string): void {
-  if (target.innerHTML !== html) target.innerHTML = html;
+  if (drawn.get(target) === html) return;
+  target.innerHTML = html;
+  drawn.set(target, html);
 }
 
 /** 나무 보기에서 선택한 상자가 창 안에 다 보이는지. */
@@ -94,19 +101,23 @@ function draw(): void {
   lastMode = view.mode;
   if (reveal) revealSelected();
   setHtml(headerEl, headerHtml(project, view, notify));
+  drawLangMenu();
   setHtml(updateEl, updateBarHtml(updState));
   setHtml(detailEl, detailHtml(view, now, prTitles));
   setHtml(statusEl, statusHtml(view, error?.()));
   void askTitles(now);
 }
 
+function drawLangMenu(): void {
+  setHtml(langEl, langMenuHtml(view));
+  langEl.hidden = view.langMenu === null;
+  if (view.langMenu !== null) langEl.setAttribute("aria-activedescendant", `lang-${LANGS[view.langMenu]!.code}`);
+}
+
 function update(u: Update): void {
   if (u.project !== project) {
-    // 다른 폴더로 바뀌면 접힘·선택·강조를 새로 시작한다 (보기 모드는 유지)
     project = u.project;
-    const mode = view.mode;
-    view = newView(u.snapshot, view.activeOnly);
-    view.mode = mode;
+    view = showProject(view, u.snapshot);
   } else {
     if (notify && startedWaiting(view.snapshot, u.snapshot)) void requestAttention();
     applyUpdate(view, u, Date.now());
@@ -444,8 +455,51 @@ function fillText(): void {
   document.documentElement.lang = lang();
   for (const e of document.querySelectorAll<HTMLElement>("[data-t]")) e.textContent = t(e.dataset.t as TextKey);
   for (const e of document.querySelectorAll<HTMLElement>("[data-t-title]")) e.title = t(e.dataset.tTitle as TextKey);
+  for (const e of document.querySelectorAll<HTMLElement>("[data-t-label]")) e.ariaLabel = t(e.dataset.tLabel as TextKey);
   convSearchEl.placeholder = t(convSearchEl.dataset.tPlaceholder as TextKey);
   helpBodyEl.innerHTML = helpHtml();
+}
+
+/** 언어 목록을 닫으면 포커스를 돌려줄 요소의 id. 목록을 열 때 정한다. */
+let langBack = "";
+
+/** 언어 목록을 연다. 포커스는 목록에 두고 고른 줄은 aria-activedescendant로 알린다. */
+function showLangMenu(back: string): void {
+  langBack = back;
+  openLangMenu(view);
+  draw();
+  langEl.focus();
+}
+
+/** 고른 언어로 모두 다시 그린다. 저장하지 못했으면 아래 줄에 알린다. */
+async function chooseLang(code: Lang): Promise<void> {
+  const done = changeLang(code, async (cmd, args) => {
+    if (!tauri) return code;
+    const { invoke } = await import("@tauri-apps/api/core");
+    return invoke(cmd, args);
+  });
+  fillText();
+  draw();
+  const reason = await done;
+  error = reason === null ? null : () => reason;
+  fillText();
+  draw();
+}
+
+/** 언어 목록이 열려 있을 때의 키. 가려진 화면의 단축키는 막는다. */
+function langKey(e: KeyboardEvent): void {
+  if (e.ctrlKey || e.metaKey || e.altKey) return;
+  // 목록을 연 키를 길게 눌러도 바로 고르거나 닫지 않는다
+  const moves = e.key === "ArrowUp" || e.key === "ArrowDown";
+  if (!e.repeat || moves) {
+    const code = langMenuKey(view, shortcut(e.key));
+    if (code) void chooseLang(code);
+    else draw();
+    if (view.langMenu === null) document.getElementById(langBack)?.focus();
+    else langEl.querySelector(".sel")?.scrollIntoView({ block: "nearest" });
+  }
+  // Tab은 목록을 닫고 다음 버튼으로 넘어간다
+  if (e.key !== "Tab") e.preventDefault();
 }
 
 function openHelp(): void {
@@ -481,6 +535,10 @@ window.addEventListener("keydown", (e) => {
     e.preventDefault();
     return;
   }
+  if (view.langMenu !== null) {
+    langKey(e);
+    return;
+  }
   if (!helpEl.hidden) {
     // 스크롤 키는 브라우저에 맡기고, 가려진 화면의 단축키는 막는다
     if (e.ctrlKey || e.metaKey || e.altKey) return;
@@ -499,8 +557,14 @@ window.addEventListener("keydown", (e) => {
     return;
   }
   if (e.ctrlKey || e.metaKey || e.altKey) return;
+  if ((e.key === "Enter" || e.key === " ") && document.activeElement?.id === "btn-lang") {
+    // 🌐 버튼은 키보드로도 눌러야 하므로 대화 열기와 접기 대신 브라우저에 맡긴다
+    if (e.repeat) e.preventDefault();
+    return;
+  }
   if (e.key === "Enter") {
-    void openConversation();
+    // 언어를 고르느라 누르고 있던 Enter가 대화까지 열지 않게 한다
+    if (!e.repeat) void openConversation();
     e.preventDefault();
     return;
   }
@@ -520,6 +584,8 @@ window.addEventListener("keydown", (e) => {
     draw();
   } else if (pressed === "n") {
     toggleNotify();
+  } else if (pressed === "g") {
+    if (!e.repeat) showLangMenu(document.activeElement?.id ?? "");
   } else if (pressed === "q") {
     // 대화 보기를 닫으려고 길게 누른 q가 이어져 앱이 닫히면 안 된다
     if (!tauri || e.repeat) return;
@@ -591,10 +657,29 @@ headerEl.addEventListener("click", (e) => {
     void togglePip();
   } else if (id === "btn-notify") {
     toggleNotify();
+  } else if (id === "btn-lang") {
+    // 마우스로 열었으면(detail이 0이 아님) 닫은 뒤 Enter가 다시 대화를 열도록 포커스를 돌려주지 않는다
+    showLangMenu(e.detail === 0 ? id : "");
   } else if (id === "btn-check") {
     void checkUpdate(true);
   }
 });
+
+langEl.addEventListener("click", (e) => {
+  const code = (e.target as Element).closest<HTMLElement>("[data-lang]")?.dataset.lang;
+  if (!code || !isLang(code)) return;
+  view.langMenu = null;
+  void chooseLang(code);
+});
+// 바깥을 누르면 닫는다. 누른 버튼이 새로 그려지기 전에 먼저 처리한다
+window.addEventListener("click", (e) => {
+  const target = e.target as Element;
+  if (view.langMenu === null || target.closest("#lang-menu")) return;
+  view.langMenu = null;
+  draw();
+  // 🌐를 다시 누른 것은 닫기만 한다
+  if (target.closest("#btn-lang")) e.stopPropagation();
+}, { capture: true });
 
 /** 누른 자리. 조금 움직인 뒤에 창을 끌어야 더블클릭이 산다. */
 let pressed: { x: number; y: number } | null = null;

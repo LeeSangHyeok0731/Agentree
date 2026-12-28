@@ -1,5 +1,5 @@
 import { PR_ROWS, TOKEN_KEYS, activitySections, elapsedMs, formatCost, formatDuration, formatTokens, modelColor, nodeTitle, prLabel, projectName, shortModel, statusLabel, statusSymbol, tokenLine, versionedModel, type Section } from "./format";
-import { t, type Key } from "./i18n";
+import { LANGS, lang, t, type Key } from "./i18n";
 import { ALL_PROJECTS, type Entry, type Node, type UpdateState } from "./types";
 import { barFraction, interval, sessionStats, timeRange, totalTokens, type SessionStats, type Span } from "./stats";
 import { BOX_H, BOX_W, layout, type Placed } from "./topdown";
@@ -251,9 +251,22 @@ export function headerHtml(project: string, v: View, notify = false): string {
     `<button id="btn-all" class="${all ? "on" : ""}" title="${tr("tip.show_all")}">🗂️</button>` +
     `<button id="btn-pip" title="${tr("tip.pip")}">📌</button>` +
     `<button id="btn-notify" class="${notify ? "on" : ""}" title="${tr("tip.notify")}">🔔</button>` +
+    `<button id="btn-lang" title="${tr("tip.language")}" aria-label="${tr("tip.language")}" aria-haspopup="listbox" aria-expanded="${v.langMenu !== null}">🌐</button>` +
     `<button id="btn-check" title="${tr("tip.check_update")}">⟳</button>` +
     `</span>`
   );
+}
+
+/** 언어 목록. 닫혀 있으면 빈 문자열. 지금 언어를 못 읽어도 알아보도록 이름은 각 언어로 적는다. */
+export function langMenuHtml(v: View): string {
+  if (v.langMenu === null) return "";
+  return LANGS.map(({ code, name }, i) => {
+    const now = code === lang();
+    return (
+      `<div id="lang-${code}" class="${i === v.langMenu ? "sel" : ""}" role="option" aria-selected="${now}" data-lang="${code}" lang="${code}">` +
+      `<span class="mark" aria-hidden="true">${now ? "✓" : ""}</span>${esc(name)}</div>`
+    );
+  }).join("");
 }
 
 export function statusHtml(v: View, error = ""): string {
@@ -279,6 +292,7 @@ const HELP: [Key, [string, Key][]][] = [
       ["r", "help.prs"],
       ["t", "help.pip"],
       ["n", "help.notify"],
+      ["g", "help.language"],
       ["q", "help.quit"],
     ],
   ],
