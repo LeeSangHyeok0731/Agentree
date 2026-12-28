@@ -155,7 +155,7 @@ Conversations, session titles, and tool and model names are shown as they are, w
 ## Troubleshooting
 
 - **`agentree: command not found`:** The terminal was opened before the installation. Open a new terminal. If the terminal is part of another program, such as VS Code, restart that program.
-- **"No sessions are running":** You are probably looking at a different folder. If you ran Claude Code in a subfolder, you have to choose that subfolder. Also, only running sessions are shown by default, so you can press `a` to see all of them.
+- **It only says there are no sessions:** You are probably looking at a different folder. If you ran Claude Code in a subfolder, you have to choose that subfolder. Also, only running sessions are shown by default, so you can press `a` to see all of them.
 - **The desktop window cannot open a folder:** The reason is shown in red in the status bar at the bottom of the window.
 
 ## Development
