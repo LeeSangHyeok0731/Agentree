@@ -1,4 +1,5 @@
 import "./style.css";
+import { debounce } from "./debounce";
 import { nodeTitle } from "./format";
 import { LANGS, changeLang, isLang, lang, setLang, t, type Key as TextKey, type Lang } from "./i18n";
 import { conversationHtml, detailHtml, headerHtml, helpHtml, langMenuHtml, pickHtml, statusHtml, treeHtml, updateBarHtml } from "./render";
@@ -186,6 +187,30 @@ function drawConversation(): void {
   showHit(false);
 }
 
+/** 검색 표시만 벗긴다. 다시 그리면 화면 밖 항목의 높이를 새로 어림하느라 보던 자리가 밀린다. */
+function clearMarks(): void {
+  for (const m of convMarks()) {
+    const parent = m.parentNode;
+    m.replaceWith(...m.childNodes);
+    parent?.normalize();
+  }
+  showHit(false);
+}
+
+/** 바뀐 검색어로 표시를 다시 하고 첫 일치로 간다. 일치가 없으면 보던 자리를 그대로 둔다. */
+function searchConversation(): void {
+  convHit = 0;
+  const html = conversationHtml(conv?.entries ?? null, convSearchEl.value);
+  if (html.includes("<mark>")) {
+    convBodyEl.innerHTML = html;
+    showHit(true);
+  } else {
+    clearMarks();
+  }
+}
+/** 긴 대화는 한 글자마다 다시 그리면 입력이 밀린다. */
+const convSearch = debounce(searchConversation, 150);
+
 /** 선택한 노드의 대화를 창 안 패널로 연다. */
 async function openConversation(): Promise<void> {
   const n = selectedNode(view);
@@ -194,6 +219,7 @@ async function openConversation(): Promise<void> {
   const opened: NonNullable<typeof conv> = { project: selectedSession(view)?.project ?? project, id: n.id, entries: null };
   conv = opened;
   convTitleEl.textContent = t("conv.title", { title: nodeTitle(n) });
+  convSearch.cancel();
   convSearchEl.value = "";
   convHit = 0;
   drawConversation();
@@ -247,6 +273,7 @@ async function pollConversation(): Promise<void> {
 
 function closeConversation(): void {
   convSeq++;
+  convSearch.cancel();
   conv = null;
   convEl.hidden = true;
   convBodyEl.innerHTML = "";
@@ -272,11 +299,13 @@ function conversationKey(e: KeyboardEvent): void {
     convSearchEl.focus();
     convSearchEl.select();
   } else if ((e.key === "Escape" && (searching || typing)) || (pressed === "q" && searching && !typing)) {
+    convSearch.cancel();
     convSearchEl.value = "";
-    drawConversation();
+    clearMarks();
     convBodyEl.focus();
   } else if (searching && (e.key === "Enter" || (!typing && pressed === "n"))) {
-    moveHit(e.shiftKey ? -1 : 1);
+    // 입력하자마자 누르면 첫 일치로 간다
+    if (!convSearch.flush()) moveHit(e.shiftKey ? -1 : 1);
   } else if (!typing && (e.key === "Escape" || pressed === "q" || e.key === "Enter")) {
     // 누르고 있던 Enter의 반복 입력이 방금 연 대화를 닫지 않게 한다
     if (!(e.key === "Enter" && e.repeat)) closeConversation();
@@ -630,11 +659,7 @@ detailEl.addEventListener("click", (e) => {
   }
 });
 el("btn-conv-close").addEventListener("click", closeConversation);
-convSearchEl.addEventListener("input", () => {
-  convHit = 0;
-  drawConversation();
-  showHit(true);
-});
+convSearchEl.addEventListener("input", () => convSearch.call());
 updateEl.addEventListener("click", (e) => {
   const target = e.target as Element;
   if (target.closest("#btn-update")) void installUpdate();
