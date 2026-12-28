@@ -15,6 +15,7 @@ use std::sync::mpsc::{self, Receiver, Sender};
 use std::thread;
 use std::time::{Duration, Instant};
 
+use agentree_core::i18n;
 use base64::Engine;
 use base64::engine::general_purpose::STANDARD;
 use serde_json::Value;
@@ -84,10 +85,11 @@ pub fn is_newer(candidate: &str, current: &str) -> bool {
 
 /// latest.json에서 지금보다 새 버전의 `key` 항목이 있으면 돌려준다.
 pub fn parse_manifest(json: &str, key: &str, current: &str) -> Result<Option<Release>, String> {
-    let v: Value = serde_json::from_str(json).map_err(|e| format!("latest.json 형식 오류: {e}"))?;
+    let v: Value = serde_json::from_str(json)
+        .map_err(|e| i18n::fill("update.manifest_format", &[("reason", &e)]))?;
     let version = v["version"]
         .as_str()
-        .ok_or("latest.json에 version이 없습니다")?;
+        .ok_or_else(|| i18n::text("update.manifest_version"))?;
     if !is_newer(version, current) {
         return Ok(None);
     }
@@ -139,15 +141,15 @@ pub fn verify(data: &[u8], signature_b64: &str, pubkey_b64: &str) -> Result<Stri
     let text = |b64: &str| -> Result<String, String> {
         let raw = STANDARD
             .decode(b64.trim())
-            .map_err(|e| format!("base64 오류: {e}"))?;
-        String::from_utf8(raw).map_err(|e| format!("문자열 오류: {e}"))
+            .map_err(|e| i18n::fill("update.base64", &[("reason", &e)]))?;
+        String::from_utf8(raw).map_err(|e| i18n::fill("update.string", &[("reason", &e)]))
     };
     let pk = minisign_verify::PublicKey::decode(&text(pubkey_b64)?)
-        .map_err(|e| format!("공개키 오류: {e}"))?;
+        .map_err(|e| i18n::fill("update.pubkey", &[("reason", &e)]))?;
     let sig = minisign_verify::Signature::decode(&text(signature_b64)?)
-        .map_err(|e| format!("서명 형식 오류: {e}"))?;
+        .map_err(|e| i18n::fill("update.signature_format", &[("reason", &e)]))?;
     pk.verify(data, &sig, true)
-        .map_err(|_| "서명이 맞지 않습니다".to_owned())?;
+        .map_err(|_| i18n::text("update.signature_mismatch").to_owned())?;
     Ok(sig.trusted_comment().to_owned())
 }
 
@@ -160,8 +162,8 @@ fn check_signed_version(trusted_comment: &str, version: &str) -> Result<(), Stri
         .find_map(|f| f.strip_prefix("version:"));
     match signed {
         Some(v) if v == version => Ok(()),
-        Some(v) => Err(format!("서명된 버전이 다릅니다 ({v})")),
-        None => Err("서명에 버전이 없습니다".to_owned()),
+        Some(v) => Err(i18n::fill("update.signed_version", &[("version", &v)])),
+        None => Err(i18n::text("update.signed_no_version").to_owned()),
     }
 }
 
@@ -280,9 +282,7 @@ fn free_old_name(exe: &Path) -> io::Result<PathBuf> {
             return Ok(old);
         }
     }
-    Err(io::Error::other(
-        "이전 실행 파일이 모두 실행 중입니다. agentree를 모두 닫고 다시 시도하세요",
-    ))
+    Err(io::Error::other(i18n::text("update.old_running")))
 }
 
 /// 실행 중인 exe를 새 내용으로 바꾼다. 실행 중인 파일은 덮어쓸 수 없지만 이름은 바꿀 수 있다.
@@ -322,7 +322,7 @@ fn fetch_latest(key: &str) -> Result<Option<Release>, String> {
         .get(&endpoint())
         .call()
         .and_then(|mut r| r.body_mut().read_to_string())
-        .map_err(|e| format!("확인 실패: {e}"))?;
+        .map_err(|e| i18n::fill("update.check_failed", &[("reason", &e)]))?;
     parse_manifest(&body, key, CURRENT)
 }
 
@@ -331,7 +331,7 @@ fn download(url: &str) -> Result<Vec<u8>, String> {
         .get(url)
         .call()
         .and_then(|mut r| r.body_mut().with_config().limit(MAX_DOWNLOAD).read_to_vec())
-        .map_err(|e| format!("받기 실패: {e}"))
+        .map_err(|e| i18n::fill("update.download_failed", &[("reason", &e)]))
 }
 
 fn install(rel: &Release, exe: &Path, kind: InstallKind) -> Result<(), String> {
@@ -340,7 +340,8 @@ fn install(rel: &Release, exe: &Path, kind: InstallKind) -> Result<(), String> {
     check_signed_version(&comment, &rel.version)?;
     match kind {
         InstallKind::AppInstaller => run_app_installer(&data, &rel.version),
-        _ => replace_exe(exe, &data).map_err(|e| format!("교체 실패: {e}")),
+        _ => replace_exe(exe, &data)
+            .map_err(|e| i18n::fill("update.replace_failed", &[("reason", &e)])),
     }
 }
 
@@ -348,15 +349,15 @@ fn install(rel: &Release, exe: &Path, kind: InstallKind) -> Result<(), String> {
 /// 설치 훅이 실행 중인 CLI를 `.old`로 비켜 두고 새 CLI를 넣는다.
 fn run_app_installer(data: &[u8], version: &str) -> Result<(), String> {
     let dir = std::env::temp_dir().join("agentree-update");
-    fs::create_dir_all(&dir).map_err(|e| format!("임시 폴더를 만들지 못했습니다: {e}"))?;
+    fs::create_dir_all(&dir).map_err(|e| i18n::fill("update.temp_dir", &[("reason", &e)]))?;
     let setup = dir.join(format!("Agentree_{version}_x64-setup.exe"));
-    fs::write(&setup, data).map_err(|e| format!("설치 파일을 저장하지 못했습니다: {e}"))?;
+    fs::write(&setup, data).map_err(|e| i18n::fill("update.save_setup", &[("reason", &e)]))?;
     let status = Command::new(&setup).args(["/P", "/UPDATE"]).status();
     let _ = fs::remove_file(&setup);
     match status {
         Ok(s) if s.success() => Ok(()),
-        Ok(s) => Err(format!("설치 파일이 실패했습니다 ({s})")),
-        Err(e) => Err(format!("설치 파일을 실행하지 못했습니다: {e}")),
+        Ok(s) => Err(i18n::fill("update.setup_failed", &[("status", &s)])),
+        Err(e) => Err(i18n::fill("update.run_setup", &[("reason", &e)])),
     }
 }
 

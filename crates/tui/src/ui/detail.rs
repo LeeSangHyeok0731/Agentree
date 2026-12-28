@@ -6,6 +6,7 @@ use agentree_core::display::{
     PR_ROWS, activity_sections, elapsed, format_cost, format_duration, format_tokens, pr_label,
     status_label, versioned_model,
 };
+use agentree_core::i18n::{self, Lang};
 use agentree_core::stats::total_tokens;
 use agentree_core::{Node, NodeKind, TokenUsage};
 use chrono::{DateTime, Utc};
@@ -23,14 +24,41 @@ use crate::app::{App, PrTitles};
 /// 상세 패널의 표를 이 폭까지만 넓힌다. 더 넓으면 이름과 숫자가 멀어져 읽기 어렵다.
 const TABLE_W: usize = 44;
 
-/// 숫자 칸의 폭 ("120.0k", "합계"와 앞 여백).
+/// 숫자 칸의 폭 ("120.0k", "합계"와 앞 여백). 이름이 잘리면 여백을 줄인다.
 const NUM_W: usize = 9;
 
-/// 라벨 4칸과 뒤 여백.
-const LABEL_W: u16 = 6;
+/// 이름을 알아보는 데 필요한 폭.
+const MIN_NAME_W: usize = 8;
+
+/// 라벨과 값 사이의 여백.
+const LABEL_GAP: usize = 2;
+
+/// 왼쪽 라벨의 키. 이 중 가장 긴 것에 라벨 칸을 맞춘다.
+pub(super) const LABELS: [&str; 9] = [
+    "detail.title",
+    "detail.folder",
+    "detail.model",
+    "detail.history",
+    "detail.description",
+    "detail.role",
+    "detail.status",
+    "detail.time",
+    "detail.cost",
+];
+
+/// 라벨 칸의 폭. 뒤 여백은 뺀 값이다.
+pub(super) fn label_width(lang: Lang) -> usize {
+    let widths = LABELS.iter().map(|key| i18n::text_in(lang, key).width());
+    widths.max().unwrap_or(0)
+}
+
+/// 숫자 칸의 폭. `columns`칸을 `room`에 나눠 넣고, 가장 긴 숫자와 여백 한 칸은 지킨다.
+fn number_width(room: usize, columns: usize, longest: usize) -> usize {
+    (room / columns.max(1)).min(NUM_W).max(longest + 1)
+}
 
 pub(super) fn render_detail(frame: &mut Frame, app: &App, now: DateTime<Utc>, area: Rect) {
-    let block = Block::bordered().title(" 상세 ");
+    let block = Block::bordered().title(format!(" {} ", i18n::text("detail.heading")));
     match app.selected_node() {
         Some(n) => {
             let inner = block.inner(area);
@@ -38,10 +66,11 @@ pub(super) fn render_detail(frame: &mut Frame, app: &App, now: DateTime<Utc>, ar
                 detail_lines(n, app.prs_open(n), &app.pr_titles, now, inner.width.into());
             let text = Paragraph::new(squeeze(lines, inner.height.into()));
             frame.render_widget(text.block(block), area);
+            let label_w = (label_width(i18n::current()) + LABEL_GAP) as u16;
             // PR 위로는 빈 줄이 없어서 squeeze를 거쳐도 줄 번호가 그대로다
             for (i, mut row) in inner.rows().enumerate() {
                 if let Some((_, url)) = pr_rows.iter().find(|(line, _)| *line == i) {
-                    let label = LABEL_W.min(row.width);
+                    let label = label_w.min(row.width);
                     row.x += label;
                     row.width -= label;
                     link(frame.buffer_mut(), row, url);
@@ -90,18 +119,19 @@ pub(super) fn detail_lines(
     width: usize,
 ) -> (Vec<Line<'static>>, Vec<(usize, String)>) {
     let dim = Style::new().fg(Color::DarkGray);
-    let value_w = width.saturating_sub(LABEL_W.into());
+    let label_w = label_width(i18n::current()) + LABEL_GAP;
+    let value_w = width.saturating_sub(label_w);
     let field = |label: &str, value: &str| {
-        let pad = " ".repeat(4usize.saturating_sub(label.width()));
+        let pad = " ".repeat(label_w.saturating_sub(label.width()));
         Line::from(vec![
-            Span::styled(format!("{label}{pad}  "), dim),
+            Span::styled(format!("{label}{pad}"), dim),
             Span::raw(ellipsize(value, value_w)),
         ])
     };
     let table_w = width.min(TABLE_W);
     // 이름은 왼쪽, 숫자는 오른쪽 끝에 맞춘다. 이름이 길면 이름을 자른다.
-    let row = |name: Span<'static>, bad: &str, numbers: &[String], style: Style| {
-        let numbers: String = numbers.iter().map(|v| pad_left(v, NUM_W)).collect();
+    let row = |name: Span<'static>, bad: &str, numbers: &[String], num_w: usize, style: Style| {
+        let numbers: String = numbers.iter().map(|v| pad_left(v, num_w)).collect();
         let bad = if bad.is_empty() {
             String::new()
         } else {
@@ -121,46 +151,60 @@ pub(super) fn detail_lines(
     let dash = |v: &Option<String>| v.clone().unwrap_or_else(|| "-".into());
     let mut status = status_label(n).to_owned();
     if n.orphan {
-        status.push_str(" · 부모 불명");
+        status.push_str(" · ");
+        status.push_str(i18n::text("status.orphan"));
     }
     let time = elapsed(n, now)
         .map(format_duration)
         .unwrap_or_else(|| "-".into());
-    let model = n.model.clone().unwrap_or_else(|| "알 수 없음".into());
+    let model = n
+        .model
+        .clone()
+        .unwrap_or_else(|| i18n::text("status.unknown").into());
 
     let mut lines = Vec::new();
     match n.kind {
         NodeKind::Session => {
-            lines.push(field("제목", &dash(&n.title)));
+            lines.push(field(i18n::text("detail.title"), &dash(&n.title)));
             if let Some(p) = &n.project {
-                lines.push(field("폴더", &ellipsize_start(p, value_w)));
+                lines.push(field(
+                    i18n::text("detail.folder"),
+                    &ellipsize_start(p, value_w),
+                ));
             }
-            lines.push(field("모델", &model));
+            lines.push(field(i18n::text("detail.model"), &model));
             if n.model_history.len() > 1 {
                 let hist: Vec<&str> = n.model_history.iter().map(|m| versioned_model(m)).collect();
-                lines.push(field("이력", &ellipsize_start(&hist.join(" → "), value_w)));
+                lines.push(field(
+                    i18n::text("detail.history"),
+                    &ellipsize_start(&hist.join(" → "), value_w),
+                ));
             }
         }
         NodeKind::Subagent => {
-            lines.push(field("설명", &dash(&n.description)));
-            lines.push(field("역할", &dash(&n.agent_type)));
-            lines.push(field("모델", &model));
+            lines.push(field(
+                i18n::text("detail.description"),
+                &dash(&n.description),
+            ));
+            lines.push(field(i18n::text("detail.role"), &dash(&n.agent_type)));
+            lines.push(field(i18n::text("detail.model"), &model));
         }
     }
-    lines.push(field("상태", &status));
-    lines.push(field("시간", &time));
+    lines.push(field(i18n::text("detail.status"), &status));
+    lines.push(field(i18n::text("detail.time"), &time));
     if let Some(c) = &n.cost {
-        lines.push(field("비용", &format_cost(c)));
+        lines.push(field(i18n::text("detail.cost"), &format_cost(c)));
     }
     let mut pr_rows = Vec::new();
     let foldable = n.prs.len() > PR_ROWS;
     if foldable {
+        let count = n.prs.len();
         let hint = if prs_open {
-            "▾ (r 접기)"
+            i18n::fill("detail.prs_open", &[("n", &count)])
         } else {
-            "▸ (r 펼치기)"
+            i18n::fill("detail.prs_closed", &[("n", &count)])
         };
-        lines.push(field("PR", &format!("{}개 {hint}", n.prs.len())));
+        lines.push(field("PR", &hint));
     }
     if !foldable || prs_open {
         let label = if foldable { "" } else { "PR" };
@@ -194,35 +238,58 @@ pub(super) fn detail_lines(
         };
         lines.push(Line::raw(""));
         let titles = if with_total {
-            vec!["자신".to_owned(), "합계".to_owned()]
+            vec![
+                i18n::text("tokens.own").to_owned(),
+                i18n::text("tokens.total").to_owned(),
+            ]
         } else {
             Vec::new()
         };
-        lines.push(row(Span::styled("토큰", head), "", &titles, dim));
-        for (label, own, all) in [
-            ("입력", own.input, all.input),
-            ("출력", own.output, all.output),
-            ("캐시 읽기", own.cache_read, all.cache_read),
-            ("캐시 쓰기", own.cache_creation, all.cache_creation),
-        ] {
-            let numbers = columns(format_tokens(own), format_tokens(all));
-            let label = Span::styled(format!("  {label}"), dim);
-            lines.push(row(label, "", &numbers, Style::new()));
-        }
+        let mut counts: Vec<(&str, Vec<String>)> = [
+            (i18n::text("tokens.input"), own.input, all.input),
+            (i18n::text("tokens.output"), own.output, all.output),
+            (
+                i18n::text("tokens.cache_read"),
+                own.cache_read,
+                all.cache_read,
+            ),
+            (
+                i18n::text("tokens.cache_write"),
+                own.cache_creation,
+                all.cache_creation,
+            ),
+        ]
+        .map(|(label, own, all)| (label, columns(format_tokens(own), format_tokens(all))))
+        .to_vec();
         if let Some(size) = n.context {
             // 노드마다 따로인 값이라 합계 칸은 비운다
-            let label = Span::styled("  컨텍스트", dim);
             let numbers = columns(format_tokens(size), String::new());
-            lines.push(row(label, "", &numbers, Style::new()));
+            counts.push((i18n::text("tokens.context"), numbers));
+        }
+        let name_w = counts.iter().map(|(l, _)| l.width() + 2).max();
+        let longest = counts.iter().flat_map(|(_, v)| v).map(String::len).max();
+        let num_w = number_width(
+            table_w.saturating_sub(name_w.unwrap_or(0)),
+            if with_total { 2 } else { 1 },
+            longest.unwrap_or(0),
+        );
+        let title = Span::styled(i18n::text("tokens.title"), head);
+        lines.push(row(title, "", &titles, num_w, dim));
+        for (label, numbers) in counts {
+            let label = Span::styled(format!("  {label}"), dim);
+            lines.push(row(label, "", &numbers, num_w, Style::new()));
         }
     }
     for s in activity_sections(&n.activity) {
         lines.push(Line::raw(""));
         let label = Span::styled(s.label, head);
-        lines.push(row(label, "", &[s.total.to_string()], dim));
+        lines.push(row(label, "", &[s.total.to_string()], NUM_W, dim));
         for r in s.rows {
             let name = Span::raw(format!("  {}", r.name));
-            lines.push(row(name, &r.bad, &[r.count.to_string()], Style::new()));
+            let count = r.count.to_string();
+            let room = table_w.saturating_sub(MIN_NAME_W + 1 + r.bad.width());
+            let num_w = number_width(room, 1, count.len());
+            lines.push(row(name, &r.bad, &[count], num_w, Style::new()));
         }
     }
     (lines, pr_rows)

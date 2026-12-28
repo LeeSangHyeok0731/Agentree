@@ -3,6 +3,7 @@
 use std::collections::HashMap;
 
 use agentree_core::conversation::{Entry, EntryKind};
+use agentree_core::i18n;
 use chrono::Local;
 use ratatui::Frame;
 use ratatui::layout::Rect;
@@ -10,7 +11,6 @@ use ratatui::style::{Color, Modifier, Style};
 use ratatui::text::{Line, Span};
 use ratatui::widgets::{Block, Paragraph};
 
-use super::help::HELP_HINT;
 use super::text::{fit, wrap_parts};
 use crate::app::Conversation;
 use crate::search::{self, TextLine};
@@ -61,7 +61,10 @@ pub(super) fn render_conversation(frame: &mut Frame, c: &Conversation, area: Rec
         format!(" {}/{} ", (top + height).min(lines.len()), lines.len())
     };
     let block = Block::bordered()
-        .title(format!(" 대화 · {} ", c.title))
+        .title(format!(
+            " {} ",
+            i18n::fill("conv.title", &[("title", &c.title)])
+        ))
         .title_bottom(Line::from(pos).right_aligned());
     frame.render_widget(Paragraph::new(shown).block(block), area);
 }
@@ -69,7 +72,7 @@ pub(super) fn render_conversation(frame: &mut Frame, c: &Conversation, area: Rec
 fn entry_lines(c: &Conversation, width: usize) -> Vec<TextLine> {
     let line = |line| TextLine { line, cont: false };
     match &c.entries {
-        Ok(es) if es.is_empty() => vec![line(Line::raw("대화 내용이 없습니다."))],
+        Ok(es) if es.is_empty() => vec![line(Line::raw(i18n::text("conv.empty")))],
         Ok(es) => conversation_lines(es, width),
         Err(e) => vec![line(Line::styled(e.clone(), Style::new().fg(Color::Red)))],
     }
@@ -80,15 +83,17 @@ pub(super) fn conversation_help(c: &Conversation) -> String {
     let s = &c.search;
     let at = match s.count.get() {
         _ if s.query.is_empty() => String::new(),
-        0 => "없음".to_owned(),
+        0 => i18n::text("conv.no_match").to_owned(),
         n => format!("{}/{n}", s.current.get() + 1),
     };
+    let hint = i18n::text("help.hint");
+    let find = i18n::fill("conv.find", &[("query", &s.query)]);
     if s.typing {
-        format!(" 찾기: {}▏ {at}  Enter 확정  Esc 취소", s.query)
+        format!(" {find}▏ {at}  {}", i18n::text("conv.find_keys"))
     } else if s.query.is_empty() {
-        HELP_HINT.to_owned()
+        format!(" {hint}")
     } else {
-        format!(" 찾기: {} {at} {HELP_HINT}", s.query)
+        format!(" {find} {at}  {hint}")
     }
 }
 
@@ -118,14 +123,17 @@ pub(super) fn conversation_lines(entries: &[Entry], width: usize) -> Vec<TextLin
             out.push(TextLine { line, cont });
         }
         if cut || truncated {
-            out.push(whole(Line::styled(format!("{pad}… (잘림)"), dim)));
+            out.push(whole(Line::styled(
+                format!("{pad}{}", i18n::text("conv.cut")),
+                dim,
+            )));
         }
     };
     for e in entries {
         match e.kind {
             EntryKind::User | EntryKind::Assistant => {
                 let (mark, who, color) = if e.kind == EntryKind::User {
-                    ("▶ ", "지시", Color::Cyan)
+                    ("▶ ", i18n::text("conv.user"), Color::Cyan)
                 } else {
                     ("◆ ", "Claude", Color::Green)
                 };
@@ -155,7 +163,7 @@ pub(super) fn conversation_lines(entries: &[Entry], width: usize) -> Vec<TextLin
             EntryKind::ToolResult => {
                 let style = if e.error { red } else { dim };
                 let text = if e.text.is_empty() {
-                    "(결과 없음)"
+                    i18n::text("conv.no_result")
                 } else {
                     &e.text
                 };
@@ -164,7 +172,10 @@ pub(super) fn conversation_lines(entries: &[Entry], width: usize) -> Vec<TextLin
             EntryKind::Hook => {
                 let first = e.text.lines().next().unwrap_or("");
                 out.push(whole(Line::from(fit(
-                    vec![Span::styled(format!("  ⚠ 훅 {} {first}", e.label), red)],
+                    vec![Span::styled(
+                        format!("  ⚠ {} {} {first}", i18n::text("conv.hook"), e.label),
+                        red,
+                    )],
                     width,
                 ))));
             }

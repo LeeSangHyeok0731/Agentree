@@ -5,6 +5,7 @@ use std::time::{Duration, Instant};
 use std::path::Path;
 
 use agentree_core::conversation::{self, Reader};
+use agentree_core::i18n;
 use agentree_core::{Event, Snapshot, WatchError, Watcher, github};
 use chrono::Utc;
 use ratatui::DefaultTerminal;
@@ -236,8 +237,10 @@ fn open_conversation(app: &mut App, id: &str) -> Option<Reader> {
         .map(ui::node_title)
         .unwrap_or_else(|| id.to_owned());
     let reader = conversation::find(Path::new(app.selected_project()), id)
-        .ok_or_else(|| "기록 파일을 찾지 못했습니다.".to_owned())
-        .and_then(|p| Reader::open(&p).map_err(|e| format!("기록을 읽지 못했습니다: {e}")));
+        .ok_or_else(|| i18n::text("error.log_missing").to_owned())
+        .and_then(|p| {
+            Reader::open(&p).map_err(|e| i18n::fill("error.log_read", &[("reason", &e)]))
+        });
     app.show_conversation(
         title,
         reader.as_ref().map(Reader::entries).map_err(String::clone),

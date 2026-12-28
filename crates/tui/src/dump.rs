@@ -1,18 +1,13 @@
 use agentree_core::display::{
     elapsed, format_duration, plain, project_name, short_model, status_symbol,
 };
+use agentree_core::i18n;
 use agentree_core::{Event, Node, NodeKind, Snapshot};
 use chrono::{DateTime, Utc};
 
-pub const EMPTY_MESSAGE: &str =
-    "아직 이 폴더에서 실행된 Claude Code 세션이 없습니다. 세션이 시작되면 표시됩니다.";
-
-/// 여러 폴더를 함께 볼 때의 안내.
-pub const ALL_EMPTY_MESSAGE: &str = "켜져 있는 Claude Code가 없습니다. 실행하면 표시됩니다.";
-
 pub fn render_dump(snapshot: &Snapshot, now: DateTime<Utc>) -> String {
     if snapshot.sessions.is_empty() {
-        return format!("{EMPTY_MESSAGE}\n");
+        return format!("{}\n", i18n::text("empty.folder"));
     }
     let mut out = String::new();
     for session in &snapshot.sessions {
@@ -21,7 +16,8 @@ pub fn render_dump(snapshot: &Snapshot, now: DateTime<Utc>) -> String {
         render_children(&session.children, "", now, &mut out);
     }
     if snapshot.warnings > 0 {
-        out.push_str(&format!("경고: 읽지 못한 줄 {}개\n", snapshot.warnings));
+        out.push_str(&i18n::fill("dump.warnings", &[("n", &snapshot.warnings)]));
+        out.push('\n');
     }
     out
 }
@@ -146,7 +142,7 @@ mod tests {
     fn empty_snapshot_message() {
         assert_eq!(
             render_dump(&Snapshot::default(), t0()),
-            format!("{EMPTY_MESSAGE}\n")
+            "아직 이 폴더에서 실행된 Claude Code 세션이 없습니다. 세션이 시작되면 표시됩니다.\n"
         );
     }
 }

@@ -10,6 +10,7 @@ use std::io::Write;
 use std::path::PathBuf;
 use std::process::ExitCode;
 
+use agentree_core::i18n;
 use chrono::Utc;
 
 fn main() -> ExitCode {
@@ -18,6 +19,7 @@ fn main() -> ExitCode {
         println!("{}", update::version_line());
         return ExitCode::SUCCESS;
     }
+    i18n::set_current(i18n::detect());
     let events = args.iter().any(|a| a == "--events");
     let dump = args.iter().any(|a| a == "--dump");
     // 기본은 실행 중인 것만, --all이면 전체 보기로 시작
@@ -31,7 +33,7 @@ fn main() -> ExitCode {
         None => match std::env::current_dir() {
             Ok(p) => p,
             Err(e) => {
-                eprintln!("현재 폴더를 알 수 없습니다: {e}");
+                eprintln!("{}", i18n::fill("error.current_dir", &[("reason", &e)]));
                 return ExitCode::from(1);
             }
         },
@@ -54,7 +56,7 @@ fn main() -> ExitCode {
         app.all_projects = projects;
         let result = run::run(&mut app, (watcher, rx), updater.as_ref());
         if let Err(e) = result {
-            eprintln!("화면을 그리는 중 오류가 났습니다: {e}");
+            eprintln!("{}", i18n::fill("error.draw", &[("reason", &e)]));
             return ExitCode::from(1);
         }
         if app.restart {
@@ -66,7 +68,7 @@ fn main() -> ExitCode {
     // 출력 파이프가 닫히면(`| head` 등) 패닉 대신 조용히 정상 종료한다
     let mut stdout = std::io::stdout().lock();
     let text = if projects && snapshot.sessions.is_empty() {
-        format!("{}\n", dump::ALL_EMPTY_MESSAGE)
+        format!("{}\n", i18n::text("empty.all"))
     } else {
         dump::render_dump(&snapshot, Utc::now())
     };
@@ -85,7 +87,7 @@ fn main() -> ExitCode {
                         break;
                     }
                 }
-                Err(e) => eprintln!("이벤트 직렬화 실패: {e}"),
+                Err(e) => eprintln!("{}", i18n::fill("error.event_json", &[("reason", &e)])),
             }
         }
     }
@@ -98,7 +100,7 @@ fn restart(exe: std::io::Result<PathBuf>, args: &[String]) -> ExitCode {
     let exe = match exe {
         Ok(p) => p,
         Err(e) => {
-            eprintln!("업데이트했습니다. agentree를 다시 실행하세요. ({e})");
+            eprintln!("{}", i18n::fill("update.restart", &[("reason", &e)]));
             return ExitCode::SUCCESS;
         }
     };
@@ -108,14 +110,14 @@ fn restart(exe: std::io::Result<PathBuf>, args: &[String]) -> ExitCode {
     {
         use std::os::unix::process::CommandExt;
         let e = cmd.exec();
-        eprintln!("업데이트했습니다. agentree를 다시 실행하세요. ({e})");
+        eprintln!("{}", i18n::fill("update.restart", &[("reason", &e)]));
         ExitCode::SUCCESS
     }
     #[cfg(not(unix))]
     match cmd.status() {
         Ok(s) => ExitCode::from(s.code().unwrap_or(1).clamp(0, 255) as u8),
         Err(e) => {
-            eprintln!("업데이트했습니다. agentree를 다시 실행하세요. ({e})");
+            eprintln!("{}", i18n::fill("update.restart", &[("reason", &e)]));
             ExitCode::SUCCESS
         }
     }

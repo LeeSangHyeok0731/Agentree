@@ -6,6 +6,7 @@ use agentree_core::NodeKind;
 use agentree_core::display::{
     format_duration, project_name, short_model, status_symbol, token_line,
 };
+use agentree_core::i18n;
 use agentree_core::stats::{SessionStats, bar_cells, interval, session_stats, time_range};
 use chrono::{DateTime, Local, Utc};
 use ratatui::Frame;
@@ -16,13 +17,8 @@ use ratatui::widgets::{Block, Paragraph, Wrap};
 
 use super::boxes::render_topdown;
 use super::style::{highlight, model_color, status_style};
-use super::text::{fit, wrap};
+use super::text::{fit, wrap_words};
 use crate::app::{App, Row, View, scroll_offset};
-use crate::dump::{ALL_EMPTY_MESSAGE, EMPTY_MESSAGE};
-
-/// 활성만 보기에서 보일 세션이 없을 때의 안내.
-pub(super) const ACTIVE_EMPTY_MESSAGE: &str =
-    "실행 중인 세션이 없습니다. a 키를 누르면 전체 세션을 봅니다.";
 
 pub(super) fn render_tree(
     frame: &mut Frame,
@@ -32,12 +28,20 @@ pub(super) fn render_tree(
     area: Rect,
 ) {
     let mode = if app.active_only {
-        "활성만"
+        i18n::text("filter.active")
     } else {
-        "전체"
+        i18n::text("filter.all")
     };
-    let bell = if app.notify { "· 알림 " } else { "" };
-    let title = format!(" 세션 · {mode} · {} {bell}", app.view.label());
+    let bell = if app.notify {
+        format!("· {} ", i18n::text("list.notify"))
+    } else {
+        String::new()
+    };
+    let title = format!(
+        " {} · {mode} · {} {bell}",
+        i18n::text("list.title"),
+        app.view.label()
+    );
     let block = Block::bordered().title(title);
     let mut inner = block.inner(area);
     frame.render_widget(block, area);
@@ -58,11 +62,11 @@ pub(super) fn render_tree(
     if rows.is_empty() {
         // 전체 보기에서 행이 비는 것은 세션이 아예 없을 때뿐이다
         let message = if app.snapshot.sessions.is_empty() && app.all_projects {
-            ALL_EMPTY_MESSAGE
+            i18n::text("empty.all")
         } else if app.snapshot.sessions.is_empty() {
-            EMPTY_MESSAGE
+            i18n::text("empty.folder")
         } else {
-            ACTIVE_EMPTY_MESSAGE
+            i18n::text("empty.active")
         };
         frame.render_widget(Paragraph::new(message).wrap(Wrap { trim: true }), inner);
         return;
@@ -193,11 +197,11 @@ fn timeline_spans(
 pub(super) fn summary_lines(st: &SessionStats, width: usize) -> Vec<Line<'static>> {
     let dim = Style::new().fg(Color::DarkGray);
     let mut lines = vec![Line::from(vec![
-        Span::styled("에이전트 ", dim),
+        Span::styled(format!("{} ", i18n::text("summary.agents")), dim),
         Span::raw(st.agents.to_string()),
-        Span::styled(" · 동시 최대 ", dim),
+        Span::styled(format!(" · {} ", i18n::text("summary.max_concurrent")), dim),
         Span::raw(st.max_concurrent.to_string()),
-        Span::styled(" · 깊이 ", dim),
+        Span::styled(format!(" · {} ", i18n::text("summary.depth")), dim),
         Span::raw(st.max_depth.to_string()),
     ])];
     let most = st.models.first().map_or(1, |m| m.1).max(1);
@@ -216,7 +220,7 @@ pub(super) fn summary_lines(st: &SessionStats, width: usize) -> Vec<Line<'static
         models.push(Span::raw(format!(" {count}  ")));
     }
     if models.is_empty() {
-        models.push(Span::styled("서브에이전트 없음", dim));
+        models.push(Span::styled(i18n::text("summary.no_subagents"), dim));
     }
     lines.push(Line::from(models));
     let mut status = vec![
@@ -239,7 +243,8 @@ pub(super) fn summary_lines(st: &SessionStats, width: usize) -> Vec<Line<'static
     }
     lines.push(Line::from(status));
     if let Some(v) = token_line(&st.tokens) {
-        for l in wrap(&format!("토큰 {v}"), width.max(1)) {
+        let text = format!("{} {v}", i18n::text("tokens.title"));
+        for l in wrap_words(&text, width.max(1)) {
             lines.push(Line::styled(l, dim));
         }
     }

@@ -71,12 +71,37 @@ pub(super) fn fit(spans: Vec<Span<'static>>, width: usize) -> Vec<Span<'static>>
     out
 }
 
-/// 글자 폭 기준으로 줄을 감싼다. 원래 줄바꿈은 지킨다.
-pub(super) fn wrap(text: &str, width: usize) -> Vec<String> {
-    wrap_parts(text, width).into_iter().map(|p| p.0).collect()
+/// 안내 문구를 폭에 맞춰 감싼다. 띄어 쓰는 글의 낱말과 숫자는 가운데서 끊지 않는다.
+/// 한글과 한자처럼 두 칸인 글자의 앞뒤에서는 언제나 줄을 바꿀 수 있다.
+pub(super) fn wrap_words(text: &str, width: usize) -> Vec<String> {
+    let wide = |c: char| c.width() == Some(2);
+    let mut out = Vec::new();
+    for raw in text.lines() {
+        let mut cur = String::new();
+        // cur에서 마지막으로 줄을 바꿀 수 있는 자리 (바이트)
+        let mut cut = 0;
+        for ch in raw.chars() {
+            if ch == ' ' || wide(ch) || cur.ends_with(|c| c == ' ' || wide(c)) {
+                cut = cur.len();
+            }
+            if cur.width() + ch.width().unwrap_or(0) > width && !cur.is_empty() {
+                // 한 낱말이 줄보다 길면 어쩔 수 없이 끊는다
+                let rest = cur.split_off(if cut == 0 { cur.len() } else { cut });
+                out.push(cur.trim_end().to_owned());
+                cur = rest;
+                cut = 0;
+            }
+            // 바꾼 줄은 공백으로 시작하지 않는다
+            if ch != ' ' || !cur.is_empty() {
+                cur.push(ch);
+            }
+        }
+        out.push(cur.trim_end().to_owned());
+    }
+    out
 }
 
-/// `wrap`과 같고, 앞줄에서 이어지는 줄인지도 알려준다.
+/// 글자 폭 기준으로 줄을 감싸고, 앞줄에서 이어지는 줄인지 알려준다. 원래 줄바꿈은 지킨다.
 pub(super) fn wrap_parts(text: &str, width: usize) -> Vec<(String, bool)> {
     let mut out = Vec::new();
     for raw in text.lines() {

@@ -4,6 +4,7 @@ use std::time::{Duration, Instant};
 
 use agentree_core::conversation::{Change, Entry};
 use agentree_core::display::PR_ROWS;
+use agentree_core::i18n;
 use agentree_core::{Event, Node, Snapshot, Status};
 
 use crate::search::{Jump, Search, TextLine};
@@ -123,10 +124,10 @@ impl View {
 
     pub fn label(self) -> &'static str {
         match self {
-            View::Tree => "트리",
-            View::TopDown => "나무",
-            View::Timeline => "타임라인",
-            View::Summary => "요약",
+            View::Tree => i18n::text("view.tree"),
+            View::TopDown => i18n::text("view.topdown"),
+            View::Timeline => i18n::text("view.timeline"),
+            View::Summary => i18n::text("view.summary"),
         }
     }
 }

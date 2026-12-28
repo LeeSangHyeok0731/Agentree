@@ -5,6 +5,7 @@ use std::time::Instant;
 
 use agentree_core::NodeKind;
 use agentree_core::display::{project_name, short_model, status_symbol};
+use agentree_core::i18n;
 use ratatui::Frame;
 use ratatui::buffer::Buffer;
 use ratatui::layout::Rect;
@@ -138,14 +139,17 @@ fn box_lines(row: &Row) -> [Line<'static>; 2] {
     }
     let name = match n.kind {
         NodeKind::Session => {
-            let title = n.title.as_deref().unwrap_or("세션");
+            let title = n
+                .title
+                .as_deref()
+                .unwrap_or_else(|| i18n::text("node.session"));
             project_name(n).map_or_else(|| title.to_owned(), |p| format!("{p} · {title}"))
         }
         NodeKind::Subagent => n
             .description
             .as_deref()
             .or(n.agent_type.as_deref())
-            .unwrap_or("서브에이전트")
+            .unwrap_or_else(|| i18n::text("node.subagent"))
             .to_owned(),
     };
     [Line::from(head), Line::raw(ellipsize(&name, BOX_TEXT.1))]
