@@ -3,6 +3,7 @@ import { getTranslations, setRequestLocale } from "next-intl/server";
 import type { ReactNode } from "react";
 import { DownloadButton } from "../../components/DownloadButton";
 import { DownloadCards } from "../../components/DownloadCards";
+import { LanguageSelect } from "../../components/LanguageSelect";
 import { Playground } from "../../components/Playground";
 import { TreeDemo } from "../../components/TreeDemo";
 import { rich } from "../../components/rich";
@@ -55,6 +56,7 @@ export default async function Home({ params }: { params: Promise<{ locale: strin
           <a href="#download">{t("nav.download")}</a>
           <a href={REPO_URL}>GitHub</a>
         </nav>
+        <LanguageSelect />
       </header>
 
       <section className="hero">
