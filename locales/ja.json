@@ -26,5 +26,17 @@
   "tokens.total": "合計",
   "cost.exact": "API料金換算 ${usd}",
   "cost.partial": "API料金換算 ${usd}以上",
-  "lang.title": "言語"
+  "lang.title": "言語",
+  "conv.omitted": "省略した以前の項目: {n}",
+  "conv.interrupted": "ユーザーが中断",
+  "conv.compact": "コンテキスト圧縮",
+  "conv.compact_sizes": "コンテキスト圧縮 {pre} → {post}",
+  "conv.hook_failed": "失敗",
+  "conv.hook_timeout": "タイムアウト",
+  "conv.hook_blocked": "ブロック",
+  "conv.hook": "フック",
+  "conv.image": "[画像]",
+  "error.no_home": "ホームディレクトリが見つかりません",
+  "error.no_projects_root": "Claude Code のログフォルダーが見つかりません: {path}",
+  "error.watch": "ファイル監視を開始できません: {reason}"
 }

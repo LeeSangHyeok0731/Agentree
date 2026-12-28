@@ -10,6 +10,7 @@ use serde::Serialize;
 use serde_json::Value;
 
 use crate::display::format_tokens;
+use crate::i18n::{fill, text};
 use crate::locate;
 use crate::prompt;
 use crate::tail::Position;
@@ -139,7 +140,7 @@ impl Reader {
             at: None,
             kind: EntryKind::Omitted,
             label: String::new(),
-            text: format!("앞의 항목 {}개는 생략했습니다.", self.dropped),
+            text: fill("conv.omitted", &[("n", &self.dropped)]),
             error: false,
             truncated: false,
         });
@@ -233,7 +234,7 @@ fn parse(v: &Value, tool_names: &mut HashMap<String, String>, out: &mut Vec<Entr
                     out.push(entry(
                         EntryKind::Interrupt,
                         "",
-                        "사용자가 중단함",
+                        text("conv.interrupted"),
                         MAX_TEXT,
                         false,
                     ));
@@ -303,22 +304,27 @@ fn parse(v: &Value, tool_names: &mut HashMap<String, String>, out: &mut Vec<Entr
                     .and_then(Value::as_u64)
                     .map(format_tokens)
             };
-            let text = match (size("preTokens"), size("postTokens")) {
-                (Some(pre), Some(post)) => format!("컨텍스트 압축 {pre} → {post}"),
-                _ => "컨텍스트 압축".to_owned(),
+            let notice = match (size("preTokens"), size("postTokens")) {
+                (Some(pre), Some(post)) => {
+                    fill("conv.compact_sizes", &[("pre", &pre), ("post", &post)])
+                }
+                _ => text("conv.compact").to_owned(),
             };
-            out.push(entry(EntryKind::Compact, "", &text, MAX_TEXT, false));
+            out.push(entry(EntryKind::Compact, "", &notice, MAX_TEXT, false));
         }
         Some("attachment") => {
             let Some(a) = v.get("attachment") else { return };
             let kind = a.get("type").and_then(Value::as_str).unwrap_or("");
             let what = match kind {
-                "hook_non_blocking_error" => "실패",
-                "hook_cancelled" => "시간 초과",
-                "hook_blocking_error" => "차단",
+                "hook_non_blocking_error" => text("conv.hook_failed"),
+                "hook_cancelled" => text("conv.hook_timeout"),
+                "hook_blocking_error" => text("conv.hook_blocked"),
                 _ => return,
             };
-            let name = a.get("hookName").and_then(Value::as_str).unwrap_or("훅");
+            let name = a
+                .get("hookName")
+                .and_then(Value::as_str)
+                .unwrap_or_else(|| text("conv.hook"));
             let detail = ["stderr", "blockingError"]
                 .iter()
                 .find_map(|k| {
@@ -327,12 +333,12 @@ fn parse(v: &Value, tool_names: &mut HashMap<String, String>, out: &mut Vec<Entr
                         .filter(|s| !s.trim().is_empty())
                 })
                 .unwrap_or("");
-            let text = if detail.is_empty() {
+            let notice = if detail.is_empty() {
                 what.to_owned()
             } else {
                 format!("{what}: {detail}")
             };
-            out.push(entry(EntryKind::Hook, name, &text, MAX_RESULT, true));
+            out.push(entry(EntryKind::Hook, name, &notice, MAX_RESULT, true));
         }
         _ => {}
     }
@@ -372,7 +378,7 @@ fn result_text(content: Option<&Value>) -> String {
                     .and_then(Value::as_str)
                     .unwrap_or("")
                     .to_owned(),
-                Some("image") => "[이미지]".to_owned(),
+                Some("image") => text("conv.image").to_owned(),
                 _ => String::new(),
             })
             .filter(|s| !s.is_empty())

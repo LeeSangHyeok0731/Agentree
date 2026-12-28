@@ -26,5 +26,17 @@
   "tokens.total": "Total",
   "cost.exact": "API rate: ${usd}",
   "cost.partial": "API rate: ${usd}+",
-  "lang.title": "Language"
+  "lang.title": "Language",
+  "conv.omitted": "Earlier entries omitted: {n}",
+  "conv.interrupted": "Interrupted by user",
+  "conv.compact": "Context compacted",
+  "conv.compact_sizes": "Context compacted {pre} → {post}",
+  "conv.hook_failed": "Failed",
+  "conv.hook_timeout": "Timed out",
+  "conv.hook_blocked": "Blocked",
+  "conv.hook": "hook",
+  "conv.image": "[image]",
+  "error.no_home": "Home directory not found",
+  "error.no_projects_root": "Claude Code log folder not found: {path}",
+  "error.watch": "Cannot start file watching: {reason}"
 }

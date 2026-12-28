@@ -26,5 +26,17 @@
   "tokens.total": "Total",
   "cost.exact": "Tarif API : ${usd}",
   "cost.partial": "Tarif API : ${usd}+",
-  "lang.title": "Langue"
+  "lang.title": "Langue",
+  "conv.omitted": "Entrées précédentes omises : {n}",
+  "conv.interrupted": "Interrompu par l’utilisateur",
+  "conv.compact": "Contexte compacté",
+  "conv.compact_sizes": "Contexte compacté {pre} → {post}",
+  "conv.hook_failed": "Échec",
+  "conv.hook_timeout": "Délai dépassé",
+  "conv.hook_blocked": "Bloqué",
+  "conv.hook": "hook",
+  "conv.image": "[image]",
+  "error.no_home": "Répertoire personnel introuvable",
+  "error.no_projects_root": "Dossier des journaux de Claude Code introuvable : {path}",
+  "error.watch": "Impossible de démarrer la surveillance des fichiers : {reason}"
 }

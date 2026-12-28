@@ -26,5 +26,17 @@
   "tokens.total": "Gesamt",
   "cost.exact": "API-Preis: ${usd}",
   "cost.partial": "API-Preis: ${usd}+",
-  "lang.title": "Sprache"
+  "lang.title": "Sprache",
+  "conv.omitted": "Ausgelassene frühere Einträge: {n}",
+  "conv.interrupted": "Vom Benutzer abgebrochen",
+  "conv.compact": "Kontext komprimiert",
+  "conv.compact_sizes": "Kontext komprimiert {pre} → {post}",
+  "conv.hook_failed": "Fehlgeschlagen",
+  "conv.hook_timeout": "Zeitüberschreitung",
+  "conv.hook_blocked": "Blockiert",
+  "conv.hook": "Hook",
+  "conv.image": "[Bild]",
+  "error.no_home": "Home-Verzeichnis nicht gefunden",
+  "error.no_projects_root": "Claude-Code-Protokollordner nicht gefunden: {path}",
+  "error.watch": "Dateiüberwachung kann nicht gestartet werden: {reason}"
 }

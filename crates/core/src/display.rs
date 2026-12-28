@@ -3,6 +3,7 @@ use chrono::{DateTime, Duration, Utc};
 use std::collections::BTreeMap;
 
 use crate::github::pr_number;
+use crate::i18n::{fill, text};
 use crate::model::{Activity, Cost, Node, Status, TokenUsage};
 
 /// "claude-opus-5-5" → "opus". 알파벳이 들어간 첫 조각을 쓴다.
@@ -59,13 +60,13 @@ pub fn project_name(node: &Node) -> Option<&str> {
 /// 상세 패널용 상태 이름.
 pub fn status_label(node: &Node) -> &'static str {
     if node.waiting {
-        return "입력 대기";
+        return text("status.waiting");
     }
     match node.status {
-        Status::Running => "실행 중",
-        Status::Done => "완료",
-        Status::Ended => "종료",
-        Status::Unknown => "알 수 없음",
+        Status::Running => text("status.running"),
+        Status::Done => text("status.done"),
+        Status::Ended => text("status.ended"),
+        Status::Unknown => text("status.unknown"),
     }
 }
 
@@ -133,10 +134,10 @@ pub fn activity_sections(a: &Activity) -> Vec<Section> {
         .hooks
         .iter()
         .map(|(event, h)| {
-            let bad = [("실패", h.failed), ("차단", h.blocked)]
+            let bad = [("section.failed", h.failed), ("section.blocked", h.blocked)]
                 .iter()
                 .filter(|b| b.1 > 0)
-                .map(|(label, n)| format!("{label} {n}"))
+                .map(|(key, n)| fill(key, &[("n", n)]))
                 .collect::<Vec<_>>()
                 .join(", ");
             SectionRow {
@@ -147,10 +148,10 @@ pub fn activity_sections(a: &Activity) -> Vec<Section> {
         })
         .collect();
     [
-        ("도구", counts(&a.tools)),
-        ("MCP", mcp),
-        ("스킬", counts(&a.skills)),
-        ("훅", hooks),
+        (text("section.tools"), counts(&a.tools)),
+        (text("section.mcp"), mcp),
+        (text("section.skills"), counts(&a.skills)),
+        (text("section.hooks"), hooks),
     ]
     .into_iter()
     .filter(|(_, rows)| !rows.is_empty())
@@ -172,7 +173,7 @@ fn section(label: &'static str, mut rows: Vec<SectionRow>) -> Section {
     if rows.len() > SECTION_ROWS {
         let rest = rows.split_off(SECTION_ROWS - 1);
         rows.push(SectionRow {
-            name: format!("그 밖 {}종", rest.len()),
+            name: fill("section.rest", &[("n", &rest.len())]),
             bad: String::new(),
             count: sum(&rest),
         });
@@ -211,17 +212,22 @@ pub fn pr_label(url: &str, title: &str) -> String {
 /// "API 기준 $15.38". 빠진 비용이 있으면 "API 기준 $15.38 이상".
 pub fn format_cost(c: &Cost) -> String {
     let usd = (c.usd * 100.0).round() / 100.0;
-    format!("API 기준 ${usd:.2}{}", if c.partial { " 이상" } else { "" })
+    let usd = format!("{usd:.2}");
+    if c.partial {
+        fill("cost.partial", &[("usd", &usd)])
+    } else {
+        fill("cost.exact", &[("usd", &usd)])
+    }
 }
 
 /// "입력 1.2k · 출력 45.3k · 캐시 읽기 3.4M · 캐시 쓰기 120.0k". 쓴 것이 없으면 None.
 pub fn token_line(t: &TokenUsage) -> Option<String> {
     (*t != TokenUsage::default()).then(|| {
         [
-            ("입력", t.input),
-            ("출력", t.output),
-            ("캐시 읽기", t.cache_read),
-            ("캐시 쓰기", t.cache_creation),
+            (text("tokens.input"), t.input),
+            (text("tokens.output"), t.output),
+            (text("tokens.cache_read"), t.cache_read),
+            (text("tokens.cache_write"), t.cache_creation),
         ]
         .map(|(label, n)| format!("{label} {}", format_tokens(n)))
         .join(" · ")

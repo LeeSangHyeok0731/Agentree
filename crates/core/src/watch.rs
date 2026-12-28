@@ -8,6 +8,7 @@ use chrono::Utc;
 use notify::{RecursiveMode, Watcher as _};
 
 use crate::diff::diff;
+use crate::i18n::{fill, text};
 use crate::model::{Event, Snapshot};
 use crate::store::Store;
 use crate::tree::build_with_live;
@@ -22,11 +23,11 @@ pub const TICK: Duration = Duration::from_secs(2);
 
 #[derive(Debug, thiserror::Error)]
 pub enum WatchError {
-    #[error("홈 디렉터리를 찾을 수 없습니다")]
+    #[error("{}", text("error.no_home"))]
     NoHome,
-    #[error("Claude Code 기록 폴더를 찾을 수 없습니다: {0}")]
+    #[error("{}", fill("error.no_projects_root", &[("path", &.0.display())]))]
     NoProjectsRoot(PathBuf),
-    #[error("파일 감시를 시작할 수 없습니다: {0}")]
+    #[error("{}", fill("error.watch", &[("reason", &.0)]))]
     Notify(#[from] notify::Error),
 }
 

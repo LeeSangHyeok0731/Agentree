@@ -26,5 +26,17 @@
   "tokens.total": "Total",
   "cost.exact": "Tarifa API: ${usd}",
   "cost.partial": "Tarifa API: ${usd}+",
-  "lang.title": "Idioma"
+  "lang.title": "Idioma",
+  "conv.omitted": "Entradas anteriores omitidas: {n}",
+  "conv.interrupted": "Interrumpido por el usuario",
+  "conv.compact": "Contexto compactado",
+  "conv.compact_sizes": "Contexto compactado {pre} → {post}",
+  "conv.hook_failed": "Fallo",
+  "conv.hook_timeout": "Tiempo agotado",
+  "conv.hook_blocked": "Bloqueado",
+  "conv.hook": "hook",
+  "conv.image": "[imagen]",
+  "error.no_home": "No se encontró el directorio personal",
+  "error.no_projects_root": "No se encontró la carpeta de registros de Claude Code: {path}",
+  "error.watch": "No se puede iniciar la vigilancia de archivos: {reason}"
 }
