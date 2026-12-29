@@ -212,8 +212,9 @@ pub(super) fn detail_lines(
             // 제목은 앞이, 주소는 번호가 있는 끝이 중요하다
             let text_w = value_w.saturating_sub(2);
             let text = match titles.get(url) {
-                Some(t) => ellipsize(&pr_label(url, t), text_w),
-                None => ellipsize_start(url, text_w),
+                Some(Some(t)) => ellipsize(&pr_label(url, t), text_w),
+                Some(None) => ellipsize_start(url, text_w),
+                None => ellipsize(&pr_label(url, i18n::text("detail.pr_loading")), text_w),
             };
             pr_rows.push((lines.len(), url.clone()));
             let mut line = field(label, &format!("{text} ↗"));

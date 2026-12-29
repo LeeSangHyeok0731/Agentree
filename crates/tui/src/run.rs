@@ -160,10 +160,13 @@ fn event_loop(
         let ask = app.titles_to_ask(Instant::now());
         if !ask.is_empty() {
             let tx = titles_tx.clone();
-            std::thread::spawn(move || tx.send(github::pr_titles(&ask)));
+            std::thread::spawn(move || {
+                let answer = github::pr_titles(&ask);
+                tx.send((ask, answer))
+            });
         }
-        while let Ok(titles) = titles_rx.try_recv() {
-            app.pr_titles.extend(titles);
+        while let Ok((asked, answer)) = titles_rx.try_recv() {
+            app.apply_titles(asked, answer);
         }
         if let Some(id) = app.open_request.take() {
             reader = open_conversation(app, &id);

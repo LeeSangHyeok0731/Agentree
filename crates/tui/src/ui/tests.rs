@@ -19,7 +19,7 @@ use super::style::model_color;
 use super::text::wrap_words;
 use super::tree::summary_lines;
 use super::*;
-use crate::app::{Key, PrTitles, View};
+use crate::app::{Key, PrAnswer, PrTitles, View};
 
 fn t0() -> DateTime<Utc> {
     Utc.with_ymd_and_hms(2026, 12, 3, 10, 0, 0).unwrap()
@@ -509,7 +509,7 @@ fn selecting_subagent_shows_role_and_duration() {
     assert!(all.contains("시간1m43s"));
 }
 
-/// 비용과 PR이 있는 세션 하나.
+/// 비용과 PR이 있는 세션 하나. PR 제목은 모두 읽지 못한 상태다.
 fn with_prs(count: usize) -> App {
     let mut s = Node::new("s", NodeKind::Session);
     s.cost = Some(Cost {
@@ -517,11 +517,14 @@ fn with_prs(count: usize) -> App {
         partial: true,
     });
     s.prs = (1..=count).map(|i| format!("https://x/pull/{i}")).collect();
+    let failed: Vec<_> = s.prs.iter().map(|u| (u.clone(), None)).collect();
     let snapshot = Snapshot {
         sessions: vec![s],
         warnings: 0,
     };
-    App::new("p", snapshot, false)
+    let mut app = App::new("p", snapshot, false);
+    app.pr_titles.extend(failed);
+    app
 }
 
 /// 상세 패널에서 비용 아래의 줄 (PR 묶음).
@@ -575,13 +578,14 @@ fn pr_shows_its_title_and_links_only_its_text() {
     let url = "https://github.com/o/r/pull/12".to_owned();
     app.snapshot.sessions[0].prs[1].clone_from(&url);
     app.pr_titles
-        .insert(url.clone(), "로그인\u{1b}고치기".into());
+        .insert(url.clone(), Some("로그인\u{1b}고치기".into()));
     assert_eq!(pr_lines(&app)[0], "PR    #12 로그인 고치기 ↗");
-    app.pr_titles.insert(url.clone(), "긴 제목 ".repeat(20));
+    app.pr_titles
+        .insert(url.clone(), Some("긴 제목 ".repeat(20)));
     let long = &pr_lines(&app)[0];
     assert!(long.starts_with("PR    #12 긴 제목") && long.ends_with("… ↗"));
 
-    app.pr_titles.insert(url.clone(), "고침".into());
+    app.pr_titles.insert(url.clone(), Some("고침".into()));
     let screen = draw(&app, 100, 20);
     let linked: Vec<&String> = screen.iter().filter(|l| l.contains("\x1b]8;")).collect();
     assert_eq!(linked.len(), 2);
@@ -598,10 +602,23 @@ fn pr_shows_its_title_and_links_only_its_text() {
 }
 
 #[test]
+fn pr_says_it_is_talking_to_github_until_answered() {
+    let mut app = with_prs(1);
+    let url = "https://github.com/o/r/pull/7".to_owned();
+    app.snapshot.sessions[0].prs[0].clone_from(&url);
+    assert_eq!(pr_lines(&app), ["PR    #7 GitHub 통신 중… ↗"]);
+    // 답에 없는 PR은 읽지 못한 것이라 주소를 보여준다
+    app.apply_titles(vec![url.clone()], PrAnswer::new());
+    assert_eq!(pr_lines(&app), [format!("PR    {url} ↗")]);
+    app.apply_titles(vec![url.clone()], PrAnswer::from([(url, "고침".into())]));
+    assert_eq!(pr_lines(&app), ["PR    #7 고침 ↗"]);
+}
+
+#[test]
 fn links_do_not_shift_the_screen() {
     let mut app = with_prs(1);
     let url = app.snapshot.sessions[0].prs[0].clone();
-    app.pr_titles.insert(url, "한글 제목".into());
+    app.pr_titles.insert(url, Some("한글 제목".into()));
     let mut term = Terminal::new(TestBackend::new(100, 20)).unwrap();
     // 두 번 그려 바뀐 칸만 다시 쓰는 경우도 본다
     for _ in 0..2 {
@@ -630,7 +647,8 @@ fn titles_are_asked_only_for_prs_on_screen() {
     app.handle_key(Key::TogglePrs);
     assert_eq!(app.titles_to_ask(now).len(), 4);
     assert!(app.titles_to_ask(now).is_empty());
-    app.pr_titles.insert("https://x/pull/1".into(), "t".into());
+    app.pr_titles
+        .insert("https://x/pull/1".into(), Some("t".into()));
     // 읽지 못한 것만 나중에 다시 묻는다
     let later = now + std::time::Duration::from_secs(61);
     assert_eq!(app.titles_to_ask(later).len(), 3);
