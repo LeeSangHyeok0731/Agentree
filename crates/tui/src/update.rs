@@ -1,8 +1,9 @@
 //! 새 버전 확인과 CLI 자기 교체.
 //!
 //! 데스크톱 앱과 같은 `latest.json`을 읽는다. CLI용 항목은 `cli-<os>-<arch>` 키에 있고,
-//! 앱 업데이트와 같은 키로 서명된 실행 파일 하나를 가리킨다. 받은 파일은 서명을 확인한 뒤
-//! 실행 중인 exe를 `.old`로 비켜 두고 그 자리에 넣는다 (설치 훅과 같은 방식).
+//! 앱 업데이트와 같은 키로 서명된 실행 파일 하나를 가리킨다. `cli-<os>-<arch>-gz`가 있으면
+//! 같은 파일을 압축한 그것을 받는다. 받은 파일은 서명을 확인한 뒤 실행 중인 exe를
+//! `.old`로 비켜 두고 그 자리에 넣는다 (설치 훅과 같은 방식).
 //!
 //! 데스크톱 앱과 함께 설치된 CLI(Windows의 `<설치 폴더>\bin\agentree.exe`)는 CLI만 바꾸면
 //! 앱이 옛 버전으로 남는다. 그때는 앱 업데이트와 같은 설치 파일을 받아 실행해서 둘 다 바꾼다.
@@ -19,6 +20,7 @@ use std::time::{Duration, Instant};
 use agentree_core::i18n;
 use base64::Engine;
 use base64::engine::general_purpose::STANDARD;
+use flate2::read::GzDecoder;
 use serde_json::Value;
 use ureq::tls::TlsConfig;
 
@@ -29,6 +31,8 @@ const CHECK_EVERY: Duration = Duration::from_hours(6);
 /// 설치된 exe가 버전을 답할 때까지 기다리는 최대 시간.
 const VERSION_TIMEOUT: Duration = Duration::from_secs(5);
 const MAX_DOWNLOAD: u64 = 128 * 1024 * 1024;
+/// gzip 파일의 첫 두 바이트. 실행 파일은 이렇게 시작하지 않는다.
+const GZIP_MAGIC: [u8; 2] = [0x1f, 0x8b];
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct Release {
@@ -85,7 +89,7 @@ pub fn is_newer(candidate: &str, current: &str) -> bool {
     }
 }
 
-/// latest.json에서 지금보다 새 버전의 `key` 항목이 있으면 돌려준다.
+/// latest.json에서 지금보다 새 버전의 `key` 항목이 있으면 돌려준다. 압축본(`<key>-gz`)이 먼저다.
 pub fn parse_manifest(json: &str, key: &str, current: &str) -> Result<Option<Release>, String> {
     let v: Value = serde_json::from_str(json)
         .map_err(|e| i18n::fill("update.manifest_format", &[("reason", &e)]))?;
@@ -95,7 +99,10 @@ pub fn parse_manifest(json: &str, key: &str, current: &str) -> Result<Option<Rel
     if !is_newer(version, current) {
         return Ok(None);
     }
-    let p = &v["platforms"][key];
+    let platforms = &v["platforms"];
+    let p = platforms
+        .get(format!("{key}-gz"))
+        .unwrap_or(&platforms[key]);
     let (Some(url), Some(signature)) = (p["url"].as_str(), p["signature"].as_str()) else {
         // 이 플랫폼 CLI가 없는 릴리스(예전 형식)면 알리지 않는다
         return Ok(None);
@@ -346,13 +353,24 @@ fn download(url: &str) -> Result<Vec<u8>, String> {
         .map_err(|e| i18n::fill("update.download_failed", &[("reason", &e)]))
 }
 
+/// 압축본이면 푼다. 서명을 확인한 파일에만 쓴다.
+fn unpack(data: Vec<u8>) -> io::Result<Vec<u8>> {
+    if !data.starts_with(&GZIP_MAGIC) {
+        return Ok(data);
+    }
+    let mut exe = Vec::new();
+    GzDecoder::new(data.as_slice()).read_to_end(&mut exe)?;
+    Ok(exe)
+}
+
 fn install(rel: &Release, exe: &Path, kind: InstallKind) -> Result<(), String> {
     let data = download(&rel.url)?;
     let comment = verify(&data, &rel.signature, &pubkey())?;
     check_signed_version(&comment, &rel.version)?;
     match kind {
         InstallKind::AppInstaller => run_app_installer(&data, &rel.version),
-        _ => replace_exe(exe, &data)
+        _ => unpack(data)
+            .and_then(|new| replace_exe(exe, &new))
             .map_err(|e| i18n::fill("update.replace_failed", &[("reason", &e)])),
     }
 }
@@ -505,6 +523,42 @@ mod tests {
             Ok(None)
         );
         assert!(parse_manifest("not json", "k", "0.3.1").is_err());
+    }
+
+    #[test]
+    fn prefers_the_compressed_cli_when_the_release_has_one() {
+        let with_gz = manifest("0.4.0").replace(
+            r#""cli-windows-x86_64":"#,
+            r#""cli-windows-x86_64-gz":{"url":"https://x/agentree.exe.gz","signature":"s2"},"cli-windows-x86_64":"#,
+        );
+        let pick = |json: &str, key| parse_manifest(json, key, "0.3.1").unwrap().unwrap();
+        let rel = pick(&with_gz, "cli-windows-x86_64");
+        assert_eq!(rel.url, "https://x/agentree.exe.gz");
+        assert_eq!(rel.signature, "s2");
+        // 압축본이 없는 릴리스와 앱 설치 파일은 원래 항목을 쓴다
+        assert_eq!(
+            pick(&manifest("0.4.0"), "cli-windows-x86_64").url,
+            "https://x/agentree.exe"
+        );
+        assert_eq!(pick(&with_gz, "windows-x86_64").url, "https://x/setup.exe");
+    }
+
+    fn gzip(data: &[u8]) -> Vec<u8> {
+        use std::io::Write;
+        let mut e = flate2::write::GzEncoder::new(Vec::new(), flate2::Compression::default());
+        e.write_all(data).unwrap();
+        e.finish().unwrap()
+    }
+
+    #[test]
+    fn unpacks_compressed_downloads_and_keeps_others() {
+        let exe = b"MZ agentree".repeat(1000);
+        let packed = gzip(&exe);
+        assert!(packed.len() < exe.len());
+        assert_eq!(unpack(packed.clone()).unwrap(), exe);
+        assert_eq!(unpack(exe.clone()).unwrap(), exe);
+        // 덜 풀린 실행 파일을 설치하지 않는다
+        assert!(unpack(packed[..packed.len() / 2].to_vec()).is_err());
     }
 
     #[test]
