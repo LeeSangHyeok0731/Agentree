@@ -13,7 +13,10 @@ use crate::search::{Jump, Search, TextLine};
 use crate::update::{self, Release};
 
 /// PR 주소 → 제목.
-pub type PrTitles = HashMap<String, String>;
+/// 읽지 못한 PR은 None이고, 아직 답을 받지 못한 PR은 들어 있지 않다.
+pub type PrTitles = HashMap<String, Option<String>>;
+/// GitHub이 답한 PR 주소 → 제목. 읽지 못한 PR은 빠져 있다.
+pub type PrAnswer = HashMap<String, String>;
 
 /// 제목을 읽지 못한 PR을 다시 묻기까지의 시간.
 const TITLE_RETRY: Duration = Duration::from_secs(60);
@@ -363,12 +366,20 @@ impl App {
         let ask: Vec<String> = n
             .prs
             .iter()
-            .filter(|u| !self.pr_titles.contains_key(*u) && !waiting(u))
+            .filter(|u| !matches!(self.pr_titles.get(*u), Some(Some(_))) && !waiting(u))
             .cloned()
             .collect();
         self.titles_asked
             .extend(ask.iter().map(|u| (u.clone(), now)));
         ask
+    }
+
+    /// 물어본 PR의 답을 반영한다. 답에 없는 PR은 읽지 못한 것으로 둔다.
+    pub fn apply_titles(&mut self, asked: Vec<String>, mut answer: PrAnswer) {
+        for url in asked {
+            let title = answer.remove(&url);
+            self.pr_titles.insert(url, title);
+        }
     }
 
     /// 선택한 노드의 PR 목록을 펼치거나 접는다. 접을 만큼 많지 않으면 그대로 둔다.
