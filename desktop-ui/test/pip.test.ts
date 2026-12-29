@@ -50,7 +50,7 @@ describe("PiP 본문", () => {
     expect(h).toContain('<span class="proj">&#60;api&#62;</span> · &#60;b&#62;');
   });
 
-  it("입력을 기다리는 줄만 표시하고 경과 시간을 보여준다", () => {
+  it("입력을 기다리는 줄만 표시하고 경과 시간을 셀 시작 시각을 둔다", () => {
     const at = "2026-12-24T00:00:00Z";
     const h = html(
       [n("w", { kind: "Session", title: "기다림", waiting: true, started_at: at }), n("s", { kind: "Session", title: "작업 중" })],
@@ -60,7 +60,7 @@ describe("PiP 본문", () => {
     const waiting = h.split('<div class="pip-row').filter((row) => row.startsWith(" waiting"));
     expect(waiting[0]).toContain("기다림");
     expect(waiting[0]).not.toContain("작업 중");
-    expect(h).toContain("1m 05s");
+    expect(h).toContain(`data-since="${Date.parse(at)}"`);
   });
 
   it("실행 중인 것이 없으면 한 줄만 보여준다", () => {

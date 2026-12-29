@@ -1,6 +1,6 @@
-import { elapsedMs, formatDuration, modelColor, projectName, statusSymbol } from "./format";
+import { modelColor, projectName, statusSymbol } from "./format";
 import { t } from "./i18n";
-import { esc, shortOf, statusClass } from "./render";
+import { elapsedHtml, esc, shortOf, statusClass } from "./render";
 import type { Snapshot } from "./types";
 import { newView, rows, visibleForest, type Row } from "./view";
 
@@ -24,13 +24,13 @@ function pipRow(r: Row, now: number): string {
   const short = shortOf(n);
   const project = projectName(n);
   const name = n.kind === "Session" ? (n.title ?? t("node.session")) : (n.description ?? n.agent_type ?? t("node.subagent"));
-  const ms = elapsedMs(n, now);
+  const elapsed = elapsedHtml(n, now);
   return (
     `<div class="pip-row${n.waiting ? " waiting" : ""}"><span class="main">` +
     `<span class="prefix">${r.prefix}</span><span class="${statusClass(n)}">${esc(statusSymbol(n))}</span> ` +
     `<span style="color:${modelColor(short)}">[${esc(short)}]</span> ` +
     `${project ? `<span class="proj">${esc(project)}</span> · ` : ""}${esc(name)}</span>` +
-    `${ms === null ? "" : `<span class="time">${formatDuration(ms)}</span>`}</div>`
+    `${elapsed === null ? "" : `<span class="time">${elapsed}</span>`}</div>`
   );
 }
 
