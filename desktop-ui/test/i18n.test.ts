@@ -83,7 +83,7 @@ function screens(): string[] {
     v.mode = mode;
     out.push(treeHtml(v, 0), headerHtml("C:/p", v), detailHtml(v, 0));
     v.prsOpen.add("s");
-    out.push(detailHtml(v, 0));
+    out.push(detailHtml(v, 0), detailHtml(v, 0, new Map(prs.map((u) => [u, null])), prs[0]));
     v.selected = "a";
     out.push(detailHtml(v, 0));
   }

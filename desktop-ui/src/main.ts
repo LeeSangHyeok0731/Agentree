@@ -1,4 +1,5 @@
 import "./style.css";
+import { copyText } from "./clipboard";
 import { debounce } from "./debounce";
 import { nodeTitle } from "./format";
 import { LANGS, changeLang, isLang, lang, setLang, t, type Key as TextKey, type Lang } from "./i18n";
@@ -46,11 +47,15 @@ let pipBusy = false;
 const NOTIFY_KEY = "notify";
 /** 입력 대기 알림. 켜고 끈 것을 기억한다. */
 let notify = localStorage.getItem(NOTIFY_KEY) === "1";
-/** PR 주소 → GitHub에서 읽은 제목. */
-const prTitles = new Map<string, string>();
+/** PR 주소 → GitHub에서 읽은 제목. 읽지 못했으면 null이고, 아직 답을 받지 못했으면 없다. */
+const prTitles = new Map<string, string | null>();
 /** 제목을 물어본 PR과 그 시각(ms). */
 const titlesAsked = new Map<string, number>();
 const TITLE_RETRY_MS = 60_000;
+/** 방금 링크를 복사한 PR의 주소. 복사했다는 표시를 잠깐 보여준다. */
+let copiedPr: string | null = null;
+let copiedTimer: ReturnType<typeof setTimeout> | undefined;
+const COPIED_SHOWN_MS = 1500;
 let lastTree = "";
 let lastSelected: string | null = null;
 let lastMode = view.mode;
@@ -111,7 +116,7 @@ function draw(): void {
   setHtml(headerEl, headerHtml(project, view, notify));
   drawLangMenu();
   setHtml(updateEl, updateBarHtml(updState));
-  setHtml(detailEl, detailHtml(view, now, prTitles));
+  setHtml(detailEl, detailHtml(view, now, prTitles, copiedPr));
   fillTimes(detailEl, now);
   setHtml(statusEl, statusHtml(view, error?.()));
   void askTitles(now);
@@ -446,9 +451,9 @@ async function requestAttention(): Promise<void> {
   await getCurrentWindow().requestUserAttention(UserAttentionType.Critical);
 }
 
-/** 보이는 PR 가운데 제목을 모르는 것을 GitHub에 묻는다. 못 읽으면 주소를 그대로 두고 나중에 다시 묻는다. */
+/** 보이는 PR 가운데 제목을 모르는 것을 GitHub에 묻는다. 못 읽으면 주소를 보여주고 나중에 다시 묻는다. */
 async function askTitles(now: number): Promise<void> {
-  const urls = shownPrs(view).filter((u) => !prTitles.has(u) && now - (titlesAsked.get(u) ?? -Infinity) >= TITLE_RETRY_MS);
+  const urls = shownPrs(view).filter((u) => prTitles.get(u) == null && now - (titlesAsked.get(u) ?? -Infinity) >= TITLE_RETRY_MS);
   if (urls.length === 0) return;
   for (const u of urls) titlesAsked.set(u, now);
   let titles: Record<string, string> = sampleTitles;
@@ -457,10 +462,27 @@ async function askTitles(now: number): Promise<void> {
     try {
       titles = await invoke<Record<string, string>>("pr_titles", { urls });
     } catch {
-      return;
+      titles = {};
     }
   }
-  for (const [url, title] of Object.entries(titles)) prTitles.set(url, title);
+  for (const url of urls) prTitles.set(url, titles[url] ?? null);
+  draw();
+}
+
+/** PR 링크를 클립보드에 넣는다. */
+async function copyPr(url: string): Promise<void> {
+  try {
+    await copyText(url);
+    error = null;
+    copiedPr = url;
+    clearTimeout(copiedTimer);
+    copiedTimer = setTimeout(() => {
+      copiedPr = null;
+      draw();
+    }, COPIED_SHOWN_MS);
+  } catch (e) {
+    error = () => t("error.copy_link", { reason: e instanceof Error ? e.message : String(e) });
+  }
   draw();
 }
 
@@ -664,6 +686,8 @@ detailEl.addEventListener("click", (e) => {
   if (target.closest("#btn-conv")) void openConversation();
   const pr = target.closest<HTMLElement>("[data-pr]")?.dataset.pr;
   if (pr) void openPr(pr);
+  const copy = target.closest<HTMLElement>("[data-copy]")?.dataset.copy;
+  if (copy) void copyPr(copy);
   if (target.closest("#btn-prs")) {
     togglePrs(view);
     draw();
