@@ -47,6 +47,7 @@ dependencies = [
  "agentree-core",
  "base64 0.23.1",
  "chrono",
+ "flate2",
  "minisign-verify",
  "ratatui",
  "rustls",
