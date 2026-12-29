@@ -104,6 +104,8 @@ describe("상세 패널", () => {
 
   const shownPrs = (html: string) => [...html.matchAll(/data-pr="([^"]*)"/g)].map((m) => m[1]);
 
+  const copyButtons = (html: string) => [...html.matchAll(/data-copy="([^"]*)"[^>]*>([^<]*)</g)].map((m) => [m[1], m[2]]);
+
   it("비용과 PR을 최근 것부터 보여준다", () => {
     const prs = [1, 2, 3].map((i) => `https://x/pull/${i}`);
     const s = n("s", { kind: "Session", cost: { usd: 11.857, partial: true }, prs });
@@ -126,14 +128,25 @@ describe("상세 패널", () => {
     expect(shownPrs(detailHtml(v, 0))).toEqual([]);
   });
 
-  it("PR은 제목으로 보여주고, 제목을 모르면 주소로 보여준다", () => {
+  it("PR은 제목으로 보여주고, 제목을 읽지 못했으면 주소와 복사 버튼을 보여준다", () => {
     const prs = ["https://github.com/o/r/pull/1", "https://github.com/o/r/pull/2"];
     const v = newView({ sessions: [n("s", { kind: "Session", prs })], warnings: 0 }, false);
-    const html = detailHtml(v, 0, new Map([[prs[1]!, "<b> 고치기"]]));
+    const html = detailHtml(v, 0, new Map([[prs[0]!, null], [prs[1]!, "<b> 고치기"]]));
     expect(html).toContain("<bdi>#2 &#60;b&#62; 고치기</bdi>");
     expect(html).toContain("<bdi>github.com/o/r/pull/1</bdi>");
     expect(html.match(/↗/g)).toHaveLength(2);
     expect(shownPrs(html)).toEqual([prs[1], prs[0]]);
+    expect(copyButtons(html)).toEqual([[prs[0], "📋"]]);
+    const copied = detailHtml(v, 0, new Map([[prs[0]!, null]]), prs[0]);
+    expect(copyButtons(copied)).toEqual([[prs[0], "✅"]]);
+  });
+
+  it("PR 제목을 묻는 동안에는 통신 중이라고 보여준다", () => {
+    const prs = ["https://github.com/o/r/pull/1"];
+    const html = detailHtml(newView({ sessions: [n("s", { kind: "Session", prs })], warnings: 0 }, false), 0);
+    expect(html).toContain("<bdi>#1 GitHub 통신 중…</bdi>");
+    expect(shownPrs(html)).toEqual(prs);
+    expect(copyButtons(html)).toEqual([]);
   });
 
   it("긴 이름은 잘려도 전체를 툴팁으로 볼 수 있고 실패한 훅을 표시한다", () => {

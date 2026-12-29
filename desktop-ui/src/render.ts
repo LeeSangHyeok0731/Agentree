@@ -199,8 +199,11 @@ function tokenTable(n: Node): string {
   return `<div class="table">${tableRow(t("tokens.title"), withTotal ? [t("tokens.own"), t("tokens.total")] : [], "head")}${rows}${context}</div>`;
 }
 
-/** titles: PR 주소 → GitHub에서 읽은 제목. */
-export function detailHtml(v: View, now: number, titles: ReadonlyMap<string, string> = new Map()): string {
+/**
+ * titles: PR 주소 → GitHub에서 읽은 제목. 읽지 못했으면 null이고, 아직 답을 받지 못했으면 없다.
+ * copied: 방금 링크를 복사한 PR의 주소.
+ */
+export function detailHtml(v: View, now: number, titles: ReadonlyMap<string, string | null> = new Map(), copied: string | null = null): string {
   const n = selectedNode(v);
   if (!n) return "";
   const row = (label: Key, value: string, cls = "") =>
@@ -235,11 +238,17 @@ export function detailHtml(v: View, now: number, titles: ReadonlyMap<string, str
   }
   for (const url of shownPrs(v)) {
     const title = titles.get(url);
+    const failed = title === null;
+    const label = failed ? prLabel(url, undefined) : prLabel(url, title ?? t("detail.pr_loading"));
+    const tip = tr(url === copied ? "tip.copied" : "tip.copy_link");
+    const copy = failed
+      ? `<button class="copy" data-copy="${esc(url)}" title="${tip}" aria-label="${tip}">${url === copied ? "✅" : "📋"}</button>`
+      : "";
     // 제목은 앞이, 주소는 번호가 있는 끝이 중요하다
     rows.push(
-      `<div class="fact"><span class="label">${foldable ? "" : "PR"}</span>` +
-        `<button class="link pr" data-pr="${esc(url)}" title="${esc(title === undefined ? url : `${title}\n${url}`)}">` +
-        `<span class="value ${title === undefined ? "tail" : ""}"><bdi>${esc(prLabel(url, title))}</bdi></span><span class="go">↗</span></button></div>`,
+      `<div class="fact"><span class="label">${foldable ? "" : "PR"}</span><span class="pr-row">` +
+        `<button class="link pr" data-pr="${esc(url)}" title="${esc(title ? `${title}\n${url}` : url)}">` +
+        `<span class="value ${failed ? "tail" : ""}"><bdi>${esc(label)}</bdi></span><span class="go">↗</span></button>${copy}</span></div>`,
     );
   }
   return (
