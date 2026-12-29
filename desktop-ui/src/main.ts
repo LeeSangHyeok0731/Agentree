@@ -7,6 +7,7 @@ import { SAMPLE_PROJECT, SAMPLE_VERSION, fakeTick, sampleConversation, sampleSna
 import { applyEvents, classify } from "./patch";
 import { pipHtml } from "./pip";
 import { inside } from "./topdown";
+import { afterCheck, nextCheck } from "./updates";
 import { ALL_PROJECTS, type ConversationChange, type Entry, type Message, type Update, type UpdateState } from "./types";
 import { applyUpdate, handleKey, langMenuKey, newView, openLangMenu, selectedNode, selectedSession, shortcut, showProject, shownPrs, startedWaiting, toggleCollapse, togglePrs, type Key, type View } from "./view";
 
@@ -56,6 +57,8 @@ let lastMode = view.mode;
 let updState: UpdateState = { kind: "none" };
 /** check()가 돌려준 새 버전. 내려받기를 다시 시도할 때도 쓴다. */
 let pendingUpdate: import("@tauri-apps/plugin-updater").Update | null = null;
+/** 스스로 새 버전을 확인할 시각(ms). 켠 직후의 첫 확인이 정한다. */
+let checkAt = Infinity;
 
 /** 자리마다 마지막으로 그린 HTML. innerHTML은 브라우저가 고쳐 돌려주므로 비교할 수 없다. */
 const drawn = new Map<HTMLElement, string>();
@@ -322,7 +325,7 @@ function conversationKey(e: KeyboardEvent): void {
 const LATEST_SHOWN_MS = 5000;
 
 /**
- * 새 버전이 있는지 확인한다. 켤 때의 확인은 실패해도 조용히 넘어가고,
+ * 새 버전이 있는지 확인한다. 켤 때와 켜 둔 동안의 확인은 실패해도 조용히 넘어가고,
  * 버튼으로 확인하면(manual) 진행 상태와 최신 여부, 실패를 보여준다.
  */
 async function checkUpdate(manual = false): Promise<void> {
@@ -335,17 +338,22 @@ async function checkUpdate(manual = false): Promise<void> {
     updState = { kind: "checking" };
     draw();
   }
+  checkAt = nextCheck(Date.now(), false);
   try {
     const { invoke } = await import("@tauri-apps/api/core");
     if (await invoke<boolean>("update_disabled")) {
+      checkAt = Infinity;
       if (manual) showBriefly({ kind: "disabled" });
       return;
     }
     const { check } = await import("@tauri-apps/plugin-updater");
     const u = await check();
+    checkAt = nextCheck(Date.now(), true);
     if (u) {
+      const next = afterCheck(updState, u.version);
+      if (!next) return;
       pendingUpdate = u;
-      updState = { kind: "available", version: u.version };
+      updState = next;
       draw();
     } else if (manual) {
       const { getVersion } = await import("@tauri-apps/api/app");
@@ -745,6 +753,13 @@ async function appLanguage(): Promise<string> {
   }
 }
 
+/** 1초마다 하는 일. */
+function tick(): void {
+  draw();
+  void pollConversation();
+  if (Date.now() >= checkAt) void checkUpdate();
+}
+
 async function start(): Promise<void> {
   if (tauri) {
     const code = await appLanguage();
@@ -752,8 +767,7 @@ async function start(): Promise<void> {
   }
   fillText();
   ready = true;
-  setInterval(draw, 1000);
-  setInterval(() => void pollConversation(), 1000);
+  setInterval(tick, 1000);
   if (tauri) {
     // 이벤트 등록을 먼저 해야 get_state와의 사이에 온 갱신을 놓치지 않는다.
     const { listen } = await import("@tauri-apps/api/event");
