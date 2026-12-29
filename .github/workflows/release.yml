@@ -122,6 +122,10 @@ jobs:
           merge-multiple: true
           path: dist
 
+      # TUI가 받는 양을 반으로 줄인다. 압축하지 않은 파일은 0.15.0 이하의 TUI가 받으므로 함께 올린다.
+      - name: TUI 업데이트 파일 압축
+        run: gzip -9nk dist/*-x86_64-windows.exe dist/*-universal-macos
+
       # 앱 업데이트와 TUI 자기 업데이트가 받는 파일. 공개키는 tauri.conf.json에 있다.
       - name: 업데이트 파일 서명
         working-directory: desktop-ui
@@ -129,7 +133,7 @@ jobs:
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
         run: |
-          for f in ../dist/*-setup.exe ../dist/*.AppImage ../dist/*.deb ../dist/*-x86_64-windows.exe ../dist/*-x86_64-linux ../dist/*.app.tar.gz ../dist/*-universal-macos; do
+          for f in ../dist/*-setup.exe ../dist/*.AppImage ../dist/*.deb ../dist/*-x86_64-windows.exe ../dist/*-x86_64-linux ../dist/*.app.tar.gz ../dist/*-universal-macos ../dist/*-x86_64-windows.exe.gz ../dist/*-universal-macos.gz; do
             ./node_modules/.bin/tauri signer sign --app-version "${GITHUB_REF_NAME#v}" "$f"
             test -s "$f.sig"
           done
@@ -168,6 +172,9 @@ jobs:
               "darwin-aarch64": pick(".app.tar.gz"),
               "darwin-x86_64": pick(".app.tar.gz"),
               "cli-darwin-universal": pick("-universal-macos"),
+              // 압축본이 있으면 TUI가 위의 파일 대신 받는다
+              "cli-windows-x86_64-gz": pick("-x86_64-windows.exe.gz"),
+              "cli-darwin-universal-gz": pick("-universal-macos.gz"),
             },
           };
           fs.writeFileSync("latest.json", JSON.stringify(json, null, 2));
