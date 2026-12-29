@@ -2,7 +2,7 @@ import "./style.css";
 import { debounce } from "./debounce";
 import { nodeTitle } from "./format";
 import { LANGS, changeLang, isLang, lang, setLang, t, type Key as TextKey, type Lang } from "./i18n";
-import { conversationHtml, detailHtml, headerHtml, helpHtml, langMenuHtml, pickHtml, statusHtml, treeHtml, updateBarHtml } from "./render";
+import { conversationHtml, detailHtml, fillTimes, headerHtml, helpHtml, langMenuHtml, pickHtml, statusHtml, treeHtml, updateBarHtml } from "./render";
 import { SAMPLE_PROJECT, SAMPLE_VERSION, fakeTick, sampleConversation, sampleSnapshot, sampleTitles } from "./sample";
 import { applyEvents, classify } from "./patch";
 import { pipHtml } from "./pip";
@@ -88,6 +88,7 @@ function draw(): void {
   pipEl.hidden = !pip;
   if (pip) {
     setHtml(pipBodyEl, pipHtml(view.snapshot, now));
+    fillTimes(pipBodyEl, now);
     return;
   }
   // Tauri에서 아직 연 폴더가 없으면 트리 대신 읽는 중이거나 폴더를 고르라는 안내
@@ -100,6 +101,7 @@ function draw(): void {
     lastTree = tree;
     reveal ||= wasInside && !selectedInside();
   }
+  fillTimes(treeEl, now);
   lastSelected = view.selected;
   lastMode = view.mode;
   if (reveal) revealSelected();
@@ -107,6 +109,7 @@ function draw(): void {
   drawLangMenu();
   setHtml(updateEl, updateBarHtml(updState));
   setHtml(detailEl, detailHtml(view, now, prTitles));
+  fillTimes(detailEl, now);
   setHtml(statusEl, statusHtml(view, error?.()));
   void askTitles(now);
 }

@@ -25,6 +25,24 @@ export function statusClass(n: Node): string {
   return `st-${n.status.toLowerCase()}`;
 }
 
+/**
+ * 걸린 시간. 시작 시각을 모르면 null.
+ * 실행 중이면 시작 시각만 두고 글자는 fillTimes가 채운다. HTML이 매초 바뀌면 화면을 통째로 다시 만들게 된다.
+ */
+export function elapsedHtml(n: Node, now: number): string | null {
+  const ms = elapsedMs(n, now);
+  if (ms === null) return null;
+  return n.status === "Running" ? `<span data-since="${Date.parse(n.started_at!)}"></span>` : formatDuration(ms);
+}
+
+/** 실행 중인 노드의 시간 글자를 지금에 맞춘다. */
+export function fillTimes(root: ParentNode, now: number): void {
+  for (const e of root.querySelectorAll<HTMLElement>("[data-since]")) {
+    const text = formatDuration(now - Number(e.dataset.since));
+    if (e.textContent !== text) e.textContent = text;
+  }
+}
+
 /** 타임라인 행의 막대 칸. 세션 행에는 범위의 시작 시각과 길이를 쓴다. */
 function trackHtml(r: Row, range: Span | null, now: number): string {
   if (!range) return `<span class="track"></span>`;
@@ -69,8 +87,8 @@ function rowHtml(r: Row, v: View, now: number, range: Span | null = null): strin
     if (n.agent_type) title += ` ${esc(n.agent_type)}`;
     if (n.description) title += ` <span class="desc">— ${esc(n.description)}</span>`;
   }
-  const ms = elapsedMs(n, now);
-  const time = ms === null ? "" : `<span class="time">${formatDuration(ms)}</span>`;
+  const elapsed = elapsedHtml(n, now);
+  const time = elapsed === null ? "" : `<span class="time">${elapsed}</span>`;
   return (
     `<div class="${cls}" data-id="${esc(n.id)}">${flash}<span class="main">` +
     `<span class="prefix">${r.prefix}</span>` +
@@ -202,8 +220,9 @@ export function detailHtml(v: View, now: number, titles: ReadonlyMap<string, str
     rows.push(row("detail.description", dash(n.description)), row("detail.role", dash(n.agent_type)), row("detail.model", model));
   }
   rows.push(row("detail.status", statusLabel(n) + (n.orphan ? ` · ${t("status.orphan")}` : "")));
-  const ms = elapsedMs(n, now);
-  rows.push(row("detail.time", ms === null ? "-" : formatDuration(ms)));
+  rows.push(
+    `<div class="fact"><span class="label">${tr("detail.time")}</span><span class="value">${elapsedHtml(n, now) ?? "-"}</span></div>`,
+  );
   if (n.cost) rows.push(row("detail.cost", formatCost(n.cost)));
   const prs = n.prs ?? [];
   const foldable = prs.length > PR_ROWS;
