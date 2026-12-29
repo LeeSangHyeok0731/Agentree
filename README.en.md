@@ -40,7 +40,7 @@ Download the file for your OS from [Releases](https://github.com/LeeSangHyeok073
 
 ### Updates
 
-Since 0.3.0, the desktop app checks for a new version when it starts. If there is one, a bar with **New version x.y.z** and an **Update** button appears at the top of the window. Click the button and the app downloads and installs the new version, then restarts. On Windows the `agentree` command is updated along with it. The downloaded installer is not left behind.
+Since 0.3.0, the desktop app checks for a new version when it starts. Versions after 0.15.0 also check every 6 hours while the app is open. If there is one, a bar with **New version x.y.z** and an **Update** button appears at the top of the window. Click the button and the app downloads and installs the new version, then restarts. On Windows the `agentree` command is updated along with it. The downloaded installer is not left behind.
 
 - You can also check right away with the ⟳ button at the top of the window (the `c` key in the TUI). If there is a new version, the update button appears (in the TUI, the `u` notice); if not, "Up to date" is shown briefly.
 - If you updated from the desktop app or another TUI while a TUI was open, press `c` in that TUI to restart it right away in the new version. Pressing `u` while the new version notice is shown also restarts it right away without downloading again (since 0.13.1).
