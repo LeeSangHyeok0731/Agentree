@@ -15,7 +15,7 @@
   "hero": {
     "title": "以树形查看\nClaude Code 的子智能体",
     "lead": "Claude Code 会把大任务拆分给子智能体，子智能体还可能再启动自己的子智能体。只看终端，很难知道现在有几个在运行，哪一个过了 4 分钟还没结束。Agentree 读取 Claude Code 留下的记录，把这个结构画成实时的树。",
-    "sub": "终端命令 <code>agentree</code> 和小巧的桌面应用会一起安装。{mac, select, yes {支持 Windows、Linux 和 macOS（实验性）。在 macOS 上需要另外链接命令。} other {支持 Windows 和 Linux。}}"
+    "sub": "终端命令 <code>agentree</code> 和小巧的桌面应用会一起安装。{mac, select, yes {支持 Windows、Linux 和 macOS（实验性）。在 macOS 上需要另外链接命令。} other {支持 Windows 和 Linux。}}另有可直接在 Claude Code 中查看的插件（实验性）。"
   },
   "cta": {
     "windows": "下载 Windows 安装程序",
@@ -90,6 +90,8 @@
     "talk": "Enter → 指令 · 回答 · 工具调用",
     "side": "放在 claude 旁边",
     "sideText": "把终端分成两半，一边用 <code>claude</code> 处理工作，另一边开着 <code>agentree</code>。Claude 每启动一个子智能体就多一行，每完成一个，● 就变成 ✓。",
+    "plugin": "在 Claude Code 中查看（实验性）",
+    "pluginText": "安装插件后无需拆分终端。在 Claude Code 中输入 <code>/agentree</code>，同样的界面会在侧边面板中打开；终端较窄时会在输入框上方打开。请先安装 Agentree 0.18.0 或更高版本，然后在 Claude Code 中运行一次下面的命令并重新启动。插件自身的提示目前只有韩语。",
     "small": "做别的事时用小窗口查看",
     "smallText": "交代完耗时的任务、转到编辑器或浏览器时，桌面应用很方便。按 <kbd>t</kbd> 会变成没有标题栏的小窗口，并始终置顶。它只显示运行中的会话和子智能体，结束的会消失，所以放在屏幕角落，看看还有没有剩下的行就够了。",
     "after": "结束后回顾",

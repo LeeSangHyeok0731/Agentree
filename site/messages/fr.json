@@ -15,7 +15,7 @@
   "hero": {
     "title": "Les sous-agents de\nClaude Code en arbre",
     "lead": "Claude Code répartit les gros travaux entre des sous-agents, qui en lancent parfois d’autres à leur tour. Avec le terminal seul, difficile de savoir combien sont en cours, ou lequel tourne depuis quatre minutes. Agentree lit les journaux laissés par Claude Code et dessine cette structure sous forme d’arbre en direct.",
-    "sub": "La commande de terminal <code>agentree</code> et une petite application de bureau s’installent ensemble. {mac, select, yes {Windows, Linux et macOS (expérimental) sont pris en charge. Sous macOS, la commande se lie séparément.} other {Windows et Linux sont pris en charge.}}"
+    "sub": "La commande de terminal <code>agentree</code> et une petite application de bureau s’installent ensemble. {mac, select, yes {Windows, Linux et macOS (expérimental) sont pris en charge. Sous macOS, la commande se lie séparément.} other {Windows et Linux sont pris en charge.}} Un plugin (expérimental) permet aussi de l’afficher directement dans Claude Code."
   },
   "cta": {
     "windows": "Télécharger pour Windows",
@@ -90,6 +90,8 @@
     "talk": "Enter → consigne · réponses · outils",
     "side": "À côté de claude",
     "sideText": "Divisez votre terminal en deux : confiez le travail à <code>claude</code> d’un côté et gardez <code>agentree</code> ouvert de l’autre. Chaque sous-agent lancé par Claude ajoute une ligne, et ● devient ✓ au fur et à mesure qu’ils se terminent.",
+    "plugin": "Dans Claude Code (expérimental)",
+    "pluginText": "Avec le plugin, inutile de diviser le terminal. Saisissez <code>/agentree</code> dans Claude Code : le même écran s’ouvre dans un panneau latéral, ou au-dessus du prompt si le terminal est étroit. Installez Agentree 0.18.0 ou une version ultérieure, exécutez une fois la commande ci-dessous dans Claude Code, puis redémarrez-le. Pour l’instant, les messages du plugin sont uniquement en coréen.",
     "small": "Dans une petite fenêtre pendant que vous faites autre chose",
     "smallText": "Quand vous confiez un long travail et passez à l’éditeur ou au navigateur, l’application de bureau est pratique. Appuyez sur <kbd>t</kbd> : elle devient une petite fenêtre sans barre de titre, toujours au premier plan. Elle ne montre que les sessions et sous-agents en cours, et ce qui est terminé disparaît. Il suffit de la laisser dans un coin et de voir s’il reste des lignes.",
     "after": "Revenir dessus une fois fini",

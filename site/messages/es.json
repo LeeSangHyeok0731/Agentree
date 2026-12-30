@@ -15,7 +15,7 @@
   "hero": {
     "title": "Los subagentes de\nClaude Code en un árbol",
     "lead": "Claude Code reparte los trabajos grandes entre subagentes, y estos a veces inician otros subagentes. Mirando solo la terminal es difícil saber cuántos hay en marcha o cuál lleva cuatro minutos sin terminar. Agentree lee los registros que deja Claude Code y dibuja esa estructura como un árbol en vivo.",
-    "sub": "El comando de terminal <code>agentree</code> y una pequeña aplicación de escritorio se instalan juntos. {mac, select, yes {Funciona en Windows, Linux y macOS (experimental). En macOS el comando se enlaza aparte.} other {Funciona en Windows y Linux.}}"
+    "sub": "El comando de terminal <code>agentree</code> y una pequeña aplicación de escritorio se instalan juntos. {mac, select, yes {Funciona en Windows, Linux y macOS (experimental). En macOS el comando se enlaza aparte.} other {Funciona en Windows y Linux.}} También hay un plugin (experimental) para verlo dentro de Claude Code."
   },
   "cta": {
     "windows": "Descargar instalador de Windows",
@@ -90,6 +90,8 @@
     "talk": "Enter → petición · respuestas · herramientas",
     "side": "Junto a claude",
     "sideText": "Divide la terminal en dos: en un lado encarga trabajo a <code>claude</code> y en el otro deja abierto <code>agentree</code>. Cada subagente que inicia Claude añade una línea, y ● pasa a ✓ a medida que terminan.",
+    "plugin": "Dentro de Claude Code (experimental)",
+    "pluginText": "Con el plugin no hace falta dividir la terminal. Escribe <code>/agentree</code> en Claude Code y la misma pantalla se abre en un panel lateral, o encima del prompt si la terminal es estrecha. Instala Agentree 0.18.0 o posterior, ejecuta una vez en Claude Code el comando de abajo y reinícialo. Por ahora, los mensajes propios del plugin están solo en coreano.",
     "small": "En una ventana pequeña mientras haces otra cosa",
     "smallText": "Cuando encargas un trabajo largo y pasas al editor o al navegador, la aplicación de escritorio resulta cómoda. Al pulsar <kbd>t</kbd> se convierte en una ventana pequeña sin barra de título, siempre visible. Solo muestra las sesiones y los subagentes en curso y lo terminado desaparece, así que basta con dejarla en una esquina y ver si quedan líneas.",
     "after": "Repasar al terminar",

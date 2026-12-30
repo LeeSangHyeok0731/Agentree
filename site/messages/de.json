@@ -15,7 +15,7 @@
   "hero": {
     "title": "Die Subagents von\nClaude Code als Baum",
     "lead": "Claude Code verteilt große Aufgaben auf Subagents, und diese starten manchmal weitere Subagents. Im Terminal allein ist schwer zu erkennen, wie viele gerade laufen oder welcher nach vier Minuten noch nicht fertig ist. Agentree liest die Protokolle, die Claude Code hinterlässt, und zeichnet diese Struktur als Live-Baum.",
-    "sub": "Der Terminalbefehl <code>agentree</code> und eine kleine Desktop-App werden zusammen installiert. {mac, select, yes {Unterstützt werden Windows, Linux und macOS (experimentell). Unter macOS wird der Befehl separat verknüpft.} other {Unterstützt werden Windows und Linux.}}"
+    "sub": "Der Terminalbefehl <code>agentree</code> und eine kleine Desktop-App werden zusammen installiert. {mac, select, yes {Unterstützt werden Windows, Linux und macOS (experimentell). Unter macOS wird der Befehl separat verknüpft.} other {Unterstützt werden Windows und Linux.}} Außerdem gibt es ein Plugin (experimentell), das die Ansicht direkt in Claude Code zeigt."
   },
   "cta": {
     "windows": "Für Windows herunterladen",
@@ -90,6 +90,8 @@
     "talk": "Enter → Auftrag · Antworten · Tools",
     "side": "Neben claude geöffnet lassen",
     "sideText": "Teilen Sie das Terminal: Auf der einen Seite arbeitet <code>claude</code>, auf der anderen bleibt <code>agentree</code> geöffnet. Für jeden Subagent, den Claude startet, kommt eine Zeile hinzu, und sobald einer fertig ist, wird ● zu ✓.",
+    "plugin": "Direkt in Claude Code (experimentell)",
+    "pluginText": "Mit dem Plugin müssen Sie das Terminal nicht teilen. Geben Sie in Claude Code <code>/agentree</code> ein, und dieselbe Ansicht öffnet sich in einem seitlichen Bereich oder, bei schmalem Terminal, über dem Prompt. Installieren Sie Agentree 0.18.0 oder neuer, führen Sie den Befehl unten einmal in Claude Code aus und starten Sie es neu. Die eigenen Meldungen des Plugins gibt es vorerst nur auf Koreanisch.",
     "small": "Nebenbei in einem kleinen Fenster",
     "smallText": "Wenn eine lange Aufgabe läuft und Sie zum Editor oder Browser wechseln, ist die Desktop-App praktisch. Mit <kbd>t</kbd> wird sie zu einem kleinen Fenster ohne Titelleiste, das immer im Vordergrund bleibt. Es zeigt nur laufende Sitzungen und Subagents, Fertiges verschwindet. So genügt ein Blick in die Ecke, ob noch Zeilen übrig sind.",
     "after": "Nach dem Ende zurückblicken",
