@@ -254,3 +254,29 @@ test('여는 중에 닫으면 agentree를 남기지 않는다', async ($, on) =>
   await opening
   expect(seen.closed).toBe(1)
 })
+
+test('화살표로 접으면 agentree를 켜 둔 채 한 줄만 남기고, 누르면 그대로 펼친다', async ($, on) => {
+  const seen = slowStart(on)
+  seen.release()
+  const band = {
+    plugin: 'agentree',
+    component: 'AbovePrompt',
+    surface: 'terminal',
+    props: { hasSurvey: false, isCollapsed: false, isWorking: false, maxRows: 10, bodyColumns: 80, scroll: { offset: 0, bodyRows: 10 }, view: {} },
+  } as const
+  await $.command.run(COMMAND)
+  for (const [placement, arrow] of [['dock', '◂'], ['inline', '▴']] as const) {
+    const pane = await $.ui.mount({ ...PANE, props: { ...PANE.props, placement } })
+    await pane.press({ key: 'fold' })
+    await pane.unmount()
+    expect(seen.closed).toBe(0)
+
+    const row = await $.ui.mount(band)
+    expect((await row.find({ key: 'unfold' }))?.text).toBe(`${arrow} Agentree`)
+    await row.press({ key: 'unfold' })
+    await row.redraw()
+    expect(await row.find({ key: 'unfold' })).toBe(undefined)
+    await row.unmount()
+    expect(seen.opened).toBe(1)
+  }
+})
