@@ -235,11 +235,11 @@ export default async function Home({ params }: { params: Promise<{ locale: strin
               {t("plugin.install")}
               <CopyLine text={PLUGIN_INSTALL} />
             </li>
-            <li>{t("plugin.restart")}</li>
             <li>
               {t.rich("plugin.open", tags)}
               <CopyLine text="/agentree" />
             </li>
+            <li>{t.rich("plugin.setup", tags)}</li>
           </ol>
           <div>
             <div className="mock mock-split mock-plugin" aria-hidden="true">
@@ -278,7 +278,7 @@ export default async function Home({ params }: { params: Promise<{ locale: strin
         <ul className="plugin-notes">
           <li>{t("plugin.focus")}</li>
           <li>{t.rich("plugin.above", tags)}</li>
-          <li>{t("plugin.note")}</li>
+          <li>{t.rich("plugin.note", tags)}</li>
         </ul>
       </section>
 
