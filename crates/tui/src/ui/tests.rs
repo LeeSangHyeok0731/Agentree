@@ -321,6 +321,25 @@ fn hangul_input_is_shown_except_while_searching() {
 }
 
 #[test]
+fn detail_goes_below_the_tree_in_narrow_tall_windows() {
+    let app = sample(0);
+    let heading = |w, h| {
+        let screen = draw(&app, w, h);
+        screen
+            .iter()
+            .position(|line| line.contains("상 세"))
+            .unwrap()
+    };
+    // 첫 줄은 머리글이라 옆에 있으면 1이다
+    for (w, h) in [(52, 32), (79, 24), (80, 32), (99, 40)] {
+        assert_eq!(heading(w, h), 1 + (h as usize - 2) / 2, "{w}x{h}");
+    }
+    for (w, h) in [(60, 12), (80, 24), (96, 24), (100, 40), (180, 50)] {
+        assert_eq!(heading(w, h), 1, "{w}x{h}");
+    }
+}
+
+#[test]
 fn conversation_error_and_ctrl_c() {
     let mut app = sample(0);
     app.show_conversation("x".into(), Err("기록 파일을 찾지 못했습니다.".into()));
