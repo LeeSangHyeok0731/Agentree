@@ -9,6 +9,7 @@
   "nav": {
     "use": "How to use",
     "try": "Try it",
+    "plugin": "Plugin",
     "faq": "FAQ",
     "download": "Download"
   },
@@ -90,8 +91,6 @@
     "talk": "Enter → prompt · answers · tool calls",
     "side": "Keep it next to claude",
     "sideText": "Split your terminal in two. Give <code>claude</code> work on one side and keep <code>agentree</code> open on the other. Each subagent Claude starts adds a line, and ● turns into ✓ as each one finishes.",
-    "plugin": "See it inside Claude Code (experimental)",
-    "pluginText": "With the plugin you do not need to split the terminal. Type <code>/agentree</code> in Claude Code and the same screen opens in a side pane, or above the prompt when the terminal is narrow. Install Agentree 0.18.0 or later, run the command below once in Claude Code, and restart it. The plugin’s own messages are only in Korean for now.",
     "small": "Watch in a small window while you do something else",
     "smallText": "When you hand off a long job and move to your editor or browser, the desktop app is handy. Press <kbd>t</kbd> and it becomes a small window without a title bar that always stays on top. It shows only running sessions and subagents, and finished ones disappear, so you can leave it in a corner and just check whether any lines are left.",
     "after": "Look back when it is done",
@@ -145,6 +144,24 @@
     "cliText": "If you only need the <code>agentree</code> command without the app, download and extract the archive, then put the executable in a folder on your PATH. The TUI still updates itself when installed this way.{mac, select, yes { If macOS blocks the first run, allow it in System Settings as with the app.} other {}}",
     "cliNone": "For the terminal (TUI) only, download the archive from <releases>GitHub Releases</releases>."
   },
+  "plugin": {
+    "title": "Claude Code plugin (experimental)",
+    "intro": "See the same screen inside Claude Code without splitting the terminal. Agentree 0.18.0 or later must be <download>installed</download>.",
+    "install": "Enter the command below once in Claude Code.",
+    "restart": "Restart Claude Code.",
+    "open": "Open the pane with the command below. Enter it again to close the pane. <code>/agentree full</code> takes the whole window.",
+    "keys": {
+      "move": "Move",
+      "talk": "Open conversation",
+      "all": "Running only / all",
+      "detail": "Scroll the details / back to the list",
+      "close": "Close",
+      "prompt": "Back to the prompt, pane stays open"
+    },
+    "focus": "After returning to the prompt, click the pane to control it again. Letter keys do not work while a Korean input mode is on.",
+    "above": "If the pane opens above the prompt instead of beside the chat, run <code>/tui fullscreen</code>, make the terminal at least 110 columns wide, and open it again.",
+    "note": "This is experimental, so there may be problems. The plugin’s own messages are only in Korean for now."
+  },
   "play": {
     "title": "Try it yourself",
     "intro": "The screen below responds to the same keys as the real TUI. Click it, choose a line with the arrow keys, and press Enter to open that agent’s conversation. You can also press the keys in the table. Click a line to select it and double-click to collapse or expand it (the desktop app works the same way).",
@@ -190,12 +207,6 @@
     "running": {
       "q": "How does it know what is running?",
       "a": "For sessions, it uses the information Claude Code leaves in <code>~/.claude/sessions</code> to check whether the process is still alive. That is why a session waiting for your input stays ●, and turns into ○ within 2 seconds after you close Claude Code. A subagent becomes ✓ when its result comes back, and ○ when it was stopped with Esc or its session ended."
-    },
-    "plugin": {
-      "q": "How do I use the Claude Code plugin?",
-      "a": "Install Agentree 0.18.0 or later, run <code>/plugin install agentree --marketplace LeeSangHyeok0731/Agentree</code> once in Claude Code, and restart Claude Code. From then on, <code>/agentree</code> opens and closes the pane. <code>/agentree full</code> takes the whole window.",
-      "keys": "Choose a line with <kbd>↑</kbd> <kbd>↓</kbd> and press <kbd>Enter</kbd> to read its conversation. <kbd>a</kbd> switches between running only and all, and <kbd>Tab</kbd> moves to the details so you can scroll them. <kbd>q</kbd> closes the pane. <kbd>Esc</kbd> returns to the prompt and leaves the pane open; click the pane to control it again. Letter keys do not work while a Korean input mode is on.",
-      "above": "If the pane opens above the prompt instead of beside the chat, run <code>/tui fullscreen</code>, make the terminal at least 110 columns wide, and open it again."
     },
     "privacy": {
       "q": "Does my conversation leave my computer?",

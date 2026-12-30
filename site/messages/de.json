@@ -9,6 +9,7 @@
   "nav": {
     "use": "Verwendung",
     "try": "Ausprobieren",
+    "plugin": "Plugin",
     "faq": "Fragen",
     "download": "Download"
   },
@@ -90,8 +91,6 @@
     "talk": "Enter → Auftrag · Antworten · Tools",
     "side": "Neben claude geöffnet lassen",
     "sideText": "Teilen Sie das Terminal: Auf der einen Seite arbeitet <code>claude</code>, auf der anderen bleibt <code>agentree</code> geöffnet. Für jeden Subagent, den Claude startet, kommt eine Zeile hinzu, und sobald einer fertig ist, wird ● zu ✓.",
-    "plugin": "Direkt in Claude Code (experimentell)",
-    "pluginText": "Mit dem Plugin müssen Sie das Terminal nicht teilen. Geben Sie in Claude Code <code>/agentree</code> ein, und dieselbe Ansicht öffnet sich in einem seitlichen Bereich oder, bei schmalem Terminal, über dem Prompt. Installieren Sie Agentree 0.18.0 oder neuer, führen Sie den Befehl unten einmal in Claude Code aus und starten Sie es neu. Die eigenen Meldungen des Plugins gibt es vorerst nur auf Koreanisch.",
     "small": "Nebenbei in einem kleinen Fenster",
     "smallText": "Wenn eine lange Aufgabe läuft und Sie zum Editor oder Browser wechseln, ist die Desktop-App praktisch. Mit <kbd>t</kbd> wird sie zu einem kleinen Fenster ohne Titelleiste, das immer im Vordergrund bleibt. Es zeigt nur laufende Sitzungen und Subagents, Fertiges verschwindet. So genügt ein Blick in die Ecke, ob noch Zeilen übrig sind.",
     "after": "Nach dem Ende zurückblicken",
@@ -145,6 +144,24 @@
     "cliText": "Wenn Sie nur den Befehl <code>agentree</code> ohne die App brauchen, laden Sie das Archiv herunter, entpacken es und legen die ausführbare Datei in einen Ordner im PATH. Auch so installiert aktualisiert sich die TUI selbst.{mac, select, yes { Blockiert macOS den ersten Start, erlauben Sie ihn wie bei der App in den Systemeinstellungen.} other {}}",
     "cliNone": "Für das Terminal (TUI) allein laden Sie das Archiv von <releases>GitHub Releases</releases> herunter."
   },
+  "plugin": {
+    "title": "Plugin für Claude Code (experimentell)",
+    "intro": "Dieselbe Ansicht direkt in Claude Code, ohne das Terminal zu teilen. Agentree 0.18.0 oder neuer muss <download>installiert</download> sein.",
+    "install": "Geben Sie den Befehl unten einmal in Claude Code ein.",
+    "restart": "Starten Sie Claude Code neu.",
+    "open": "Öffnen Sie den Bereich mit dem Befehl unten. Erneut eingegeben, schließt er ihn. <code>/agentree full</code> nutzt das ganze Fenster.",
+    "keys": {
+      "move": "Bewegen",
+      "talk": "Gespräch öffnen",
+      "all": "Nur laufende / alle",
+      "detail": "Details scrollen / zurück zur Liste",
+      "close": "Schließen",
+      "prompt": "Zurück zum Prompt, Bereich bleibt offen"
+    },
+    "focus": "Klicken Sie nach der Rückkehr zum Prompt in den Bereich, um ihn wieder zu steuern. Buchstabentasten funktionieren nicht, solange der koreanische Eingabemodus aktiv ist.",
+    "above": "Öffnet sich der Bereich über dem Prompt statt daneben, führen Sie <code>/tui fullscreen</code> aus, machen Sie das Terminal mindestens 110 Spalten breit und öffnen Sie ihn erneut.",
+    "note": "Die Funktion ist experimentell, Probleme sind möglich. Die eigenen Meldungen des Plugins gibt es vorerst nur auf Koreanisch."
+  },
   "play": {
     "title": "Selbst ausprobieren",
     "intro": "Die Anzeige unten reagiert auf dieselben Tasten wie die echte TUI. Klicken Sie hinein, wählen Sie mit den Pfeiltasten eine Zeile und öffnen Sie mit Enter das Gespräch dieses Agenten. Sie können auch die Tasten in der Tabelle anklicken. Ein Klick wählt eine Zeile, ein Doppelklick klappt sie ein oder aus (wie in der Desktop-App).",
@@ -190,12 +207,6 @@
     "running": {
       "q": "Woran erkennt Agentree, was läuft?",
       "a": "Bei Sitzungen prüft es anhand der Angaben, die Claude Code in <code>~/.claude/sessions</code> hinterlässt, ob der Prozess noch lebt. Deshalb bleibt auch eine Sitzung, die auf Ihre Eingabe wartet, bei ● und wechselt innerhalb von 2 Sekunden zu ○, wenn Claude Code geschlossen wird. Ein Subagent wird zu ✓, wenn sein Ergebnis da ist, und zu ○, wenn er mit Esc gestoppt wurde oder die Sitzung zu Ende ist."
-    },
-    "plugin": {
-      "q": "Wie benutze ich das Plugin für Claude Code?",
-      "a": "Installieren Sie Agentree 0.18.0 oder neuer, führen Sie <code>/plugin install agentree --marketplace LeeSangHyeok0731/Agentree</code> einmal in Claude Code aus und starten Sie Claude Code neu. Danach öffnet und schließt <code>/agentree</code> den Bereich. <code>/agentree full</code> nutzt das ganze Fenster.",
-      "keys": "Wählen Sie mit <kbd>↑</kbd> <kbd>↓</kbd> eine Zeile und lesen Sie mit <kbd>Enter</kbd> das Gespräch. <kbd>a</kbd> wechselt zwischen nur laufenden und allen, und <kbd>Tab</kbd> springt zu den Details, damit Sie dort scrollen können. <kbd>q</kbd> schließt den Bereich. <kbd>Esc</kbd> führt zurück zum Prompt und lässt den Bereich offen; klicken Sie hinein, um ihn wieder zu steuern. Buchstabentasten funktionieren nicht, solange der koreanische Eingabemodus aktiv ist.",
-      "above": "Öffnet sich der Bereich über dem Prompt statt daneben, führen Sie <code>/tui fullscreen</code> aus, machen Sie das Terminal mindestens 110 Spalten breit und öffnen Sie ihn erneut."
     },
     "privacy": {
       "q": "Verlassen meine Gespräche den Computer?",

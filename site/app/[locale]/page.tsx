@@ -1,6 +1,7 @@
 import Image from "next/image";
 import { getTranslations, setRequestLocale } from "next-intl/server";
 import type { ReactNode } from "react";
+import { CopyLine } from "../../components/CopyLine";
 import { DownloadButton } from "../../components/DownloadButton";
 import { DownloadCards } from "../../components/DownloadCards";
 import { LanguageSelect } from "../../components/LanguageSelect";
@@ -15,6 +16,16 @@ import logo from "../logo.png";
 /** Claude Code에 입력하는 플러그인 설치 명령 */
 const PLUGIN_INSTALL = "/plugin install agentree --marketplace LeeSangHyeok0731/Agentree";
 
+/** 플러그인 섹션의 키 표. 설명은 plugin.keys에 있다 */
+const PLUGIN_KEYS = [
+  [["↑", "↓"], "move"],
+  [["Enter"], "talk"],
+  [["a"], "all"],
+  [["Tab"], "detail"],
+  [["q"], "close"],
+  [["Esc"], "prompt"],
+] as const;
+
 /** 자주 묻는 질문. mac: 최신 Release에 macOS 파일이 있는지 */
 async function faq(mac: boolean): Promise<{ q: ReactNode; a: ReactNode[] }[]> {
   const t = await getTranslations("faq");
@@ -25,7 +36,6 @@ async function faq(mac: boolean): Promise<{ q: ReactNode; a: ReactNode[] }[]> {
     { q: t.rich("path.q", tags), a: [t.rich("path.a", tags)] },
     { q: t("empty.q"), a: [t.rich("empty.a", tags)] },
     { q: t("running.q"), a: [t.rich("running.a", tags)] },
-    { q: t("plugin.q"), a: [t.rich("plugin.a", tags), t.rich("plugin.keys", tags), t.rich("plugin.above", tags)] },
     { q: t("privacy.q"), a: [t.rich("privacy.a", tags)] },
     { q: t("language.q"), a: [t.rich("language.a", tags), t("language.first"), t.rich("language.once", tags)] },
     {
@@ -56,6 +66,7 @@ export default async function Home({ params }: { params: Promise<{ locale: strin
         <nav>
           <a href="#use">{t("nav.use")}</a>
           <a href="#try">{t("nav.try")}</a>
+          <a href="#plugin">{t("nav.plugin")}</a>
           <a href="#faq">{t("nav.faq")}</a>
           <a href="#download">{t("nav.download")}</a>
           <a href={REPO_URL}>GitHub</a>
@@ -95,29 +106,6 @@ export default async function Home({ params }: { params: Promise<{ locale: strin
             </div>
             <h3>{t("scenes.side")}</h3>
             <p>{t.rich("scenes.sideText", tags)}</p>
-          </article>
-
-          <article className="scene">
-            <div className="mock mock-split mock-plugin" aria-hidden="true">
-              <div>
-                <span className="dim">Claude Code</span>
-                {"\n> /agentree\n\n"}
-                <span className="dim">{`  ${t("scenes.working")}`}</span>
-              </div>
-              <div>
-                <span className="dim">Agentree</span>
-                {"\n"}
-                <span className="ok">●</span> {t("scenes.login")}
-                {"\n"}
-                <span className="dim">├─ </span>
-                <span className="ok">●</span> Explore{"\n"}
-                <span className="dim">└─ </span>
-                <span className="ok">●</span> Plan
-              </div>
-            </div>
-            <h3>{t("scenes.plugin")}</h3>
-            <p>{t.rich("scenes.pluginText", tags)}</p>
-            <pre className="install">{PLUGIN_INSTALL}</pre>
           </article>
 
           <article className="scene">
@@ -236,6 +224,62 @@ export default async function Home({ params }: { params: Promise<{ locale: strin
         </p>
         <DownloadCards release={release} />
         <p className="update-note">{t("download.updates")}</p>
+      </section>
+
+      <section id="plugin" className="block">
+        <h2>{t("plugin.title")}</h2>
+        <p>{t.rich("plugin.intro", tags)}</p>
+        <div className="plugin">
+          <ol className="os-steps">
+            <li>
+              {t("plugin.install")}
+              <CopyLine text={PLUGIN_INSTALL} />
+            </li>
+            <li>{t("plugin.restart")}</li>
+            <li>
+              {t.rich("plugin.open", tags)}
+              <CopyLine text="/agentree" />
+            </li>
+          </ol>
+          <div>
+            <div className="mock mock-split mock-plugin" aria-hidden="true">
+              <div>
+                <span className="dim">Claude Code</span>
+                {"\n> /agentree\n\n"}
+                <span className="dim">{`  ${t("scenes.working")}`}</span>
+              </div>
+              <div>
+                <span className="dim">Agentree</span>
+                {"\n"}
+                <span className="ok">●</span> {t("scenes.login")}
+                {"\n"}
+                <span className="dim">├─ </span>
+                <span className="ok">●</span> Explore{"\n"}
+                <span className="dim">└─ </span>
+                <span className="ok">●</span> Plan
+              </div>
+            </div>
+            <table className="keys">
+              <tbody>
+                {PLUGIN_KEYS.map(([keys, text]) => (
+                  <tr key={text}>
+                    <td>
+                      {keys.map((key) => (
+                        <kbd key={key}>{key}</kbd>
+                      ))}
+                    </td>
+                    <td>{t(`plugin.keys.${text}`)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+        <ul className="plugin-notes">
+          <li>{t("plugin.focus")}</li>
+          <li>{t.rich("plugin.above", tags)}</li>
+          <li>{t("plugin.note")}</li>
+        </ul>
       </section>
 
       <section id="try" className="block">

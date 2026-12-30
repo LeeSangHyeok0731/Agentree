@@ -9,6 +9,7 @@
   "nav": {
     "use": "用法",
     "try": "试用",
+    "plugin": "插件",
     "faq": "问题",
     "download": "下载"
   },
@@ -90,8 +91,6 @@
     "talk": "Enter → 指令 · 回答 · 工具调用",
     "side": "放在 claude 旁边",
     "sideText": "把终端分成两半，一边用 <code>claude</code> 处理工作，另一边开着 <code>agentree</code>。Claude 每启动一个子智能体就多一行，每完成一个，● 就变成 ✓。",
-    "plugin": "在 Claude Code 中查看（实验性）",
-    "pluginText": "安装插件后无需拆分终端。在 Claude Code 中输入 <code>/agentree</code>，同样的界面会在侧边面板中打开；终端较窄时会在输入框上方打开。请先安装 Agentree 0.18.0 或更高版本，然后在 Claude Code 中运行一次下面的命令并重新启动。插件自身的提示目前只有韩语。",
     "small": "做别的事时用小窗口查看",
     "smallText": "交代完耗时的任务、转到编辑器或浏览器时，桌面应用很方便。按 <kbd>t</kbd> 会变成没有标题栏的小窗口，并始终置顶。它只显示运行中的会话和子智能体，结束的会消失，所以放在屏幕角落，看看还有没有剩下的行就够了。",
     "after": "结束后回顾",
@@ -145,6 +144,24 @@
     "cliText": "如果不需要应用，只需要 <code>agentree</code> 命令，请下载并解压压缩包，把其中的可执行文件放到 PATH 中的文件夹。这样安装后，TUI 仍会自行更新。{mac, select, yes {如果 macOS 阻止首次运行，请像应用一样在系统设置中允许。} other {}}",
     "cliNone": "如果只使用终端（TUI），请从 <releases>GitHub Releases</releases> 下载压缩包。"
   },
+  "plugin": {
+    "title": "Claude Code 插件（实验性）",
+    "intro": "无需拆分终端，即可在 Claude Code 中查看同样的界面。需要先<download>安装</download> Agentree 0.18.0 或更高版本。",
+    "install": "在 Claude Code 中输入一次下面的命令。",
+    "restart": "重新启动 Claude Code。",
+    "open": "用下面的命令打开面板，再次输入即可关闭。<code>/agentree full</code> 会占满整个窗口。",
+    "keys": {
+      "move": "移动",
+      "talk": "查看对话",
+      "all": "仅运行中 / 全部",
+      "detail": "滚动详情 / 返回列表",
+      "close": "关闭",
+      "prompt": "保留面板并回到输入框"
+    },
+    "focus": "回到输入框后，点击面板即可继续操作。韩语输入状态下字母键不起作用。",
+    "above": "如果面板没有在侧边打开，而是出现在输入框上方，请运行 <code>/tui fullscreen</code>，把终端加宽到至少 110 列，然后重新打开。",
+    "note": "这是实验性功能，可能会有问题。插件自身的提示目前只有韩语。"
+  },
   "play": {
     "title": "亲自试试",
     "intro": "下面的界面使用与真实 TUI 相同的按键。点击界面后用方向键选择一行，按 Enter 打开该智能体的对话。也可以点击表格中的按键。单击一行可选中，双击可收起或展开（桌面应用也一样）。",
@@ -190,12 +207,6 @@
     "running": {
       "q": "如何判断是否在运行？",
       "a": "对于会话，Agentree 根据 Claude Code 留在 <code>~/.claude/sessions</code> 中的信息，确认该进程是否仍在运行。因此等待输入的会话也保持 ●，关闭 Claude Code 后会在 2 秒内变成 ○。子智能体在结果返回时变成 ✓，被 Esc 停止或会话结束时变成 ○。"
-    },
-    "plugin": {
-      "q": "如何使用 Claude Code 插件？",
-      "a": "安装 Agentree 0.18.0 或更高版本，在 Claude Code 中运行一次 <code>/plugin install agentree --marketplace LeeSangHyeok0731/Agentree</code>，然后重新启动 Claude Code。之后用 <code>/agentree</code> 打开和关闭面板。<code>/agentree full</code> 会占满整个窗口。",
-      "keys": "用 <kbd>↑</kbd> <kbd>↓</kbd> 选择一行，按 <kbd>Enter</kbd> 查看对话。<kbd>a</kbd> 在仅运行中和全部之间切换，<kbd>Tab</kbd> 移到详情以便滚动。按 <kbd>q</kbd> 关闭。按 <kbd>Esc</kbd> 会保留面板并回到输入框，点击面板即可继续操作。韩语输入状态下字母键不起作用。",
-      "above": "如果面板没有在侧边打开，而是出现在输入框上方，请运行 <code>/tui fullscreen</code>，把终端加宽到至少 110 列，然后重新打开。"
     },
     "privacy": {
       "q": "对话内容会发送到外部吗？",
