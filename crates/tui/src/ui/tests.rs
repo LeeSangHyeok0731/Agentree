@@ -309,6 +309,18 @@ fn caps_lock_is_shown_in_every_screen() {
 }
 
 #[test]
+fn hangul_input_is_shown_except_while_searching() {
+    let mut app = sample(0);
+    assert!(!squash(&draw(&app, 70, 12)).contains("한글입력상태"));
+    app.hangul = true;
+    assert!(squash(&draw(&app, 70, 12)[..1]).contains("한글입력상태·한/영키로전환"));
+    app.show_conversation("x".into(), Ok(many(0..3)));
+    assert!(squash(&draw(&app, 70, 12)[..1]).contains("한글입력상태"));
+    app.handle_key(Key::Search);
+    assert!(!squash(&draw(&app, 70, 12)[..1]).contains("한글입력상태"));
+}
+
+#[test]
 fn conversation_error_and_ctrl_c() {
     let mut app = sample(0);
     app.show_conversation("x".into(), Err("기록 파일을 찾지 못했습니다.".into()));
@@ -1032,6 +1044,7 @@ fn crowded() -> App {
     s.children.push(child);
     app.notify = true;
     app.caps_lock = true;
+    app.hangul = true;
     app
 }
 
@@ -1062,6 +1075,7 @@ fn screens_in_one_language() {
             t("view.tree"),
             t("list.notify"),
             t("header.caps_lock"),
+            t("header.hangul"),
             t("detail.heading"),
             t("detail.history"),
             t("status.waiting"),

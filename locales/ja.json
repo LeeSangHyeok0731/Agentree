@@ -26,6 +26,7 @@
   "header.all_projects": "起動中のすべてのプロジェクト",
   "header.all_short": "すべてのプロジェクト",
   "header.caps_lock": "Caps Lock オン",
+  "header.hangul": "ハングル入力中 · 한/영 キーで切替",
   "tip.all": "起動中のすべてのプロジェクト (o: フォルダーを1つ選ぶ)",
   "tip.pick": "監視するフォルダーを選ぶ (o)",
   "tip.folder": "{path} (o: 別のフォルダー)",

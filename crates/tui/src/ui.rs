@@ -51,9 +51,18 @@ pub fn render(frame: &mut Frame, app: &App, now: DateTime<Utc>, instant: Instant
             .style(Style::new().add_modifier(Modifier::BOLD)),
         header,
     );
-    if app.caps_lock {
+    // 찾기에서는 한글을 그대로 넣으므로 알리지 않는다
+    let states: Vec<&str> = [
+        (app.hangul && !app.typing(), "header.hangul"),
+        (app.caps_lock, "header.caps_lock"),
+    ]
+    .into_iter()
+    .filter(|(on, _)| *on)
+    .map(|(_, key)| i18n::text(key))
+    .collect();
+    if !states.is_empty() {
         let on = Line::styled(
-            format!("{} ", i18n::text("header.caps_lock")),
+            format!(" {} ", states.join("  ")),
             Style::new().fg(Color::Yellow),
         );
         let [_, right] =

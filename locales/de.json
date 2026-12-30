@@ -26,6 +26,7 @@
   "header.all_projects": "Alle geöffneten Projekte",
   "header.all_short": "Alle Projekte",
   "header.caps_lock": "Feststelltaste aktiv",
+  "header.hangul": "Koreanische Eingabe aktiv · Han/Eng drücken",
   "tip.all": "Alle geöffneten Projekte (o: einen Ordner wählen)",
   "tip.pick": "Zu beobachtenden Ordner wählen (o)",
   "tip.folder": "{path} (o: anderer Ordner)",

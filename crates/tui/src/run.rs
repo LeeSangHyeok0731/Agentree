@@ -47,47 +47,15 @@ fn map_typing(k: KeyEvent) -> Option<Key> {
     }
 }
 
-/// 한글 입력 상태에서 친 낱자를 같은 자리의 영문 글쇠로 바꾼다(두벌식). 다른 글자는 그대로 둔다.
-fn latin_key(c: char) -> char {
-    match c {
-        'ㅂ' | 'ㅃ' => 'q',
-        'ㅈ' | 'ㅉ' => 'w',
-        'ㄷ' | 'ㄸ' => 'e',
-        'ㄱ' | 'ㄲ' => 'r',
-        'ㅅ' | 'ㅆ' => 't',
-        'ㅛ' => 'y',
-        'ㅕ' => 'u',
-        'ㅑ' => 'i',
-        'ㅐ' | 'ㅒ' => 'o',
-        'ㅔ' | 'ㅖ' => 'p',
-        'ㅁ' => 'a',
-        'ㄴ' => 's',
-        'ㅇ' => 'd',
-        'ㄹ' => 'f',
-        'ㅎ' => 'g',
-        'ㅗ' => 'h',
-        'ㅓ' => 'j',
-        'ㅏ' => 'k',
-        'ㅣ' => 'l',
-        'ㅋ' => 'z',
-        'ㅌ' => 'x',
-        'ㅊ' => 'c',
-        'ㅍ' => 'v',
-        'ㅠ' => 'b',
-        'ㅜ' => 'n',
-        'ㅡ' => 'm',
-        c => c,
-    }
-}
-
 /// 터미널 키 입력 → App 키. 누를 때(Press)만 처리한다.
-/// Caps Lock이 켜져 있거나 한글 입력 상태여도 되도록 대소문자와 한/영은 가리지 않는다.
+/// Caps Lock이 켜져 있어도 되도록 대소문자는 가리지 않는다.
+/// 한글 낱자는 받지 않는다. 조합이 끝나야 들어와서, 다음 키를 누를 때 뒤늦게 먹기 때문이다.
 pub fn map_key(k: KeyEvent) -> Option<Key> {
     if k.kind != KeyEventKind::Press {
         return None;
     }
     let code = match k.code {
-        KeyCode::Char(c) => KeyCode::Char(latin_key(c).to_ascii_lowercase()),
+        KeyCode::Char(c) => KeyCode::Char(c.to_ascii_lowercase()),
         code => code,
     };
     match code {
@@ -189,6 +157,84 @@ impl Screen for DefaultTerminal {
     }
 }
 
+/// 한글 입력 상태인지. 단축키가 먹지 않는 까닭을 화면에 알린다.
+#[derive(Default)]
+struct HangulInput {
+    on: bool,
+    /// 시스템이 한글 상태라고 답한 적이 있다. 상태를 알려 주지 않고 늘 영문이라고만 하는 터미널을 가려낸다.
+    trusted: bool,
+}
+
+impl HangulInput {
+    /// 시스템의 답(`asked`)을 따르고, 믿을 수 없으면 들어온 글자로 짐작한다.
+    fn update(&mut self, asked: Option<bool>, pressed: Option<KeyEvent>) -> bool {
+        self.trusted |= asked == Some(true);
+        if let Some(on) = asked.filter(|_| self.trusted) {
+            self.on = on;
+        } else if let Some(k) = pressed
+            && let KeyCode::Char(c) = k.code
+        {
+            if is_hangul(c) {
+                self.on = true;
+            } else if c.is_ascii_alphabetic() && !k.modifiers.contains(KeyModifiers::CONTROL) {
+                self.on = false;
+            }
+        }
+        self.on
+    }
+}
+
+fn is_hangul(c: char) -> bool {
+    matches!(c, 'ㄱ'..='ㅣ' | '가'..='힣')
+}
+
+/// 지금 쓰는 창이 한글 입력 상태인지 시스템에 묻는다. 알 수 없으면 None.
+#[cfg(windows)]
+fn ask_hangul() -> Option<bool> {
+    use windows_sys::Win32::UI::Input::Ime::{IME_CMODE_NATIVE, ImmGetDefaultIMEWnd};
+    use windows_sys::Win32::UI::Input::KeyboardAndMouse::GetKeyboardLayout;
+    use windows_sys::Win32::UI::WindowsAndMessaging::{
+        GetForegroundWindow, GetWindowThreadProcessId, SMTO_ABORTIFHUNG, SendMessageTimeoutW,
+        WM_IME_CONTROL,
+    };
+    /// 창이 멈춰 있어도 화면이 늦어지지 않게 기다리는 최대 시간(ms)
+    const WAIT: u32 = 20;
+    const IMC_GETCONVERSIONMODE: usize = 1;
+    const KOREAN: usize = 0x0412;
+
+    let mut mode = 0;
+    // SAFETY: 창 핸들은 시스템이 준 값이고, 사라진 창이면 각 함수가 0을 돌려준다.
+    // `mode`는 호출이 끝날 때까지 살아 있다.
+    let answered = unsafe {
+        let window = GetForegroundWindow();
+        let thread = GetWindowThreadProcessId(window, std::ptr::null_mut());
+        if thread == 0 {
+            return None;
+        }
+        // 일본어 입력기 등도 같은 값을 쓰므로 한국어 자판일 때만 본다
+        if GetKeyboardLayout(thread) as usize & 0xffff != KOREAN {
+            return Some(false);
+        }
+        let ime = ImmGetDefaultIMEWnd(window);
+        !ime.is_null()
+            && SendMessageTimeoutW(
+                ime,
+                WM_IME_CONTROL,
+                IMC_GETCONVERSIONMODE,
+                0,
+                SMTO_ABORTIFHUNG,
+                WAIT,
+                &raw mut mode,
+            ) != 0
+    };
+    answered.then_some(mode & IME_CMODE_NATIVE as usize != 0)
+}
+
+#[cfg(not(windows))]
+fn ask_hangul() -> Option<bool> {
+    None
+}
+
 /// 터미널을 전체 화면 모드로 바꾸고 종료할 때까지 그린다. 끝나면 항상 원래대로 돌려놓는다.
 pub fn run(
     app: &mut App,
@@ -210,6 +256,7 @@ pub fn event_loop(
 ) -> io::Result<()> {
     let mut reader: Option<Reader> = None;
     let mut last_read = Instant::now();
+    let mut hangul = HangulInput::default();
     let (titles_tx, titles_rx) = mpsc::channel();
     while !app.quit {
         screen.draw(app)?;
@@ -219,6 +266,7 @@ pub fn event_loop(
             Input::Closed => return Ok(()),
         };
         check_caps_lock(app, pressed);
+        app.hangul = hangul.update(ask_hangul(), pressed);
         if let Some(k) = pressed
             && let Some(key) = if app.typing() {
                 map_typing(k)
@@ -406,24 +454,28 @@ mod tests {
     }
 
     #[test]
-    fn hangul_input_does_not_change_shortcuts() {
-        for (hangul, latin) in "ㅏㅓㅗㅣㅁㅜㅍㅕㅊㅔㅂㄱㅎ"
-            .chars()
-            .zip("kjhlanvucpqrg".chars())
-        {
-            assert_eq!(
-                map_key(press(KeyCode::Char(hangul))),
-                map_key(press(KeyCode::Char(latin))),
-                "{hangul}"
-            );
+    fn hangul_is_not_a_shortcut_but_can_be_searched() {
+        for c in "ㅁㅂㅃㅍㅏ가".chars() {
+            assert_eq!(map_key(press(KeyCode::Char(c))), None, "{c}");
+            assert_eq!(map_typing(press(KeyCode::Char(c))), Some(Key::Char(c)));
         }
-        assert_eq!(map_key(press(KeyCode::Char('ㅃ'))), Some(Key::Quit));
-        assert_eq!(map_key(press(KeyCode::Char('가'))), None);
-        // 검색어는 친 그대로 받는다
-        assert_eq!(
-            map_typing(press(KeyCode::Char('ㅂ'))),
-            Some(Key::Char('ㅂ'))
-        );
+    }
+
+    #[test]
+    fn follows_the_system_or_guesses_hangul_input_from_letters() {
+        let letter = |c| Some(press(KeyCode::Char(c)));
+        // 시스템이 알려 주지 않거나 늘 영문이라고만 하면 글자로 짐작한다
+        for asked in [None, Some(false)] {
+            let mut h = HangulInput::default();
+            assert!(!h.update(asked, None));
+            assert!(h.update(asked, letter('ㅁ')));
+            assert!(h.update(asked, Some(press(KeyCode::Down))));
+            assert!(!h.update(asked, letter('a')));
+        }
+        let mut h = HangulInput::default();
+        assert!(h.update(Some(true), None));
+        // 한/영을 바꾸면서 확정된 글자가 늦게 와도 시스템의 답을 따른다
+        assert!(!h.update(Some(false), letter('ㅁ')));
     }
 
     #[test]

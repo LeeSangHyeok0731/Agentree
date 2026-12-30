@@ -26,6 +26,7 @@
   "header.all_projects": "Todos los proyectos abiertos",
   "header.all_short": "Todos los proyectos",
   "header.caps_lock": "Bloq Mayús activado",
+  "header.hangul": "Entrada en coreano · pulse Han/Eng",
   "tip.all": "Todos los proyectos abiertos (o: elegir una carpeta)",
   "tip.pick": "Elegir la carpeta que vigilar (o)",
   "tip.folder": "{path} (o: otra carpeta)",

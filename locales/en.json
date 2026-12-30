@@ -26,6 +26,7 @@
   "header.all_projects": "All open projects",
   "header.all_short": "All projects",
   "header.caps_lock": "Caps Lock on",
+  "header.hangul": "Korean input on · press Han/Eng",
   "tip.all": "All open projects (o: choose one folder)",
   "tip.pick": "Choose a folder to watch (o)",
   "tip.folder": "{path} (o: another folder)",
