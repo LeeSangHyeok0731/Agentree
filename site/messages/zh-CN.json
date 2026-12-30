@@ -148,7 +148,7 @@
     "title": "Claude Code 插件（实验性）",
     "intro": "无需拆分终端，即可在 Claude Code 中查看同样的界面。在 Windows 上无需事先安装 Agentree。在 Linux 上请先<download>安装</download> 0.18.0 或更高版本。",
     "install": "在 Claude Code 中输入一次下面的命令。",
-    "open": "用下面的命令打开面板，再次输入即可关闭。<code>/agentree full</code> 会占满整个窗口。",
+    "open": "用下面的命令打开面板，再次输入即可关闭。<code>/agentree full</code> 会占满整个窗口。点击左上角的箭头可将其折叠。",
     "setup": "如果尚未安装 Agentree，在 Windows 上面板会显示 <b>Install</b> 按钮。点击后会一起安装桌面应用和 <code>agentree</code> 命令，然后直接打开。",
     "keys": {
       "move": "移动",

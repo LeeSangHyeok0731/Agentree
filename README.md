@@ -84,9 +84,10 @@ Claude Code 옆 패널에 TUI를 그대로 띄웁니다. Claude Code에서 아�
 - **Agentree가 없으면** Windows에서는 패널에 **설치** 단추가 나옵니다. 누르면 최신 설치 파일을 GitHub에서 받아 파일이 맞는지 확인하고, 데스크톱 앱과 `agentree` 명령을 함께 설치한 뒤 바로 엽니다. Linux에서는 [먼저 설치](#설치)하세요(0.18.0 이상).
 - `/agentree`: 패널 열기 / 닫기. `/agentree full`은 창 전체로 엽니다.
 - 전체 화면 레이아웃(`/tui fullscreen`)에서 터미널 폭이 110칸 이상이면 옆에, 아니면 프롬프트 위에 열립니다.
+- 왼쪽 위의 화살표를 클릭하면 패널이 접히고 프롬프트 위에 `◂ Agentree`(옆) 또는 `▴ Agentree`(위)만 남습니다. 그것을 클릭하면 접기 전 상태로 펼쳐집니다.
 - 단축키는 TUI와 같습니다. `q`로 닫고, `Esc`로 프롬프트로 돌아갑니다. 패널을 클릭하면 다시 조작할 수 있습니다. 대화에서 찾기를 끝낼 때는 `Enter`를 누른 뒤 `q`를 누르세요.
 - 0.19.0부터 패널에서도 `u`로 업데이트할 수 있습니다. 끝나면 패널이 새 버전으로 바뀝니다. 0.18.0에서는 앱이나 터미널의 `agentree`에서 하세요.
-- 플러그인 자체는 `claude plugin update agentree@agentree`로 업데이트한 뒤 Claude Code를 다시 켭니다.
+- 플러그인 자체는 `claude plugin update agentree@agentree`로 업데이트한 뒤 Claude Code에서 `/reload-plugins`를 실행합니다.
 
 ### 데스크톱 창
 

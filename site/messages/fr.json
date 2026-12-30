@@ -148,7 +148,7 @@
     "title": "Plugin Claude Code (expérimental)",
     "intro": "Affichez le même écran dans Claude Code, sans diviser le terminal. Sous Windows, inutile d’installer Agentree au préalable. Sous Linux, <download>installez</download> d’abord la version 0.18.0 ou ultérieure.",
     "install": "Saisissez une fois la commande ci-dessous dans Claude Code.",
-    "open": "Ouvrez le panneau avec la commande ci-dessous. Saisissez-la de nouveau pour le fermer. <code>/agentree full</code> occupe toute la fenêtre.",
+    "open": "Ouvrez le panneau avec la commande ci-dessous. Saisissez-la de nouveau pour le fermer. <code>/agentree full</code> occupe toute la fenêtre. Cliquez sur la flèche en haut à gauche pour le replier.",
     "setup": "Si Agentree n’est pas installé, le panneau affiche sous Windows un bouton <b>Install</b>. Il installe l’application de bureau et la commande <code>agentree</code>, puis s’ouvre aussitôt.",
     "keys": {
       "move": "Déplacer",

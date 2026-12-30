@@ -148,7 +148,7 @@
     "title": "Claude Code プラグイン (実験的)",
     "intro": "ターミナルを分割せずに、Claude Code の中で同じ画面を見られます。Windows では Agentree を先にインストールする必要はありません。Linux では先に 0.18.0 以降を<download>インストール</download>してください。",
     "install": "Claude Code で下のコマンドを一度入力します。",
-    "open": "下のコマンドでパネルを開きます。もう一度入力すると閉じます。<code>/agentree full</code> はウィンドウ全体に開きます。",
+    "open": "下のコマンドでパネルを開きます。もう一度入力すると閉じます。<code>/agentree full</code> はウィンドウ全体に開きます。 左上の矢印をクリックすると折りたためます。",
     "setup": "Agentree がない場合、Windows ではパネルに <b>Install</b> ボタンが出ます。押すとデスクトップアプリと <code>agentree</code> コマンドを一緒にインストールし、すぐに開きます。",
     "keys": {
       "move": "移動",
