@@ -32,6 +32,11 @@ const en: typeof ko = {
   retry: 'Try again',
 }
 
+const DISPLAY_LANGUAGE = [
+  ['HKCU\\Control Panel\\Desktop', 'PreferredUILanguages'],
+  ['HKCU\\Control Panel\\Desktop\\MuiCached', 'MachinePreferredUILanguages'],
+] as const
+
 /** agentree에서 고른 언어. 고른 적이 없으면 컴퓨터의 언어. */
 async function language($: EngineInterface): Promise<string> {
   const appData = await $.env.get('APPDATA')
@@ -39,12 +44,14 @@ async function language($: EngineInterface): Promise<string> {
     const saved = await $.fs.read(`${appData}/Agentree/language`).catch(() => '')
     if (saved.trim()) return saved
   }
-  const lang = (await $.env.get('LC_ALL')) || (await $.env.get('LANG'))
-  if (lang) return lang
-  if (!appData) return ''
-  const key = 'HKCU\\Control Panel\\International'
-  const asked = await $.process.run(['reg', 'query', key, '/v', 'LocaleName']).catch(() => undefined)
-  return asked?.stdout.match(/REG_SZ\s+(\S+)/)?.[1] ?? ''
+  if (!appData) return (await $.env.get('LC_ALL')) || (await $.env.get('LANG')) || ''
+  // Windows에서는 agentree처럼 LANG이 아니라 표시 언어를 본다. 사용자가 고른 것이 없으면 설치된 언어다.
+  for (const [key, name] of DISPLAY_LANGUAGE) {
+    const asked = await $.process.run(['reg', 'query', key, '/v', name]).catch(() => undefined)
+    const found = asked?.stdout.match(/REG_(?:MULTI_)?SZ\s+(\S+)/)?.[1]
+    if (found) return found
+  }
+  return ''
 }
 
 /** 안내 문구. 한국어가 아니면 영어로 보여준다. */

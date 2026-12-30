@@ -130,7 +130,8 @@ const SHA = 'ab'.repeat(32)
 const SETUP = 'https://github.com/LeeSangHyeok0731/Agentree/releases/download/v9.9.9/Agentree_9.9.9_x64-setup.exe'
 
 /** agentree가 없는 Windows. 설치 스크립트를 실행하면 설치 폴더에 생긴다. */
-function emptyWindows(on: Parameters<Parameters<typeof test>[1]>[1], { language, url }: { language: string; url: string }) {
+type On = Parameters<Extract<Parameters<typeof test>[1], (...args: never[]) => unknown>>[1]
+function emptyWindows(on: On, { language, url }: { language: string; url: string }) {
   const seen = { scripts: [] as (Record<string, string> | undefined)[], opened: [] as string[] }
   const ran = (stdout: string) => ({
     value: { exitCode: 0, stdout, stderr: '', isStdoutTruncated: false, isStderrTruncated: false },
@@ -200,4 +201,56 @@ test('다른 곳에 있는 파일은 받지 않고, 한국어가 아니면 영�
   expect(seen.scripts).toEqual([])
   expect(seen.opened).toEqual([])
   await ui.unmount()
+})
+
+/** 시험하는 환경에는 있지만 타입에는 없다 */
+declare function setTimeout(run: () => void, ms: number): unknown
+
+/** 여는 데 시간이 걸리는 agentree. 켠 수와 끈 수를 센다. */
+function slowStart(on: On) {
+  const seen = { opened: 0, closed: 0, isPlaced: false, release: () => {} }
+  const gate = new Promise<void>(resolve => {
+    seen.release = resolve
+  })
+  on('ui.panes', () => ({
+    value: seen.isPlaced ? [{ id: 'agentree', title: 'Agentree', isPlaced: true, isShown: true, isFocused: true }] : [],
+  }))
+  on('ui.open', () => ({ value: { isPlaced: true } }))
+  on('ui.close', () => ({ value: undefined }))
+  on('env.get', () => ({ value: undefined }))
+  on('process.run', () => ({
+    value: { exitCode: 0, stdout: 'agentree 0.18.0 embed 1\n', stderr: '', isStdoutTruncated: false, isStderrTruncated: false },
+  }))
+  on('process.open', async () => {
+    seen.opened++
+    await gate
+    return { value: {} }
+  })
+  on('process.close', () => {
+    seen.closed++
+    return { value: undefined }
+  })
+  on('process.send', () => ({ value: undefined }))
+  on('process.read', () => new Promise<never>(() => {}))
+  return seen
+}
+
+test('여는 중에 또 열어도 agentree는 하나만 켠다', async ($, on) => {
+  const seen = slowStart(on)
+  const first = $.command.run(COMMAND)
+  const second = $.command.run(COMMAND)
+  setTimeout(seen.release, 50)
+  await Promise.all([first, second])
+  expect(seen.opened).toBe(1)
+})
+
+test('여는 중에 닫으면 agentree를 남기지 않는다', async ($, on) => {
+  const seen = slowStart(on)
+  const opening = $.command.run(COMMAND)
+  while (seen.opened === 0) await new Promise<void>(resolve => setTimeout(resolve, 1))
+  seen.isPlaced = true
+  await $.command.run(COMMAND)
+  seen.release()
+  await opening
+  expect(seen.closed).toBe(1)
 })
