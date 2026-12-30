@@ -2,6 +2,7 @@
 //!
 //! 표준 입력으로 `{"cols":80,"rows":24}`(크기)나 `{"key":"up","shift":true}`(키)를 한 줄씩 받고,
 //! 화면이 바뀔 때마다 표준 출력에 `{"lines":[[{"t":"글자","c":"green","b":true}]]}`를 한 줄씩 쓴다.
+//! 업데이트한 뒤에는 `{"restart":true}`를 쓰고 끝난다. 받는 쪽이 새 실행 파일을 다시 띄운다.
 
 use std::io::{self, BufRead, BufReader, Read, Write};
 use std::sync::mpsc::{self, Receiver, RecvTimeoutError};
@@ -64,6 +65,11 @@ impl<W: Write> EmbedScreen<W> {
             sized: false,
             sent: String::new(),
         }
+    }
+
+    /// 새 버전으로 바뀌었으니 끝난 뒤 다시 띄워 달라고 알린다. 표준 입력을 이미 읽고 있어 스스로 이어받지 못한다.
+    pub fn restart(&mut self) -> io::Result<()> {
+        self.send(r#"{"restart":true}"#)
     }
 
     fn send(&mut self, line: &str) -> io::Result<()> {
@@ -328,6 +334,13 @@ mod tests {
         used.draw(&app).unwrap();
         fresh.draw(&app).unwrap();
         assert_eq!(used.sent, fresh.sent);
+    }
+
+    #[test]
+    fn asks_to_be_started_again_after_an_update() {
+        let mut out = Vec::new();
+        EmbedScreen::new(io::empty(), &mut out).restart().unwrap();
+        assert_eq!(String::from_utf8(out).unwrap(), "{\"restart\":true}\n");
     }
 
     /// 상세 패널의 PR 줄은 칸마다 하이퍼링크 명령을 담고 있다.

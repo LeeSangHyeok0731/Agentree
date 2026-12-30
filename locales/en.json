@@ -147,7 +147,7 @@
   "update.installing_app": "Installing… The app will restart when done",
   "update.manual": "New version v{version} · install it from Releases",
   "update.in_app": "New version v{version} · update in the desktop app",
-  "update.installing": "Downloading v{version}…",
+  "update.installing": "Updating to v{version}…",
   "update.failed_key": "Update failed: {reason} · u retry",
   "update.failed": "Update failed: {reason}",
   "update.retry": "Retry",

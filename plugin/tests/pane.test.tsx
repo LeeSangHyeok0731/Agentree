@@ -80,3 +80,41 @@ test('--embed를 모르는 이전 버전은 실행하지 않고 안내한다', a
   expect(opened).toBe(false)
   await ui.unmount()
 })
+
+test('업데이트하고 끝나면 패널을 닫지 않고 새 agentree를 띄운다', async ($, on) => {
+  const line = (m: object) => ({ value: { stream: 'stdout' as const, text: `${JSON.stringify(m)}\n` } })
+  const runs = [
+    [line({ lines: [[{ t: '업데이트 중' }]] }), line({ restart: true }), { value: { exit: { code: 0, signal: null } } }],
+    [line({ lines: [[{ t: '새 버전 화면' }]] })],
+  ]
+  let opened = 0
+  let closed = false
+  on('ui.panes', () => ({ value: [] }))
+  on('ui.open', () => ({ value: { isPlaced: true } }))
+  on('ui.close', () => {
+    closed = true
+    return { value: undefined }
+  })
+  on('env.get', () => ({ value: undefined }))
+  on('process.run', () => ({
+    value: { exitCode: 0, stdout: 'agentree 0.18.0 embed 1\n', stderr: '', isStdoutTruncated: false, isStderrTruncated: false },
+  }))
+  on('process.open', () => {
+    opened += 1
+    return { value: {} }
+  })
+  on('process.send', () => ({ value: undefined }))
+  on('process.read', () => runs[opened - 1]?.shift() ?? new Promise<never>(() => {}))
+
+  await $.command.run(COMMAND)
+  const ui = await $.ui.mount(PANE)
+  let found
+  for (let i = 0; i < 50 && !found; i++) {
+    await ui.redraw()
+    found = await ui.find({ in: 'screen', type: 'Text', text: /새 버전 화면/ })
+  }
+  expect(found?.text).toBe('새 버전 화면')
+  expect(opened).toBe(2)
+  expect(closed).toBe(false)
+  await ui.unmount()
+})

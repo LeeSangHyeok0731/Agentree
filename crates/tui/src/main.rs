@@ -78,10 +78,20 @@ fn main() -> ExitCode {
         app.notify = notify;
         app.all_projects = projects;
         app.language_dir = i18n::settings_dir();
+        // Linux에서는 실행 중에 파일 이름이 바뀌면 current_exe()도 바뀐 이름(.old)을 주므로 미리 읽어 둔다
+        let exe = std::env::current_exe();
+        let updater = exe.as_ref().ok().cloned().and_then(update::Updater::start);
         if embed {
-            // 실행 파일 교체와 다시 시작은 화면을 가진 쪽이 다룰 수 없어 업데이트는 맡지 않는다
             let mut screen = embed::EmbedScreen::new(std::io::stdin(), std::io::stdout());
-            return match run::event_loop(&mut screen, &mut app, (watcher, rx), None) {
+            let result = run::event_loop(&mut screen, &mut app, (watcher, rx), updater.as_ref())
+                .and_then(|()| {
+                    if app.restart {
+                        screen.restart()
+                    } else {
+                        Ok(())
+                    }
+                });
+            return match result {
                 Ok(()) => ExitCode::SUCCESS,
                 Err(e) => {
                     eprintln!("{}", i18n::fill("error.draw", &[("reason", &e)]));
@@ -89,9 +99,6 @@ fn main() -> ExitCode {
                 }
             };
         }
-        // Linux에서는 실행 중에 파일 이름이 바뀌면 current_exe()도 바뀐 이름(.old)을 주므로 미리 읽어 둔다
-        let exe = std::env::current_exe();
-        let updater = exe.as_ref().ok().cloned().and_then(update::Updater::start);
         let result = run::run(&mut app, (watcher, rx), updater.as_ref());
         if let Err(e) = result {
             eprintln!("{}", i18n::fill("error.draw", &[("reason", &e)]));

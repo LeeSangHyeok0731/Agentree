@@ -147,7 +147,7 @@
   "update.installing_app": "설치하는 중… 끝나면 다시 켜집니다",
   "update.manual": "새 버전 v{version} · Release에서 받아 설치하세요",
   "update.in_app": "새 버전 v{version} · 데스크톱 앱에서 업데이트하세요",
-  "update.installing": "v{version} 받는 중…",
+  "update.installing": "v{version} 업데이트 중…",
   "update.failed_key": "업데이트 실패: {reason} · u 다시 시도",
   "update.failed": "업데이트 실패: {reason}",
   "update.retry": "다시 시도",

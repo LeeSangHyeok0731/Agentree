@@ -13,6 +13,8 @@ const view = atom({ plugin: 'agentree', key: 'view' } as const, EMPTY, { shape: 
 
 let child: Child | undefined
 let size: { cols: number; rows: number } | undefined
+/** 패널이 열려 있다. 띄우는 사이에 닫혔으면 agentree를 켜지 않는다. */
+let isOpen = false
 /** 창 전체로 열려 있다 */
 let isFull = false
 // 화면이 겹쳐 보낸 키 중 이미 넘긴 것을 거른다
@@ -54,6 +56,7 @@ async function follow($: EngineInterface, token: Child) {
   let rest = ''
   let errors = ''
   let code: number | null = null
+  let restart = false
   try {
     for (;;) {
       const piece = await $.process.read({ token })
@@ -69,6 +72,7 @@ async function follow($: EngineInterface, token: Child) {
       const lines = (rest + piece.text).split('\n')
       rest = lines.pop() ?? ''
       const messages = lines.filter(Boolean).map(line => JSON.parse(line))
+      if (messages.some(m => m.restart)) restart = true
       if (messages.some(m => m.bell)) $.ui.toast('입력을 기다리는 세션이 있습니다')
       // 밀린 화면은 건너뛰고 마지막 것만 그린다
       const last = messages.filter(m => m.lines).pop()
@@ -80,19 +84,21 @@ async function follow($: EngineInterface, token: Child) {
   // 패널을 닫아서 끝난 것이면 할 일이 없다
   if (child !== token) return
   child = undefined
-  if (code === 0) await $.ui.close({ id: PANE })
+  // 업데이트했으면 새 버전을 띄운다. 첫 화면이 올 때까지 업데이트 중이라는 화면을 그대로 둔다.
+  if (code === 0 && restart) await start($)
+  else if (code === 0) await $.ui.close({ id: PANE })
   else await show($, { lines: [], notice: `agentree가 멈췄습니다. ${errors.trim()}` })
 }
 
 async function start($: EngineInterface) {
   if (child) return
-  await show($, EMPTY)
   const bin = await program($)
   const notice = await problem($, bin)
   if (notice) {
     await show($, { lines: [], notice })
     return
   }
+  if (!isOpen) return
   const { token } = await $.process.open({ argv: [bin, '--embed'] })
   child = token
   if (size) send($, [size])
@@ -121,6 +127,7 @@ export const register: Register = on => {
       await $.ui.close({ id: PANE })
       return {}
     }
+    isOpen = true
     await $.ui.open({
       id: PANE,
       title: 'Agentree',
@@ -129,12 +136,14 @@ export const register: Register = on => {
       columns: 100,
       ...(isFull ? { placement: 'full' as const } : {}),
     })
+    if (!child) await show($, EMPTY)
     await start($)
     return {}
   })
 
   on('ui.close', { id: PANE }, async ($, e, next) => {
     const closed = await next(e)
+    isOpen = false
     await stop($)
     return closed
   })

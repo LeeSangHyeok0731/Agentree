@@ -147,7 +147,7 @@
   "update.installing_app": "Instalando… La app se reiniciará al terminar",
   "update.manual": "Nueva versión v{version} · instálala desde Releases",
   "update.in_app": "Nueva versión v{version} · usa la app de escritorio",
-  "update.installing": "Descargando v{version}…",
+  "update.installing": "Actualizando a v{version}…",
   "update.failed_key": "Error al actualizar: {reason} · u reintentar",
   "update.failed": "Error al actualizar: {reason}",
   "update.retry": "Reintentar",
