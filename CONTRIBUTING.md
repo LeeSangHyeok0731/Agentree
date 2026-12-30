@@ -50,6 +50,8 @@ npm run tauri -- build --no-bundle         # 설치 파일 없이 실행 파일�
 
 데스크톱 앱이 시작할 때 여는 폴더는 인자 → 환경변수 `AGENTREE_DIR` → 마지막에 연 폴더 순으로 정합니다. 마지막 폴더는 Windows에서는 `%APPDATA%\dev.agentree.desktop\last_project.txt`, Linux에서는 `~/.config/dev.agentree.desktop/last_project.txt`, macOS에서는 `~/Library/Application Support/dev.agentree.desktop/last_project.txt`에 저장됩니다.
 
+고른 화면 언어는 Windows에서는 `%APPDATA%\Agentree\language`, Linux에서는 `~/.config/Agentree/language`, macOS에서는 `~/Library/Application Support/Agentree/language`에 저장됩니다.
+
 환경 변수 `AGENTREE_NO_UPDATE=1`을 설정하면 앱과 TUI가 새 버전을 확인하지 않습니다.
 
 ## 릴리스
