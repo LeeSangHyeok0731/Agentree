@@ -13,6 +13,8 @@ const view = atom({ plugin: 'agentree', key: 'view' } as const, EMPTY, { shape: 
 
 let child: Child | undefined
 let size: { cols: number; rows: number } | undefined
+/** 창 전체로 열려 있다 */
+let isFull = false
 // 화면이 겹쳐 보낸 키 중 이미 넘긴 것을 거른다
 let screen = ''
 let handled = 0
@@ -166,12 +168,20 @@ export const register: Register = on => {
     return {}
   })
 
+  // 창 전체로 열면 Tab은 키로 오지 않고 초점을 닫기 단추로 옮긴다. 그 자리에 두고 Tab으로 넘긴다.
+  on('ui.focus', { component: 'Pane', requestId: PANE }, ($, e, next) => {
+    if (!isFull || !child || e.element !== undefined) return next(e)
+    send($, [{ key: 'tab' }])
+    return { deny: 'Tab은 agentree가 쓴다' }
+  })
+
   on('ui.render', { component: 'Pane', requestId: PANE }, async ($, e) => {
     const { lines, notice } = await read($, view)
     if (e.surface !== 'terminal' && e.surface !== 'desktop') {
       const { Text } = $.ui.resolve(e)
       return <Text>터미널에서 열어 주세요.</Text>
     }
+    isFull = e.props.placement === 'full'
     const { Box, Client, Text } = $.ui.resolve(e)
     if (notice) return <Text>{notice}</Text>
     return (
