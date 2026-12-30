@@ -52,7 +52,7 @@ The folder the desktop app opens at startup is taken from its argument, then the
 
 ## Releases
 
-Raise `version` in `crates/desktop/tauri.conf.json` and push a tag with the same version. GitHub Actions then builds the Windows and Linux installers and the CLI archives. macOS files are not published for now; you can still build them by running the `macOS bundle` workflow from the Actions page. When you approve the `release` job on the Actions page, the files are signed and uploaded to a **draft** Release. Check it, then publish it on the Releases page. If the tag and the version differ, the build stops.
+Raise the version in `crates/desktop/tauri.conf.json` and every `crates/*/Cargo.toml` (including the `agentree-core` version that `crates/tui` uses), update `Cargo.lock`, and merge to `main`. Then push a tag with the same version. CI fails if the versions differ. GitHub Actions then builds the Windows and Linux installers and the CLI archives. macOS files are not published for now; you can still build them by running the `macOS bundle` workflow from the Actions page. When you approve the `release` job on the Actions page, the files are signed and uploaded to a **draft** Release. Check it, then publish it on the Releases page. If the tag and the version differ, the build stops.
 
 ```bash
 git tag v0.2.0 && git push origin v0.2.0
