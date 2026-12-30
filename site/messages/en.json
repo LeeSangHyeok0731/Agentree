@@ -15,7 +15,7 @@
   "hero": {
     "title": "See Claude Code’s\nsubagents as a tree",
     "lead": "Claude Code splits big jobs among subagents, and those subagents can start subagents of their own. From the terminal alone it is hard to tell how many are running right now, or which one has been going for four minutes. Agentree reads the logs Claude Code leaves behind and draws that structure as a live tree.",
-    "sub": "The <code>agentree</code> terminal command and a small desktop app are installed together. {mac, select, yes {Windows, Linux and macOS (experimental) are supported. On macOS you link the command yourself.} other {Windows and Linux are supported.}}"
+    "sub": "The <code>agentree</code> terminal command and a small desktop app are installed together. {mac, select, yes {Windows, Linux and macOS (experimental) are supported. On macOS you link the command yourself.} other {Windows and Linux are supported.}} There is also a plugin (experimental) that shows it right inside Claude Code."
   },
   "cta": {
     "windows": "Download the Windows installer",
@@ -90,6 +90,8 @@
     "talk": "Enter → prompt · answers · tool calls",
     "side": "Keep it next to claude",
     "sideText": "Split your terminal in two. Give <code>claude</code> work on one side and keep <code>agentree</code> open on the other. Each subagent Claude starts adds a line, and ● turns into ✓ as each one finishes.",
+    "plugin": "See it inside Claude Code (experimental)",
+    "pluginText": "With the plugin you do not need to split the terminal. Type <code>/agentree</code> in Claude Code and the same screen opens in a side pane, or above the prompt when the terminal is narrow. Install Agentree 0.18.0 or later, run the command below once in Claude Code, and restart it. The plugin’s own messages are only in Korean for now.",
     "small": "Watch in a small window while you do something else",
     "smallText": "When you hand off a long job and move to your editor or browser, the desktop app is handy. Press <kbd>t</kbd> and it becomes a small window without a title bar that always stays on top. It shows only running sessions and subagents, and finished ones disappear, so you can leave it in a corner and just check whether any lines are left.",
     "after": "Look back when it is done",

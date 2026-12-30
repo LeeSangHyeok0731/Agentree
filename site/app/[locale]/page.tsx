@@ -12,6 +12,9 @@ import type { Locale } from "../../lib/locale";
 import { REPO_URL, RELEASES_URL, cardFiles, latestRelease } from "../../lib/release";
 import logo from "../logo.png";
 
+/** Claude Code에 입력하는 플러그인 설치 명령 */
+const PLUGIN_INSTALL = "/plugin install agentree --marketplace LeeSangHyeok0731/Agentree";
+
 /** 자주 묻는 질문. mac: 최신 Release에 macOS 파일이 있는지 */
 async function faq(mac: boolean): Promise<{ q: ReactNode; a: ReactNode[] }[]> {
   const t = await getTranslations("faq");
@@ -91,6 +94,29 @@ export default async function Home({ params }: { params: Promise<{ locale: strin
             </div>
             <h3>{t("scenes.side")}</h3>
             <p>{t.rich("scenes.sideText", tags)}</p>
+          </article>
+
+          <article className="scene">
+            <div className="mock mock-split mock-plugin" aria-hidden="true">
+              <div>
+                <span className="dim">Claude Code</span>
+                {"\n> /agentree\n\n"}
+                <span className="dim">{`  ${t("scenes.working")}`}</span>
+              </div>
+              <div>
+                <span className="dim">Agentree</span>
+                {"\n"}
+                <span className="ok">●</span> {t("scenes.login")}
+                {"\n"}
+                <span className="dim">├─ </span>
+                <span className="ok">●</span> Explore{"\n"}
+                <span className="dim">└─ </span>
+                <span className="ok">●</span> Plan
+              </div>
+            </div>
+            <h3>{t("scenes.plugin")}</h3>
+            <p>{t.rich("scenes.pluginText", tags)}</p>
+            <pre className="install">{PLUGIN_INSTALL}</pre>
           </article>
 
           <article className="scene">
