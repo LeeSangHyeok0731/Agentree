@@ -148,7 +148,7 @@
     "title": "Claude Code plugin (experimental)",
     "intro": "See the same screen inside Claude Code without splitting the terminal. On Windows you do not need to install Agentree first. On Linux, <download>install</download> 0.18.0 or later first.",
     "install": "Enter the command below once in Claude Code.",
-    "open": "Open the pane with the command below. Enter it again to close the pane. <code>/agentree full</code> takes the whole window.",
+    "open": "Open the pane with the command below. Enter it again to close the pane. <code>/agentree full</code> takes the whole window. Click the arrow at the top left to fold it.",
     "setup": "If Agentree is not installed, on Windows the pane shows an <b>Install</b> button. It installs the desktop app and the <code>agentree</code> command, then opens right away.",
     "keys": {
       "move": "Move",

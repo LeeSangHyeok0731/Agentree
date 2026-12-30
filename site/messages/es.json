@@ -148,7 +148,7 @@
     "title": "Plugin de Claude Code (experimental)",
     "intro": "Mira la misma pantalla dentro de Claude Code sin dividir la terminal. En Windows no hace falta instalar Agentree antes. En Linux, <download>instala</download> primero la versión 0.18.0 o posterior.",
     "install": "Escribe una vez en Claude Code el comando de abajo.",
-    "open": "Abre el panel con el comando de abajo. Escríbelo otra vez para cerrarlo. <code>/agentree full</code> ocupa toda la ventana.",
+    "open": "Abre el panel con el comando de abajo. Escríbelo otra vez para cerrarlo. <code>/agentree full</code> ocupa toda la ventana. Haz clic en la flecha de arriba a la izquierda para plegarlo.",
     "setup": "Si Agentree no está instalado, en Windows el panel muestra el botón <b>Install</b>. Instala la aplicación de escritorio y el comando <code>agentree</code>, y se abre enseguida.",
     "keys": {
       "move": "Mover",

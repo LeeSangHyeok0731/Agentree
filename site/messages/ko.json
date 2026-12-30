@@ -148,7 +148,7 @@
     "title": "Claude Code 플러그인 (실험적)",
     "intro": "터미널을 나누지 않고 Claude Code 안에서 같은 화면을 봅니다. Windows에서는 Agentree를 미리 설치하지 않아도 됩니다. Linux에서는 0.18.0 이상을 먼저 <download>설치</download>하세요.",
     "install": "Claude Code에 아래 명령을 한 번 입력합니다.",
-    "open": "아래 명령으로 패널을 엽니다. 다시 입력하면 닫힙니다. <code>/agentree full</code>은 창 전체로 엽니다.",
+    "open": "아래 명령으로 패널을 엽니다. 다시 입력하면 닫힙니다. <code>/agentree full</code>은 창 전체로 엽니다. 왼쪽 위의 화살표를 클릭하면 접힙니다.",
     "setup": "Agentree가 없으면 Windows에서는 패널에 <b>설치</b> 단추가 나옵니다. 누르면 데스크톱 앱과 <code>agentree</code> 명령을 함께 설치하고 바로 엽니다.",
     "keys": {
       "move": "이동",
