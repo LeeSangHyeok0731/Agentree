@@ -61,10 +61,18 @@ const press = (v: View, ...keys: Key[]) => keys.forEach((k) => handleKey(v, k));
 
 describe("shortcut", () => {
   it("Caps Lock으로 온 대문자도 같은 키로 본다", () => {
-    expect(["Q", "q", " ", "/"].map(shortcut)).toEqual(["q", "q", " ", "/"]);
+    expect(["Q", "q", " ", "/"].map((key) => shortcut({ key, code: "" }))).toEqual(["q", "q", " ", "/"]);
   });
   it("이름이 있는 키는 그대로 둔다", () => {
-    expect(["Escape", "ArrowUp"].map(shortcut)).toEqual(["Escape", "ArrowUp"]);
+    expect(["Escape", "ArrowUp"].map((key) => shortcut({ key, code: key }))).toEqual(["Escape", "ArrowUp"]);
+  });
+  it("한글 입력 상태에서는 자판의 자리로 본다", () => {
+    expect(shortcut({ key: "ㅁ", code: "KeyA" })).toBe("a");
+    expect(shortcut({ key: "ㅃ", code: "KeyQ" })).toBe("q");
+    expect(shortcut({ key: "Process", code: "KeyV" })).toBe("v");
+    // 다른 자판 배열의 글자는 자리가 아니라 글자로 본다
+    expect(shortcut({ key: "a", code: "KeyQ" })).toBe("a");
+    expect(shortcut({ key: "Process", code: "Enter" })).toBe("Process");
   });
 });
 

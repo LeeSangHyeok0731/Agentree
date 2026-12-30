@@ -5,8 +5,13 @@ import type { Node, Snapshot, Update } from "./types";
 /** 새로 추가된 노드를 강조하는 시간. */
 export const FLASH_MS = 1500;
 
-/** 단축키로 비교할 키 이름. Caps Lock이 켜져 있어도 되도록 글자는 소문자로 맞춘다. */
-export function shortcut(key: string): string {
+/**
+ * 단축키로 비교할 키 이름. Caps Lock이 켜져 있어도 되도록 글자는 소문자로 맞춘다.
+ * 한글 입력 상태에서는 key가 낱자나 "Process"(입력기가 받음)로 오므로 자판의 자리(code)로 본다.
+ */
+export function shortcut({ key, code }: { key: string; code: string }): string {
+  const letter = /^Key([A-Z])$/.exec(code)?.[1];
+  if (letter && (key === "Process" || /^[ㄱ-ㅣ]$/.test(key))) return letter.toLowerCase();
   return key.length === 1 ? key.toLowerCase() : key;
 }
 
