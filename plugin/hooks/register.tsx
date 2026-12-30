@@ -1,7 +1,7 @@
 import { atom, read, update } from 'claude-code'
 import type { Child, EngineInterface, Register } from 'claude-code'
 
-import type { Post, View } from '../types'
+import type { Folded, Post, View } from '../types'
 import { install, installedPath } from './install'
 import { texts } from './texts'
 
@@ -12,10 +12,14 @@ const EMPTY: View = { lines: [] }
 
 const view = atom({ plugin: 'agentree', key: 'view' } as const, EMPTY, { shape: 'view-1' })
 
+const folded = atom({ plugin: 'agentree', key: 'folded' } as const, null)
+
 let child: Child | undefined
 let size: { cols: number; rows: number } | undefined
-/** 패널이 열려 있다. 띄우는 사이에 닫혔으면 agentree를 켜지 않는다. */
+/** 패널이 열려 있거나 접혀 있다. 띄우는 사이에 닫혔으면 agentree를 켜지 않는다. */
 let isOpen = false
+/** 접느라 패널을 닫는 중이다. agentree는 끄지 않는다. */
+let isFolding = false
 /** agentree를 찾아 띄우는 중이다. 겹쳐 불러도 하나만 띄운다. */
 let isStarting = false
 /** 설치하는 중이다. 패널을 닫아도 설치는 계속된다. */
@@ -121,7 +125,7 @@ async function follow($: EngineInterface, token: Child) {
   await stop($)
   // 업데이트했으면 새 버전을 띄운다. 첫 화면이 올 때까지 업데이트 중이라는 화면을 그대로 둔다.
   if (code === 0 && restart) await start($)
-  else if (code === 0) await $.ui.close({ id: PANE })
+  else if (code === 0) await quit($)
   else await show($, { lines: [], notice: (await texts($)).stopped(errors.trim()) })
 }
 
@@ -145,6 +149,41 @@ async function start($: EngineInterface) {
   } finally {
     isStarting = false
   }
+}
+
+/** 패널을 연다. 접혀 있었으면 켜 둔 agentree를 그대로 이어서 보여준다. */
+async function open($: EngineInterface, isWhole: boolean) {
+  isOpen = true
+  await update($, folded, () => null)
+  await $.ui.open({
+    id: PANE,
+    title: 'Agentree',
+    focus: true,
+    rows: 24,
+    columns: 100,
+    // 옆에 둘 때만 깔리는 회색 배경을 없애 프롬프트 위에 둘 때와 같게 한다
+    backgroundColor: 'transparent',
+    ...(isWhole ? { placement: 'full' as const } : {}),
+  })
+  if (!child && !isStarting && !isInstalling) await show($, EMPTY)
+  await start($)
+}
+
+/** 패널을 접어 프롬프트 위의 한 줄만 남긴다. */
+async function fold($: EngineInterface, from: Folded) {
+  isFolding = true
+  try {
+    await $.ui.close({ id: PANE })
+    await update($, folded, () => from)
+  } finally {
+    isFolding = false
+  }
+}
+
+async function quit($: EngineInterface) {
+  isOpen = false
+  await update($, folded, () => null)
+  await $.ui.close({ id: PANE })
 }
 
 async function stop($: EngineInterface) {
@@ -175,22 +214,13 @@ export const register: Register = on => {
       await $.ui.close({ id: PANE })
       return {}
     }
-    isOpen = true
-    await $.ui.open({
-      id: PANE,
-      title: 'Agentree',
-      focus: true,
-      rows: 24,
-      columns: 100,
-      ...(isFull ? { placement: 'full' as const } : {}),
-    })
-    if (!child && !isInstalling) await show($, EMPTY)
-    await start($)
+    await open($, isFull)
     return {}
   })
 
   on('ui.close', { id: PANE }, async ($, e, next) => {
     const closed = await next(e)
+    if (isFolding) return closed
     isOpen = false
     await stop($)
     return closed
@@ -232,6 +262,20 @@ export const register: Register = on => {
     return { deny: 'Tab은 agentree가 쓴다' }
   })
 
+  // 접힌 패널. 화살표는 펼쳐질 쪽을 가리킨다.
+  on('ui.render', { component: 'AbovePrompt' }, async ($, e, next) => {
+    const from = await read($, folded)
+    if (!from || e.props.hasSurvey) return next(e)
+    const { Box, Button } = $.ui.resolve(e)
+    return (
+      <Box justifyContent="flex-end">
+        <Button key="unfold" plain onPress={() => open($, false)}>
+          {from === 'dock' ? '◂ Agentree' : '▴ Agentree'}
+        </Button>
+      </Box>
+    )
+  })
+
   on('ui.render', { component: 'Pane', requestId: PANE }, async ($, e) => {
     const { lines, notice, button } = await read($, view)
     if (e.surface !== 'terminal' && e.surface !== 'desktop') {
@@ -252,16 +296,26 @@ export const register: Register = on => {
         </Box>
       )
     }
+    const from = e.props.placement === 'inline' ? 'inline' : 'dock'
     return (
       <Box width={e.props.bodyColumns} height={e.props.scroll.bodyRows}>
-        <Client
-          key="screen"
-          module="./screen.tsx"
-          props={{ lines }}
-          width="100%"
-          height="100%"
-          autoFocus
-        />
+        {!isFull && (
+          <Box width={2} flexShrink={0}>
+            <Button key="fold" plain onPress={() => fold($, from)}>
+              {from === 'dock' ? '▸' : '▾'}
+            </Button>
+          </Box>
+        )}
+        <Box flexGrow={1} height="100%">
+          <Client
+            key="screen"
+            module="./screen.tsx"
+            props={{ lines }}
+            width="100%"
+            height="100%"
+            autoFocus
+          />
+        </Box>
       </Box>
     )
   })
