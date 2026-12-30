@@ -36,22 +36,24 @@ fn render_children(nodes: &[Node], prefix: &str, now: DateTime<Utc>, out: &mut S
 
 fn node_line(n: &Node, now: DateTime<Utc>) -> String {
     let model = n.model.as_deref().map(short_model).unwrap_or("?");
-    let label = match n.kind {
-        NodeKind::Session => [project_name(n), n.title.as_deref()]
-            .into_iter()
-            .flatten()
-            .collect::<Vec<_>>()
-            .join(" · "),
-        NodeKind::Subagent => [n.agent_type.as_deref(), n.description.as_deref()]
-            .into_iter()
-            .flatten()
-            .collect::<Vec<_>>()
-            .join(" — "),
-    };
     let time = elapsed(n, now)
         .map(format_duration)
         .unwrap_or_else(|| "-".into());
-    plain(&format!("{} [{model}] {label} ({time})", status_symbol(n)))
+    plain(&format!(
+        "{} [{model}] {} ({time})",
+        status_symbol(n),
+        label(n)
+    ))
+}
+
+/// 세션은 "폴더 · 제목", 서브에이전트는 "역할 — 설명".
+pub fn label(n: &Node) -> String {
+    let (parts, separator) = match n.kind {
+        NodeKind::Session => ([project_name(n), n.title.as_deref()], " · "),
+        NodeKind::Subagent => ([n.agent_type.as_deref(), n.description.as_deref()], " — "),
+    };
+    let parts: Vec<_> = parts.into_iter().flatten().collect();
+    parts.join(separator)
 }
 
 /// 이벤트 하나를 JSON 한 줄로. serde_json은 DEL과 C1 제어 문자를 그대로 두는데,

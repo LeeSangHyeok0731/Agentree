@@ -16,16 +16,18 @@ fn prints_version_and_exits() {
     }
 }
 
-/// 플러그인은 화면을 띄우기 전에 이 답으로 `--embed`를 쓸 수 있는지 확인한다.
+/// 플러그인은 화면을 띄우기 전에 이 답으로 `--embed`나 `--rows`를 쓸 수 있는지 확인한다.
 #[test]
-fn tells_the_embed_protocol_with_the_version() {
-    let out = Command::new(env!("CARGO_BIN_EXE_agentree"))
-        .args(["--embed", "--version"])
-        .output()
-        .unwrap();
-    assert!(out.status.success());
-    assert_eq!(
-        String::from_utf8(out.stdout).unwrap(),
-        concat!("agentree ", env!("CARGO_PKG_VERSION"), " embed 1\n")
-    );
+fn tells_the_plugin_protocol_with_the_version() {
+    for (flag, protocol) in [("--embed", "embed 1"), ("--rows", "rows 1")] {
+        let out = Command::new(env!("CARGO_BIN_EXE_agentree"))
+            .args([flag, "--version"])
+            .output()
+            .unwrap();
+        assert!(out.status.success());
+        assert_eq!(
+            String::from_utf8(out.stdout).unwrap(),
+            format!("agentree {} {protocol}\n", env!("CARGO_PKG_VERSION"))
+        );
+    }
 }
