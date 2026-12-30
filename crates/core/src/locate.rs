@@ -41,6 +41,24 @@ pub fn normalize_path(p: &str) -> String {
     }
 }
 
+/// Claude Code가 폴더 경로로 짓는 기록 폴더 이름. 영숫자가 아닌 글자는 모두 `-`가 되므로,
+/// 다른 폴더끼리(`a_b`와 `a-b`, 글자 수가 같은 한글 이름) 이름이 겹칠 수 있다.
+fn log_dir_name(path: &str) -> String {
+    path.encode_utf16()
+        .map(|u| match u8::try_from(u) {
+            Ok(b) if b.is_ascii_alphanumeric() => char::from(b),
+            _ => '-',
+        })
+        .collect()
+}
+
+/// `cwd`가 `target`(`target_key`의 값)과 다른 폴더인데 기록 폴더를 함께 쓰는지.
+/// 하위 폴더로 옮겨 간 세션처럼 cwd만 다르고 기록 폴더 이름이 겹치지 않으면 false.
+pub fn shares_log_dir(cwd: &str, target: &str) -> bool {
+    let cwd = normalize_path(cwd);
+    cwd != target && log_dir_name(&cwd) == log_dir_name(target)
+}
+
 /// 세션 기록에서 처음 나오는 cwd 값.
 pub fn session_cwd(jsonl: &Path) -> Option<String> {
     let file = File::open(jsonl).ok()?;
@@ -52,7 +70,8 @@ pub fn session_cwd(jsonl: &Path) -> Option<String> {
 }
 
 /// projects 루트 아래에서 cwd가 project_dir와 같은 기록 디렉터리를 찾는다.
-/// 디렉터리마다 cwd가 확인되는 첫 세션 파일 하나로 판단한다.
+/// 디렉터리마다 cwd가 확인되는 첫 세션 파일 하나로 판단하되, 그 파일이 기록 폴더를
+/// 함께 쓰는 다른 폴더의 것이면 다음 파일을 본다.
 pub fn find_log_dir(root: &Path, project_dir: &Path) -> Option<PathBuf> {
     let target = target_key(project_dir);
     let entries = std::fs::read_dir(root).ok()?;
@@ -67,7 +86,9 @@ pub fn find_log_dir(root: &Path, project_dir: &Path) -> Option<PathBuf> {
                 if normalize_path(&cwd) == target {
                     return Some(dir);
                 }
-                break;
+                if !shares_log_dir(&cwd, &target) {
+                    break;
+                }
             }
         }
     }
@@ -112,6 +133,28 @@ mod tests {
             Some(root.join("C--a-b"))
         );
         assert_eq!(find_log_dir(root, Path::new("C:\\zzz")), None);
+    }
+
+    #[test]
+    fn finds_a_log_dir_shared_with_another_folder() {
+        let tmp = tempfile::tempdir().unwrap();
+        let root = tmp.path();
+        let dir = root.join("C-----");
+        write_session(&dir, "s1.jsonl", "C:\\가나");
+        write_session(&dir, "s2.jsonl", "C:\\다라");
+        for project in ["C:\\가나", "C:\\다라"] {
+            assert_eq!(find_log_dir(root, Path::new(project)), Some(dir.clone()));
+        }
+        assert_eq!(find_log_dir(root, Path::new("C:\\마바")), None);
+    }
+
+    #[test]
+    fn only_folders_with_the_same_log_dir_name_share_it() {
+        let target = normalize_path("C:\\work\\a-b");
+        assert!(shares_log_dir("C:\\work\\a_b", &target));
+        assert!(!shares_log_dir("C:\\work\\a-b\\", &target));
+        assert!(!shares_log_dir("C:\\work\\a-b\\sub", &target));
+        assert!(!shares_log_dir("C:\\work\\abc", &target));
     }
 
     #[cfg(unix)]
