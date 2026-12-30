@@ -302,7 +302,7 @@ function conversationKey(e: KeyboardEvent): void {
   // 한글을 조합하는 중의 Enter와 Esc는 입력기가 쓴다
   if (e.isComposing) return;
   const typing = e.target === convSearchEl;
-  const pressed = shortcut(e.key);
+  const pressed = shortcut(e);
   const find = pressed === "f" && (e.ctrlKey || e.metaKey) && !e.altKey;
   if (!find && (e.ctrlKey || e.metaKey || e.altKey)) return;
   const searching = convSearchEl.value !== "";
@@ -557,7 +557,7 @@ function langKey(e: KeyboardEvent): void {
   // 목록을 연 키를 길게 눌러도 바로 고르거나 닫지 않는다
   const moves = e.key === "ArrowUp" || e.key === "ArrowDown";
   if (!e.repeat || moves) {
-    const code = langMenuKey(view, shortcut(e.key));
+    const code = langMenuKey(view, shortcut(e));
     if (code) void chooseLang(code);
     else draw();
     if (view.langMenu === null) document.getElementById(langBack)?.focus();
@@ -591,7 +591,7 @@ for (const type of ["keydown", "keyup", "mousemove", "mousedown"] as const) {
 
 window.addEventListener("keydown", (e) => {
   if (!ready) return;
-  const pressed = shortcut(e.key);
+  const pressed = shortcut(e);
   if (pip) {
     if (e.ctrlKey || e.metaKey || e.altKey) return;
     // 길게 눌러 반복되는 키로는 창을 거듭 바꾸지 않는다
