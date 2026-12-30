@@ -97,7 +97,7 @@ Start the Agentree app, then use the 📁 button at the top left of the window o
 | `q` | Quit |
 | `?` | Help: all keyboard shortcuts (in the desktop app you can also click **? Help** at the bottom left) |
 
-The keys work the same with Caps Lock on or while typing in Korean (Hangul) mode. In the terminal, though, the input method decides when a letter arrives, so in Hangul mode a key may respond late, and keys pressed in a row may be combined into one syllable and ignored. When Caps Lock is on, Agentree tells you with **Caps Lock on**. Terminals on Linux and macOS do not report its state, so there the TUI assumes it is on when a shortcut arrives as a capital letter.
+The keys work the same with Caps Lock on, and Agentree tells you with **Caps Lock on**. In Korean (Hangul) mode the desktop window works as usual, but letter shortcuts do nothing in the TUI. The TUI then shows **Korean input on · press Han/Eng** at the top right, so switch to English. In terminals that do not report the mode, it appears after you type a Korean letter. Terminals on Linux and macOS do not report the Caps Lock state, so there the TUI assumes it is on when a shortcut arrives as a capital letter.
 
 In the desktop window, click a line to select it and double-click to collapse or expand it. You can also change the view and the filter with the buttons in the header.
 
