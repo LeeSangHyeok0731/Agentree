@@ -114,7 +114,7 @@ Press `p`, or start with `agentree --projects`, to see the sessions of every fol
 
 ### Details panel and conversation
 
-The details panel for the selected node shows its model, status and time, along with the tokens and tools it used. Each item takes one line and is cut with `…` if it is too long (in the desktop app, hover over it to see all of it). Tools, MCP, skills and hooks are listed from most to least used, up to five lines each, and the rest are grouped as **Others: N**.
+In the TUI the details panel sits to the right of the tree, and moves below it when the window is narrow and tall. The details panel for the selected node shows its model, status and time, along with the tokens and tools it used. Each item takes one line and is cut with `…` if it is too long (in the desktop app, hover over it to see all of it). Tools, MCP, skills and hooks are listed from most to least used, up to five lines each, and the rest are grouped as **Others: N**.
 
 - **Tokens:** Input (excluding cache), output, cache read and cache write. If there are subagents, a **Total** that includes them all is shown next to **Own**
 - **Context:** The number of tokens the model read for its last response, which shows how much of the context the conversation currently takes up. After compaction it changes to the smaller value

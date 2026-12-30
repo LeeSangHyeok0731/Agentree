@@ -17,7 +17,7 @@ use agentree_core::i18n;
 use agentree_core::{Node, NodeKind};
 use chrono::{DateTime, Utc};
 use ratatui::Frame;
-use ratatui::layout::{Constraint, Layout};
+use ratatui::layout::{Constraint, Layout, Rect};
 use ratatui::style::{Color, Modifier, Style};
 use ratatui::text::{Line, Span};
 use ratatui::widgets::Paragraph;
@@ -33,6 +33,17 @@ use crate::app::{App, UpdateState};
 
 /// "최신 버전입니다" 같은 확인 결과를 보여주는 시간.
 const UPDATE_RESULT_FOR: std::time::Duration = std::time::Duration::from_secs(5);
+
+/// 상세를 트리 옆이 아니라 아래에 둘지. 좁고 긴 창(Claude Code 옆 패널 등)에서 둘 다 잘리지 않게 한다.
+/// 80칸부터는 옆에 두어도 읽을 만하므로, 80x24 같은 보통 터미널보다 높을 때만 쌓는다.
+fn stacked(body: Rect) -> bool {
+    let min_height = match body.width {
+        0..80 => 16,
+        80..100 => 28,
+        _ => return false,
+    };
+    body.height >= min_height
+}
 
 pub fn render(frame: &mut Frame, app: &App, now: DateTime<Utc>, instant: Instant) {
     let [header, body, footer] = Layout::vertical([
@@ -90,8 +101,11 @@ pub fn render(frame: &mut Frame, app: &App, now: DateTime<Utc>, instant: Instant
         frame.render_widget(Paragraph::new(conversation_help(c)).style(dim), footer);
         return;
     }
-    let [tree_area, detail_area] =
-        Layout::horizontal([Constraint::Percentage(60), Constraint::Percentage(40)]).areas(body);
+    let [tree_area, detail_area] = if stacked(body) {
+        Layout::vertical([Constraint::Percentage(50), Constraint::Percentage(50)]).areas(body)
+    } else {
+        Layout::horizontal([Constraint::Percentage(60), Constraint::Percentage(40)]).areas(body)
+    };
     render_tree(frame, app, now, instant, tree_area);
     render_detail(frame, app, now, detail_area);
 
