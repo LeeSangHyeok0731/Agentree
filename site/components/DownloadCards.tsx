@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import { formatBytes } from "../lib/format";
 import { detectPlatform, type Platform } from "../lib/platform";
 import { RELEASES_URL, cardFiles, debInstall, type Download, type LatestRelease } from "../lib/release";
+import { CopyLine } from "./CopyLine";
 import { rich } from "./rich";
 
 // 앱 안의 CLI를 PATH에 연결한다
@@ -21,28 +22,6 @@ function FileButton({ file, label }: { file: Download | null; label: string }) {
         </span>
       )}
     </a>
-  );
-}
-
-function CopyLine({ text }: { text: string }) {
-  const t = useTranslations("download");
-  const [copied, setCopied] = useState(false);
-  const copy = async () => {
-    try {
-      await navigator.clipboard.writeText(text);
-      setCopied(true);
-      setTimeout(() => setCopied(false), 1500);
-    } catch {
-      // 클립보드를 못 쓰는 브라우저에서는 직접 선택해 복사한다.
-    }
-  };
-  return (
-    <div className="copy-line">
-      <code>{text}</code>
-      <button type="button" onClick={copy}>
-        {t(copied ? "copied" : "copy")}
-      </button>
-    </div>
   );
 }
 
