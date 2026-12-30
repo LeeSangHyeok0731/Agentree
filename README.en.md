@@ -1,33 +1,18 @@
-<div align="center">
-
-<img src="site/app/logo.png" width="88" alt="">
-
 # Agentree
-
-See your Claude Code sessions and subagents as a live tree
-
-[![Release](https://img.shields.io/github/v/release/LeeSangHyeok0731/Agentree)](https://github.com/LeeSangHyeok0731/Agentree/releases/latest)
-[![CI](https://github.com/LeeSangHyeok0731/Agentree/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/LeeSangHyeok0731/Agentree/actions/workflows/ci.yml)
-[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
 [한국어](README.md) | English
 
-[Website](https://leesanghyeok0731.github.io/Agentree/en/) · [Download](https://github.com/LeeSangHyeok0731/Agentree/releases/latest) · [Report a problem](https://github.com/LeeSangHyeok0731/Agentree/issues)
+[![Release](https://img.shields.io/github/v/release/LeeSangHyeok0731/Agentree)](https://github.com/LeeSangHyeok0731/Agentree/releases/latest) [![CI](https://github.com/LeeSangHyeok0731/Agentree/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/LeeSangHyeok0731/Agentree/actions/workflows/ci.yml)
 
-<img src="docs/images/tree-en.png" width="49%" alt="Desktop window showing sessions and subagents as a tree"> <img src="docs/images/timeline-en.png" width="49%" alt="Timeline with bars for when each subagent was running">
+Agentree shows the subagents Claude Code starts as a live tree, including subagents started by other subagents. It runs in the terminal (TUI) or in a small desktop window. There is also an experimental plugin that opens it in a pane inside Claude Code.
 
-</div>
+<img src="docs/images/tree-en.png" width="400" alt="Tree view"> <img src="docs/images/timeline-en.png" width="400" alt="Timeline view">
 
-When Claude Code starts several subagents, it is hard to tell what is running. Agentree shows subagents as they start and finish, including the subagents that they start themselves. Use it in the **terminal (TUI)**, in a **desktop window**, or in a **pane inside Claude Code** (experimental).
+You can also check how many tokens a session used and what that would cost at API prices, or open a subagent to read its prompt and the tools it called. The interface is available in Korean, English, Japanese, Simplified Chinese, Spanish, French and German.
 
-- **Live tree:** See which model is doing what, and for how long. The timeline shows what ran at the same time.
-- **Tokens and cost:** See the tokens used and the context size for sessions and subagents, and the cost of each session at API prices.
-- **Conversations:** Read and search a subagent's prompt, answers, tool calls and results.
-- **Alerts:** Find out when a session starts waiting for your input (off by default).
-- **Several projects:** See every folder where Claude Code is open on one screen.
-- **7 languages:** 한국어, English, 日本語, 简体中文, Español, Français, Deutsch
+Overview and downloads: https://leesanghyeok0731.github.io/Agentree/en/
 
-> This is not an official tool made by Anthropic. It only reads the logs that Claude Code leaves on this computer (`~/.claude`) and never changes them, and it does not send your sessions anywhere. It uses the internet only to check for and download new versions, and to read PR titles with the GitHub CLI.
+> This is not an official Anthropic tool. It only reads the logs Claude Code leaves on your computer (`~/.claude`) and does not send your sessions anywhere. It goes online only to check for and download new versions, and to read PR titles through the GitHub CLI.
 
 ## Installation
 
@@ -40,12 +25,12 @@ Download the file for your OS from [Releases](https://github.com/LeeSangHyeok073
 | Linux (other distributions) | `Agentree_<version>_amd64.AppImage` | Make it executable with `chmod +x`, then run it (it contains only the app; for the CLI, use the archive below) |
 | CLI only | `agentree-<version>-x86_64-windows.zip` / `-x86_64-linux.tar.gz` | Extract it into a folder on your PATH |
 
-- After installing, **open a new terminal** to use the `agentree` command. For the terminal inside VS Code, restart VS Code.
+- After installing, open a new terminal to use the `agentree` command. For the terminal inside VS Code, restart VS Code.
 - Because the files are not code signed, SmartScreen may show an "Unknown publisher" warning the first time you run Agentree on Windows. Click **More info → Run anyway**.
 - To uninstall on Windows, use "Settings → Apps". The entry added to PATH is removed too.
 
 <details>
-<summary><b>macOS (experimental, up to 0.17.1)</b></summary>
+<summary>macOS (experimental, up to 0.17.1)</summary>
 
 From 0.18.0 on, no new macOS files are published for now. To use Agentree on a Mac, download `Agentree_0.17.1_universal.dmg` from [0.17.1](https://github.com/LeeSangHyeok0731/Agentree/releases/tag/v0.17.1), open it and drag Agentree to Applications. It works on macOS 12.3 or later, on both Apple Silicon and Intel. It has only been checked with automated tests and has not been tried on a real Mac.
 
@@ -61,12 +46,11 @@ If `agentree` is still blocked after you have opened the app, run `xattr -dr com
 
 ### Updates
 
-The app and the TUI check for a new version when they start and every 6 hours while they are open. To check right away, use the ⟳ button in the app or press `c` in the TUI.
+The app and the TUI check for a new version when they start and every 6 hours while they are open. To check right away, use the ⟳ button in the app or press `c` in the TUI. Set the environment variable `AGENTREE_NO_UPDATE=1` to turn the checks off.
 
-- **Desktop app:** Click **Update** at the top of the window. The app downloads and installs the new version, then restarts. The `agentree` command is updated too (except with the AppImage).
-- **TUI:** When the notice appears on the bottom line, press `u`. It switches to the new version after verifying its signature and starts again with the same arguments. If you used the Windows installer, the desktop app is updated too.
-- **If you installed the `.deb`,** the TUI only shows the notice. Update from the desktop app (it asks for an administrator password) or install the new `.deb`. Updating the `.deb` from the app has not been tested for real yet.
-- **To turn off update checks,** set the environment variable `AGENTREE_NO_UPDATE=1`.
+In the app, click **Update** at the top of the window and it installs the new version and restarts. Unless you use the AppImage, the `agentree` command is updated too.
+
+In the TUI, press `u` when the notice appears on the bottom line. It verifies the signature, switches to the new version and starts again. If you used the Windows installer, the app is updated along with it. A TUI installed from the `.deb` only shows the notice, so update from the app or install the new `.deb`. Updating the `.deb` from the app asks for an administrator password and has not been tested for real yet.
 
 ## Usage
 
@@ -137,38 +121,31 @@ Press `p`, or start with `agentree --projects`, to see the sessions of every fol
 
 ### Views
 
-- **Tree:** Shows sessions and subagents as an indented tree.
-- **Diagram:** Draws the session at the top with its subagents branching out below it. In this view `↑` `↓` move to the parent and the first child, `←` `→` move to the neighboring nodes at the same depth, and `Space` collapses and expands.
-- **Timeline:** For each session, the horizontal axis runs from when its first subagent started to when the last one finished, and a bar shows when each subagent was running. You can see how many ran at once and which ones took long.
-- **Summary:** Above the tree, shows the selected session's number of subagents, maximum running in parallel, nesting depth, counts by model and by status, and token totals.
+Press `v` to go through Tree, Diagram, Timeline and Summary.
+
+Diagram puts the session at the top with its subagents branching out below. Here `↑` `↓` move to the parent and the first child, `←` `→` move between nodes at the same depth, and `Space` collapses and expands.
+
+Timeline draws a bar for the time each subagent was running, which is handy for seeing how many ran at once and which ones took long. For each session the axis runs from when its first subagent started to when the last one finished.
+
+Summary sits above the tree and shows the selected session's number of subagents, the most that ran in parallel, nesting depth, counts by model and status, and token totals.
 
 ### Details panel and conversation
 
-Select a node and the details panel shows its model, status and time, along with the following.
+Select a node to see its model, status, time, tokens and context size, plus how often it used tools, MCP, skills and hooks. If it has subagents, you also get a token total that includes them. The context size is the number of tokens the model read for its last response.
 
-| Item | What it shows |
-|---|---|
-| Tokens | Input (excluding cache), output, cache read and cache write. If there are subagents, a **Total** that includes them all is shown too |
-| Context | How much of the context the conversation currently takes up (the tokens the model read for its last response) |
-| Cost | The tokens used in the session, converted to API prices (including subagents). **If you use a subscription, this is not money you are actually charged.** Claude Code records the value when a session ends, so a **+** is added while you continue the session, and nothing is shown if there is no record |
-| PR | PRs created or worked on in the session. Press `r` to expand or collapse the list. To see titles, install the [GitHub CLI](https://cli.github.com) (`gh`) and sign in |
-| Tools · MCP · Skills · Hooks | What was called and how many times, and for hooks how many failed or blocked |
+The cost is what the session's tokens would come to at API prices, subagents included. If you are on a subscription, you are not actually charged this. Claude Code writes the value down when a session ends, so it has a "+" while you continue the session and is missing if nothing was recorded.
 
-Click a line marked `↗` to open it in your browser. In the terminal, click while holding `Ctrl` (`Cmd` on macOS); the terminal must support links (OSC 8).
+PRs created or worked on in the session are listed too. To see their titles, install the [GitHub CLI](https://cli.github.com) (`gh`) and sign in. Click a line marked `↗` to open it in your browser. In the terminal, hold `Ctrl` (`Cmd` on macOS) while clicking; the terminal has to support links (OSC 8).
 
-Press `Enter` to read the node's conversation in order: the prompt it received, Claude's answers, tool calls and results, failed hooks, interruptions, and the points where the context was compacted. New content appears within 1 second. Only the beginning of a long tool result is shown. Press `/` (or `Ctrl+F` in the desktop app) to search, and `n` and `Shift+n` for the next and previous match.
+Press `Enter` to read a node's conversation: the prompt, the answers, and the tool calls with their results. New content keeps coming in while it is open. Long tool results are cut to the beginning. Search with `/` (or `Ctrl+F` in the desktop app), then use `n` and `Shift+n` for the next and previous match.
 
 ### Symbols and status
 
-| Symbol | Session | Subagent |
-|---|---|---|
-| `●` | Running | Running |
-| `◐` | Waiting for your next instruction or permission | |
-| `✓` | | Done |
-| `○` | Claude Code was closed | Stopped with Esc, or its session ended |
-| `?` | Unknown | Unknown because nothing was logged for a long time, or its parent was not found |
+`●` running, `◐` waiting for input, `✓` done, `○` ended, `?` unknown
 
-A session's status depends on whether its Claude Code process is actually alive. While a background subagent is running, a session waiting for instructions stays `●`. With older versions of Claude Code that do not provide this information, a session counts as `●` if its last log entry is less than 5 minutes old.
+A session's status depends on whether its Claude Code process is alive. It shows `◐` while waiting for your next instruction or permission, but if it is only waiting for instructions and a background subagent is still running, it stays `●`. Older versions of Claude Code do not record the process, so there a session counts as `●` if its last log entry is less than 5 minutes old.
+
+A subagent becomes `○` when it is stopped with Esc or its session ends. It shows `?` if nothing has been logged for over 30 minutes or its parent cannot be found.
 
 ### Alerts for sessions waiting for input
 
@@ -176,23 +153,27 @@ Press `n` (🔔 button in the desktop app) to be alerted when a session that was
 
 ### Display language
 
-Choose it with the 🌐 button or `g` in the desktop app, or with `g` in the TUI. Both share the setting; if the other one is already open, it changes the next time you start it. If you have never chosen a language, Agentree uses your computer's display language, or English if that is not supported.
+Press `g`, or use the 🌐 button in the desktop app. The app and the TUI share the setting; if the other one is already open, it changes the next time you start it. Until you choose a language, Agentree follows your computer's display language, or uses English if that is not supported.
 
-- **Another language just once:** `agentree --lang <code>`. The codes are `ko`, `en`, `ja`, `zh-CN`, `es`, `fr` and `de`.
-- **Where it is saved:** `%APPDATA%\Agentree\language` on Windows, `~/.config/Agentree/language` on Linux, `~/Library/Application Support/Agentree/language` on macOS. Delete the file to follow your computer's display language again.
+To use another language just once, run something like `agentree --lang en`. The codes are `ko`, `en`, `ja`, `zh-CN`, `es`, `fr` and `de`.
 
-Conversations, session titles, and tool and model names are not translated. The translations have not been reviewed by native speakers, so please report anything that sounds wrong in [Issues](https://github.com/LeeSangHyeok0731/Agentree/issues).
+The setting is saved in `%APPDATA%\Agentree\language` on Windows, `~/.config/Agentree/language` on Linux and `~/Library/Application Support/Agentree/language` on macOS.
+
+The translations have not been reviewed by native speakers. If something sounds wrong, please open an [issue](https://github.com/LeeSangHyeok0731/Agentree/issues).
 
 ## Troubleshooting
 
-- **`agentree: command not found`:** The terminal was opened before the installation. Open a new terminal. If the terminal is part of another program, such as VS Code, restart that program.
-- **It only says there are no sessions:** You are probably looking at a different folder. If you ran Claude Code in a subfolder, you have to choose that subfolder. Also, only running sessions are shown by default, so you can press `a` to see all of them.
-- **The desktop window cannot open a folder:** The reason is shown in red in the status bar at the bottom of the window.
-- **Letter shortcuts do nothing in the TUI:** Korean (Hangul) input is on. Press the `Han/Eng` key to switch to English. The desktop window works in either mode, and Caps Lock does not matter.
+If you get `agentree: command not found`, open a new terminal. Terminals that were open before the installation do not know the new PATH. For the terminal inside VS Code, restart VS Code.
+
+If it says there are no sessions, you are probably looking at a different folder. If you ran Claude Code in a subfolder, choose that subfolder. Only running sessions are shown by default, so also try pressing `a` to see past ones.
+
+If letter shortcuts do nothing in the TUI, check whether Korean (Hangul) input is on and switch to English with the `Han/Eng` key. The desktop window works either way.
+
+If the desktop window cannot open a folder, the reason is shown in red in the status bar at the bottom.
 
 ## Development
 
-See [CONTRIBUTING.en.md](CONTRIBUTING.en.md) for building, testing, the folder layout and releases. Please leave bugs and suggestions in [Issues](https://github.com/LeeSangHyeok0731/Agentree/issues).
+Building, testing and releasing are covered in [CONTRIBUTING.en.md](CONTRIBUTING.en.md). For bugs and suggestions, please use [Issues](https://github.com/LeeSangHyeok0731/Agentree/issues).
 
 ## License
 
