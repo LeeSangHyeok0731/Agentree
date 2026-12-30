@@ -73,6 +73,19 @@ agentree --version       # 버전 출력
 
 터미널을 둘로 나눠 한쪽에는 `claude`, 다른 쪽에는 `agentree`를 띄워 두면 서브에이전트가 생기고 끝나는 모습을 실시간으로 볼 수 있습니다.
 
+### Claude Code 안에서 (플러그인)
+
+Claude Code 옆 패널에 TUI를 그대로 띄웁니다. Agentree 0.18.0 이상을 설치한 뒤, Claude Code에서 플러그인을 한 번 설치하고 다시 켜세요.
+
+```
+/plugin install agentree --marketplace LeeSangHyeok0731/Agentree
+```
+
+- `/agentree`: 패널 열기 / 닫기. `/agentree full`은 창 전체로 엽니다.
+- 전체 화면 레이아웃(`/tui fullscreen`)에서 터미널 폭이 110칸 이상이면 옆에, 아니면 프롬프트 위에 열립니다.
+- 단축키는 TUI와 같습니다. `q`로 닫고, `Esc`로 프롬프트로 돌아갑니다. 대화에서 찾기를 끝낼 때는 `Enter`를 누른 뒤 `q`를 누르세요.
+- 업데이트(`u`, `c`)는 패널에서 되지 않습니다. 앱이나 터미널의 `agentree`에서 하세요.
+
 ### 데스크톱 창
 
 Agentree 앱을 실행한 뒤, 창 왼쪽 위의 📁 버튼이나 `o` 키로 Claude Code를 실행한 폴더를 고르세요. 마지막에 연 폴더는 기억해 두었다가 다음에 실행할 때 다시 엽니다. `t` 키(📌)를 누르면 제목 표시줄 없이 실행 상황만 보이는 작은 창(PiP)이 되어 항상 다른 창 위에 떠 있습니다. 끌어서 옮기고, 더블클릭이나 `t`, `Esc`로 돌아갑니다.
@@ -174,7 +187,7 @@ Rust(rustup이 `rust-toolchain.toml`의 버전을 알아서 설치합니다)와 
 | `testdata` | Rust와 TypeScript 양쪽에 있는 규칙이 같은지 맞춰 보는 예제. `crates/core/src/parity.rs`가 만듭니다 |
 | `scripts/macos` | macOS용 유니버설 CLI를 만드는 스크립트와, 만든 `.dmg`를 CI에서 설치해 확인하는 스크립트 |
 | `scripts/installer` | Windows 설치 프로그램이 고른 언어를 제대로 저장하는지 확인하는 테스트 |
-| `plugin` | Claude Code 플러그인(시제품). `/agentree`로 TUI를 옆 패널에 그대로 띄웁니다 |
+| `plugin` | Claude Code 플러그인. `/agentree`로 TUI를 옆 패널에 그대로 띄웁니다 |
 | `plugin-light` | 같은 플러그인의 가벼운 버전. 트리만 간단히 보여줍니다 |
 | `scripts/dev` | 개발 실행 명령(`./dev`) |
 | `scripts/clean-target` | 버전이 바뀌면 `target`에 남은 이전 빌드 결과물을 지우는 스크립트. 앱 버전이 바뀌면 우리 크레이트만, Rust 버전이 바뀌면 설치 파일(`release/bundle`)과 개발 로그를 뺀 전부를 지웁니다. Claude Code를 시작할 때 자동으로 돌고(`.claude/settings.json`), `node scripts/clean-target`으로 직접 돌릴 수도 있습니다 |

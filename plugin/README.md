@@ -1,4 +1,4 @@
-# Agentree 플러그인 (시제품)
+# Agentree 플러그인
 
 Claude Code 안에서 `/agentree`로 Agentree TUI를 옆 패널에 띄웁니다. 화면과 조작은 모두 `agentree --embed`가 맡고, 플러그인은 화면과 키만 전달합니다.
 
