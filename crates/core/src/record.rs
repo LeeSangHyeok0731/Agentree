@@ -25,6 +25,8 @@ pub struct LineFacts {
     pub model: Option<String>,
     pub message_id: Option<String>,
     pub ai_title: Option<String>,
+    /// 사용자가 직접 지은 세션 이름. 빈 문자열일 수 있다.
+    pub custom_title: Option<String>,
     pub user_text: Option<String>,
     pub agent_calls: Vec<String>,
     pub tool_results: Vec<String>,
@@ -75,6 +77,7 @@ impl Part {
                 | "timestamp"
                 | "cwd"
                 | "aiTitle"
+                | "customTitle"
                 | "prUrl"
                 | "totalCostUSD"
                 | "hasUnknownModelCost",
@@ -192,6 +195,7 @@ fn facts(v: &Value) -> Option<LineFacts> {
     };
     match v.get("type").and_then(Value::as_str) {
         Some("ai-title") => f.ai_title = str_field(v, "aiTitle"),
+        Some("custom-title") => f.custom_title = str_field(v, "customTitle"),
         Some("assistant") => parse_assistant(v, &mut f),
         Some("user") => parse_user(v, &mut f),
         Some("attachment") => parse_hook(v, &mut f),
@@ -473,6 +477,14 @@ mod tests {
         .unwrap();
         assert_eq!(f.tool_results, vec!["toolu_A".to_string()]);
         assert_eq!(f.user_text, None);
+    }
+
+    #[test]
+    fn custom_title_line() {
+        let f = parse_line(r#"{"type":"custom-title","customTitle":"내 이름","sessionId":"s"}"#)
+            .unwrap();
+        assert_eq!(f.custom_title.as_deref(), Some("내 이름"));
+        assert_eq!(f.ai_title, None);
     }
 
     #[test]
