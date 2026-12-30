@@ -18,6 +18,8 @@ pub struct Transcript {
     pub cwd: Option<String>,
     pub model_history: Vec<String>,
     pub ai_title: Option<String>,
+    /// 사용자가 직접 지은 세션 이름
+    pub custom_title: Option<String>,
     pub first_prompt: Option<String>,
     pub started_at: Option<DateTime<Utc>>,
     pub last_active_at: Option<DateTime<Utc>>,
@@ -85,6 +87,10 @@ impl Transcript {
         {
             self.ai_title = Some(title);
         }
+        if let Some(title) = f.custom_title {
+            // 빈 이름은 지은 이름을 지운 것으로 본다
+            self.custom_title = Some(title).filter(|t| !t.trim().is_empty());
+        }
         if self.first_prompt.is_none()
             && let Some(text) = f.user_text
         {
@@ -134,11 +140,14 @@ impl Transcript {
     }
 
     pub fn title(&self) -> Option<String> {
-        self.ai_title.clone().or_else(|| {
-            self.first_prompt
-                .as_deref()
-                .map(|p| truncate_first_line(p, TITLE_MAX_CHARS))
-        })
+        self.custom_title
+            .clone()
+            .or_else(|| self.ai_title.clone())
+            .or_else(|| {
+                self.first_prompt
+                    .as_deref()
+                    .map(|p| truncate_first_line(p, TITLE_MAX_CHARS))
+            })
     }
 }
 
@@ -344,6 +353,25 @@ mod tests {
         );
         assert_eq!(title(paste).as_deref(), Some("로그"));
         assert_eq!(title("<command-name>/clear</command-name>"), None);
+    }
+
+    #[test]
+    fn custom_title_wins_until_cleared() {
+        let custom = |s: &str| LineFacts {
+            custom_title: Some(s.into()),
+            ..Default::default()
+        };
+        let ai = |s: &str| LineFacts {
+            ai_title: Some(s.into()),
+            ..Default::default()
+        };
+        let mut t = Transcript::default();
+        t.apply(custom("내 이름"));
+        // 나중에 AI 제목이 다시 적혀도 직접 지은 이름을 쓴다
+        t.apply(ai("AI 제목"));
+        assert_eq!(t.title().as_deref(), Some("내 이름"));
+        t.apply(custom(" "));
+        assert_eq!(t.title().as_deref(), Some("AI 제목"));
     }
 
     #[test]
