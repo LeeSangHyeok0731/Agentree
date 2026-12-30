@@ -150,6 +150,45 @@ fn caps_from_key(k: KeyEvent, typing: bool) -> Option<bool> {
     }
 }
 
+/// 화면을 그리고 키를 받는 곳. 터미널이거나, 화면을 대신 그려 주는 다른 프로그램(`--embed`)이다.
+pub trait Screen {
+    fn draw(&mut self, app: &App) -> io::Result<()>;
+    /// `wait`까지 키를 기다린다. 더 받을 곳이 없으면 `Input::Closed`.
+    fn read(&mut self, wait: Duration) -> io::Result<Input>;
+    /// 입력 대기 알림음
+    fn bell(&mut self) -> io::Result<()>;
+}
+
+pub enum Input {
+    Key(KeyEvent),
+    /// 키 없이 다시 그릴 때가 됐다
+    Idle,
+    /// 상대가 끝나 더 받을 키가 없다
+    Closed,
+}
+
+impl Screen for DefaultTerminal {
+    fn draw(&mut self, app: &App) -> io::Result<()> {
+        self.draw(|f| ui::render(f, app, Utc::now(), Instant::now()))?;
+        Ok(())
+    }
+
+    fn read(&mut self, wait: Duration) -> io::Result<Input> {
+        if event::poll(wait)?
+            && let TermEvent::Key(k) = event::read()?
+        {
+            return Ok(Input::Key(k));
+        }
+        Ok(Input::Idle)
+    }
+
+    fn bell(&mut self) -> io::Result<()> {
+        let mut out = io::stdout();
+        out.write_all(b"\x07")?;
+        out.flush()
+    }
+}
+
 /// 터미널을 전체 화면 모드로 바꾸고 종료할 때까지 그린다. 끝나면 항상 원래대로 돌려놓는다.
 pub fn run(
     app: &mut App,
@@ -162,8 +201,9 @@ pub fn run(
     result
 }
 
-fn event_loop(
-    terminal: &mut DefaultTerminal,
+/// 종료할 때까지 화면을 그리고 키와 기록 변경을 반영한다.
+pub fn event_loop(
+    screen: &mut impl Screen,
     app: &mut App,
     mut source: (Watcher, Receiver<Event>),
     updater: Option<&Updater>,
@@ -172,13 +212,11 @@ fn event_loop(
     let mut last_read = Instant::now();
     let (titles_tx, titles_rx) = mpsc::channel();
     while !app.quit {
-        terminal.draw(|f| ui::render(f, app, Utc::now(), Instant::now()))?;
-        let pressed = if event::poll(POLL)?
-            && let TermEvent::Key(k) = event::read()?
-        {
-            Some(k)
-        } else {
-            None
+        screen.draw(app)?;
+        let pressed = match screen.read(POLL)? {
+            Input::Key(k) => Some(k),
+            Input::Idle => None,
+            Input::Closed => return Ok(()),
         };
         check_caps_lock(app, pressed);
         if let Some(k) = pressed
@@ -232,9 +270,7 @@ fn event_loop(
             app.apply(&ev, Instant::now());
         }
         if std::mem::take(&mut app.bell_request) {
-            let mut out = io::stdout();
-            out.write_all(b"\x07")?;
-            out.flush()?;
+            screen.bell()?;
         }
         match updater {
             Some(u) => {
