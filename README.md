@@ -173,6 +173,8 @@ Rust(rustup이 `rust-toolchain.toml`의 버전을 알아서 설치합니다)와 
 | `testdata` | Rust와 TypeScript 양쪽에 있는 규칙이 같은지 맞춰 보는 예제. `crates/core/src/parity.rs`가 만듭니다 |
 | `scripts/macos` | macOS용 유니버설 CLI를 만드는 스크립트와, 만든 `.dmg`를 CI에서 설치해 확인하는 스크립트 |
 | `scripts/installer` | Windows 설치 프로그램이 고른 언어를 제대로 저장하는지 확인하는 테스트 |
+| `plugin` | Claude Code 플러그인(시제품). `/agentree`로 TUI를 옆 패널에 그대로 띄웁니다 |
+| `plugin-light` | 같은 플러그인의 가벼운 버전. 트리만 간단히 보여줍니다 |
 | `scripts/dev` | 개발 실행 명령(`./dev`) |
 | `scripts/clean-target` | 버전이 바뀌면 `target`에 남은 이전 빌드 결과물을 지우는 스크립트. 앱 버전이 바뀌면 우리 크레이트만, Rust 버전이 바뀌면 설치 파일(`release/bundle`)과 개발 로그를 뺀 전부를 지웁니다. Claude Code를 시작할 때 자동으로 돌고(`.claude/settings.json`), `node scripts/clean-target`으로 직접 돌릴 수도 있습니다 |
 
@@ -183,6 +185,8 @@ Rust(rustup이 `rust-toolchain.toml`의 버전을 알아서 설치합니다)와 
 ./dev --tui                                # TUI (인자는 -- 뒤에: ./dev --tui -- --all)
 ./dev --app                                # 데스크톱 앱
 ./dev --website --tui --app                # 모두 함께
+./dev --plugin-tui                         # Claude Code 플러그인 (TUI 그대로)
+./dev --plugin-light                       # Claude Code 플러그인 (트리만 간단히)
 ```
 
 `--tui`와 함께 띄우면 TUI가 화면을 다 쓰므로, 나머지의 출력은 `target/dev/*.log`에 남고 TUI를 끝내면 같이 끝납니다.
