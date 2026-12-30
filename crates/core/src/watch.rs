@@ -80,8 +80,9 @@ pub fn start_with_root(
     fs.watch(log_dir.as_deref().unwrap_or(root), RecursiveMode::Recursive)?;
     let fs = Arc::new(Mutex::new(fs));
 
+    let target = locate::target_key(&project_dir);
     let store = log_dir.map(|dir| {
-        let mut s = Store::new(dir);
+        let mut s = Store::for_project(dir, &target);
         s.scan();
         s
     });
@@ -94,7 +95,7 @@ pub fn start_with_root(
     let ctx = Context {
         root: root.clone(),
         project_dir: project_dir.clone(),
-        target: locate::target_key(&project_dir),
+        target,
     };
     let initial = snapshot.clone();
     let weak = Arc::downgrade(&fs);
@@ -202,7 +203,7 @@ fn process_batch(
         if store.is_none()
             && let Some(dir) = locate::find_log_dir(&ctx.root, &ctx.project_dir)
         {
-            *store = Some(Store::new(dir));
+            *store = Some(Store::for_project(dir, &ctx.target));
         }
         if let Some(s) = store.as_mut() {
             s.scan();
@@ -214,7 +215,7 @@ fn process_batch(
     for path in paths {
         // 기록 디렉터리가 새로 생기면(inotify는 그 안의 첫 파일 이벤트를 놓칠 수 있다) 직접 들여다본다
         if store.is_none() && path.is_dir() && dir_has_matching_session(&path, &ctx.target) {
-            let mut s = Store::new(path.clone());
+            let mut s = Store::for_project(path.clone(), &ctx.target);
             s.scan();
             *store = Some(s);
             changed = true;
@@ -224,7 +225,7 @@ fn process_batch(
             && is_matching_session(&path, &ctx.target)
             && let Some(dir) = path.parent()
         {
-            let mut s = Store::new(dir.to_path_buf());
+            let mut s = Store::for_project(dir.to_path_buf(), &ctx.target);
             s.scan();
             *store = Some(s);
             changed = true;
@@ -315,6 +316,44 @@ mod tests {
         assert!(process_batch(&mut store, Vec::new(), true, &ctx));
         let after = build(store.as_ref().unwrap(), Utc::now());
         assert_eq!(after.sessions[0].children.len(), 1);
+    }
+
+    #[test]
+    fn folders_sharing_a_log_dir_show_only_their_own_sessions() {
+        let fx = Fixture::new();
+        let (one, two) = (fx.root.join("a_b"), fx.root.join("a-b"));
+        for (sid, dir) in [("s1", &one), ("s2", &two)] {
+            let cwd = dir.to_string_lossy();
+            let call = format!("t-{sid}");
+            let agent = format!("a-{sid}");
+            fx.append_session(
+                sid,
+                &[assistant(&cwd, 0, "claude-opus-5-5", "m", Some(&call))],
+            );
+            fx.append_subagent(
+                sid,
+                &agent,
+                &[assistant(&cwd, 1, "claude-haiku-5-5", "m", None)],
+            );
+            fx.write_meta(sid, &agent, &meta(&call, None, false, false));
+        }
+        fx.append_session("unknown", &[ai_title("아직 폴더를 모름")]);
+        for (sid, dir) in [("s1", &one), ("s2", &two)] {
+            let (_watcher, snap, _rx) = start_with_root(&fx.root, dir).unwrap();
+            let ids: Vec<&str> = snap.sessions.iter().map(|s| s.id.as_str()).collect();
+            assert_eq!(ids, [sid]);
+            assert_eq!(snap.sessions[0].children.len(), 1);
+        }
+    }
+
+    #[test]
+    fn a_session_that_moved_to_a_subfolder_is_still_shown() {
+        let fx = Fixture::new();
+        fx.append_session("s1", &[user_text(&fx.cwd(), 0, "hi")]);
+        let sub = fx.project.join("sub");
+        fx.append_session("s2", &[user_text(&sub.to_string_lossy(), 1, "hi")]);
+        let (_watcher, snap, _rx) = start_with_root(&fx.root, &fx.project).unwrap();
+        assert_eq!(snap.sessions.len(), 2);
     }
 
     #[test]

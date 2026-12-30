@@ -4,6 +4,7 @@ use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::thread;
 
+use crate::locate;
 use crate::meta::SubagentMeta;
 use crate::record::parse_line;
 use crate::tail::{Chunk, Tail};
@@ -116,6 +117,8 @@ pub struct SubagentState {
 #[derive(Debug)]
 pub struct Store {
     log_dir: PathBuf,
+    /// 보여줄 폴더(`locate::target_key`의 값). None이면 기록 디렉터리의 세션을 모두 보여준다.
+    target: Option<String>,
     pub sessions: BTreeMap<String, LogState>,
     pub subagents: BTreeMap<String, SubagentState>,
     pub warnings: usize,
@@ -125,10 +128,32 @@ impl Store {
     pub fn new(log_dir: PathBuf) -> Self {
         Store {
             log_dir,
+            target: None,
             sessions: BTreeMap::new(),
             subagents: BTreeMap::new(),
             warnings: 0,
         }
+    }
+
+    /// `target` 폴더의 세션만 보여주는 저장소.
+    pub fn for_project(log_dir: PathBuf, target: &str) -> Self {
+        Store {
+            target: Some(target.to_owned()),
+            ..Store::new(log_dir)
+        }
+    }
+
+    /// 보여줄 세션. 기록 디렉터리를 함께 쓰는 다른 폴더의 세션은 뺀다.
+    /// 그런 폴더가 있으면, 어느 폴더의 것인지 아직 모르는 세션도 알 때까지 뺀다.
+    pub fn shown_sessions(&self) -> impl Iterator<Item = (&String, &LogState)> {
+        let foreign = |log: &LogState| match (&self.target, &log.transcript.cwd) {
+            (Some(target), Some(cwd)) => locate::shares_log_dir(cwd, target),
+            _ => false,
+        };
+        let shared = self.sessions.values().any(foreign);
+        self.sessions
+            .iter()
+            .filter(move |(_, log)| !shared || (log.transcript.cwd.is_some() && !foreign(log)))
     }
 
     pub fn log_dir(&self) -> &Path {

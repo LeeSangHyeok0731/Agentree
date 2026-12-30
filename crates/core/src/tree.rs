@@ -70,8 +70,7 @@ pub fn build_with_live(store: &Store, now: DateTime<Utc>, live: Option<&Live>) -
     };
     let mut placed: HashSet<String> = HashSet::new();
     let mut sessions: Vec<Node> = store
-        .sessions
-        .iter()
+        .shown_sessions()
         .map(|(sid, log)| {
             let mut node = session_node(sid, &log.transcript, now, live);
             node.children = build_subtree(&ctx, sid, &mut placed);
