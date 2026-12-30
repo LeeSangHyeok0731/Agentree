@@ -43,7 +43,7 @@ pub fn normalize_path(p: &str) -> String {
 
 /// Claude Code가 폴더 경로로 짓는 기록 폴더 이름. 영숫자가 아닌 글자는 모두 `-`가 되므로,
 /// 다른 폴더끼리(`a_b`와 `a-b`, 글자 수가 같은 한글 이름) 이름이 겹칠 수 있다.
-fn log_dir_name(path: &str) -> String {
+pub(crate) fn log_dir_name(path: &str) -> String {
     path.encode_utf16()
         .map(|u| match u8::try_from(u) {
             Ok(b) if b.is_ascii_alphanumeric() => char::from(b),
@@ -71,11 +71,17 @@ pub fn session_cwd(jsonl: &Path) -> Option<String> {
 
 /// projects 루트 아래에서 cwd가 project_dir와 같은 기록 디렉터리를 찾는다.
 /// 디렉터리마다 cwd가 확인되는 첫 세션 파일 하나로 판단하되, 그 파일이 기록 폴더를
-/// 함께 쓰는 다른 폴더의 것이면 다음 파일을 본다.
+/// 함께 쓰는 다른 폴더의 것이거나, 디렉터리 이름이 project_dir의 것이면(하위 폴더로 옮겨 간
+/// 세션이 먼저 읽힘) 다음 파일을 본다.
 pub fn find_log_dir(root: &Path, project_dir: &Path) -> Option<PathBuf> {
     let target = target_key(project_dir);
+    let name = log_dir_name(&target);
     let entries = std::fs::read_dir(root).ok()?;
     for dir in entries.flatten().map(|e| e.path()).filter(|p| p.is_dir()) {
+        // target은 Windows에서 소문자다
+        let named = dir
+            .file_name()
+            .is_some_and(|n| n.eq_ignore_ascii_case(&name));
         let Ok(files) = std::fs::read_dir(&dir) else {
             continue;
         };
@@ -86,7 +92,7 @@ pub fn find_log_dir(root: &Path, project_dir: &Path) -> Option<PathBuf> {
                 if normalize_path(&cwd) == target {
                     return Some(dir);
                 }
-                if !shares_log_dir(&cwd, &target) {
+                if !named && !shares_log_dir(&cwd, &target) {
                     break;
                 }
             }
