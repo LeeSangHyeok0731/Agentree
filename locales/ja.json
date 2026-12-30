@@ -147,7 +147,7 @@
   "update.installing_app": "インストール中… 完了すると再起動します",
   "update.manual": "新バージョン v{version} · Releases から入手してください",
   "update.in_app": "新バージョン v{version} · デスクトップアプリで更新してください",
-  "update.installing": "v{version} をダウンロード中…",
+  "update.installing": "v{version} に更新中…",
   "update.failed_key": "更新失敗: {reason} · u 再試行",
   "update.failed": "更新失敗: {reason}",
   "update.retry": "再試行",

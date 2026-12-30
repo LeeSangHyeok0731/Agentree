@@ -147,7 +147,7 @@
   "update.installing_app": "Installation… L’app redémarrera ensuite",
   "update.manual": "Nouvelle version v{version} · à installer via Releases",
   "update.in_app": "Nouvelle version v{version} · via l’app de bureau",
-  "update.installing": "Téléchargement de v{version}…",
+  "update.installing": "Mise à jour vers v{version}…",
   "update.failed_key": "Échec de la mise à jour : {reason} · u réessayer",
   "update.failed": "Échec de la mise à jour : {reason}",
   "update.retry": "Réessayer",

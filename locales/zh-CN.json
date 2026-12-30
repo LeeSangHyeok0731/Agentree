@@ -147,7 +147,7 @@
   "update.installing_app": "正在安装… 完成后会重新启动",
   "update.manual": "新版本 v{version} · 请从 Releases 下载安装",
   "update.in_app": "新版本 v{version} · 请在桌面应用中更新",
-  "update.installing": "正在下载 v{version}…",
+  "update.installing": "正在更新到 v{version}…",
   "update.failed_key": "更新失败：{reason} · u 重试",
   "update.failed": "更新失败：{reason}",
   "update.retry": "重试",
