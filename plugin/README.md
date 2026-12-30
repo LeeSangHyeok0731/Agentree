@@ -11,10 +11,6 @@ Claude Code 안에서 `/agentree`로 Agentree TUI를 옆 패널에 띄웁니다.
 
 ## 개발
 
-```powershell
-cargo build --release -p agentree-tui
-$env:AGENTREE_BIN = "$PWD\target\release\agentree.exe"
-claude --plugin-dir plugin
-```
+저장소 폴더에서 `./dev --plugin-tui`(PowerShell은 `.\dev --plugin-tui`)를 실행하면 `agentree`를 빌드하고 이 플러그인으로 Claude Code를 엽니다. 가벼운 버전은 `--plugin-light`입니다.
 
 `claude plugin validate plugin`과 `claude plugin test plugin`으로 확인합니다.
