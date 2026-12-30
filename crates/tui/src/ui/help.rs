@@ -24,6 +24,7 @@ pub(super) const SECTIONS: &[Section] = &[
             ("↑ ↓ (k j)", "help.move"),
             ("← → (h l)", "help.fold"),
             ("Enter", "help.open"),
+            ("Tab", "help.detail"),
             ("a", "help.active"),
             ("v", "help.view"),
             ("p", "help.projects"),

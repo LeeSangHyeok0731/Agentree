@@ -111,6 +111,7 @@
   "help.move": "Nach oben oder unten gehen.",
   "help.fold": "Subagents ein- oder ausklappen.",
   "help.open": "Gespräch der gewählten Sitzung oder des Subagents anzeigen.",
+  "help.detail": "Zum Detailbereich wechseln und mit ↑ ↓ scrollen. Erneut drücken, um zur Liste zurückzukehren.",
   "help.active": "Zwischen nur laufenden und allen Sitzungen wechseln.",
   "help.view": "Ansicht wechseln: Baum, Diagramm, Zeitleiste, Übersicht.",
   "help.folder": "Ordner wählen, dessen Sitzungen angezeigt werden.",

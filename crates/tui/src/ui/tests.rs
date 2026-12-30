@@ -340,6 +340,36 @@ fn detail_goes_below_the_tree_in_narrow_tall_windows() {
 }
 
 #[test]
+fn tab_scrolls_the_detail_and_comes_back() {
+    let mut app = sample(0);
+    // 상세의 마지막 줄까지 한 번에 보이지 않는 높이
+    let last = "SessionStart";
+    let hooks = &mut app.snapshot.sessions[0].activity.hooks;
+    hooks.insert(last.into(), agentree_core::model::HookCount::default());
+    app.snapshot.sessions[0].tokens.output = 5_500;
+    let text = |app: &App| draw(app, 70, 12).join("\n");
+    assert!(text(&app).contains(" Tab 8/") && !text(&app).contains(last));
+
+    app.handle_key(Key::SwitchPane);
+    let node = app.selected_node().unwrap().id.clone();
+    app.handle_key(Key::End);
+    assert!(text(&app).contains(last) && text(&app).contains("↑ ↓"));
+    app.handle_key(Key::Up);
+    assert!(!text(&app).contains(last));
+    assert_eq!(app.selected_node().unwrap().id, node);
+
+    // q는 끝내지 않고 목록으로 돌아간다. 다른 노드를 고르면 맨 위부터 보인다.
+    app.handle_key(Key::Quit);
+    assert!(!app.quit);
+    app.handle_key(Key::Down);
+    assert_ne!(app.selected_node().unwrap().id, node);
+    text(&app);
+    assert_eq!(app.detail.scroll.get(), 0);
+    app.handle_key(Key::Quit);
+    assert!(app.quit);
+}
+
+#[test]
 fn conversation_error_and_ctrl_c() {
     let mut app = sample(0);
     app.show_conversation("x".into(), Err("기록 파일을 찾지 못했습니다.".into()));

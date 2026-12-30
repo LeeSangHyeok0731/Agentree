@@ -69,6 +69,7 @@ pub fn map_key(k: KeyEvent) -> Option<Key> {
         KeyCode::PageDown => Some(Key::PageDown),
         KeyCode::Home => Some(Key::Home),
         KeyCode::End => Some(Key::End),
+        KeyCode::Tab | KeyCode::BackTab => Some(Key::SwitchPane),
         KeyCode::Char(' ') => Some(Key::Fold),
         KeyCode::Char('a') => Some(Key::ToggleActive),
         KeyCode::Char('n') if k.modifiers.contains(KeyModifiers::SHIFT) => Some(Key::SearchPrev),

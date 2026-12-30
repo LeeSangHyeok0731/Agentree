@@ -58,18 +58,39 @@ fn number_width(room: usize, columns: usize, longest: usize) -> usize {
 }
 
 pub(super) fn render_detail(frame: &mut Frame, app: &App, now: DateTime<Utc>, area: Rect) {
-    let block = Block::bordered().title(format!(" {} ", i18n::text("detail.heading")));
+    let mut block = Block::bordered().title(format!(" {} ", i18n::text("detail.heading")));
+    if app.detail.focused {
+        block = block.border_style(Style::new().fg(Color::Cyan));
+    }
     match app.selected_node() {
         Some(n) => {
             let inner = block.inner(area);
             let (lines, pr_rows) =
                 detail_lines(n, app.prs_open(n), &app.pr_titles, now, inner.width.into());
-            let text = Paragraph::new(squeeze(lines, inner.height.into()));
+            let height = usize::from(inner.height);
+            let lines = squeeze(lines, height);
+            let (total, max) = (lines.len(), lines.len().saturating_sub(height));
+            let pane = &app.detail;
+            if *pane.node.borrow() != n.id {
+                pane.node.replace(n.id.clone());
+                pane.scroll.set(0);
+            }
+            let top = pane.scroll.get().min(max);
+            pane.scroll.set(top);
+            pane.page.set(height);
+            if max > 0 {
+                // 아래가 잘렸다는 것과 볼 방법을 알린다
+                let key = if pane.focused { "↑ ↓" } else { "Tab" };
+                let pos = format!(" {key} {}/{total} ", top + height);
+                block = block.title_bottom(Line::from(pos).right_aligned());
+            }
+            let shown: Vec<Line> = lines.into_iter().skip(top).take(height).collect();
+            let text = Paragraph::new(shown);
             frame.render_widget(text.block(block), area);
             let label_w = (label_width(i18n::current()) + LABEL_GAP) as u16;
             // PR 위로는 빈 줄이 없어서 squeeze를 거쳐도 줄 번호가 그대로다
             for (i, mut row) in inner.rows().enumerate() {
-                if let Some((_, url)) = pr_rows.iter().find(|(line, _)| *line == i) {
+                if let Some((_, url)) = pr_rows.iter().find(|(line, _)| *line == top + i) {
                     let label = label_w.min(row.width);
                     row.x += label;
                     row.width -= label;
