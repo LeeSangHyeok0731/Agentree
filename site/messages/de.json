@@ -146,10 +146,10 @@
   },
   "plugin": {
     "title": "Plugin für Claude Code (experimentell)",
-    "intro": "Dieselbe Ansicht direkt in Claude Code, ohne das Terminal zu teilen. Agentree 0.18.0 oder neuer muss <download>installiert</download> sein.",
+    "intro": "Dieselbe Ansicht direkt in Claude Code, ohne das Terminal zu teilen. Unter Windows müssen Sie Agentree nicht vorher installieren. Unter Linux <download>installieren</download> Sie zuerst 0.18.0 oder neuer.",
     "install": "Geben Sie den Befehl unten einmal in Claude Code ein.",
-    "restart": "Starten Sie Claude Code neu.",
     "open": "Öffnen Sie den Bereich mit dem Befehl unten. Erneut eingegeben, schließt er ihn. <code>/agentree full</code> nutzt das ganze Fenster.",
+    "setup": "Fehlt Agentree, zeigt der Bereich unter Windows die Schaltfläche <b>Install</b>. Sie installiert die Desktop-App und den Befehl <code>agentree</code> und öffnet die Ansicht sofort.",
     "keys": {
       "move": "Bewegen",
       "talk": "Gespräch öffnen",
@@ -160,7 +160,7 @@
     },
     "focus": "Klicken Sie nach der Rückkehr zum Prompt in den Bereich, um ihn wieder zu steuern. Buchstabentasten funktionieren nicht, solange der koreanische Eingabemodus aktiv ist.",
     "above": "Öffnet sich der Bereich über dem Prompt statt daneben, führen Sie <code>/tui fullscreen</code> aus, machen Sie das Terminal mindestens 110 Spalten breit und öffnen Sie ihn erneut.",
-    "note": "Die Funktion ist experimentell, Probleme sind möglich. Die eigenen Meldungen des Plugins gibt es vorerst nur auf Koreanisch."
+    "note": "Die Funktion ist experimentell, Probleme sind möglich. Wird <code>/agentree</code> nicht gefunden, führen Sie <code>/reload-plugins</code> aus."
   },
   "play": {
     "title": "Selbst ausprobieren",

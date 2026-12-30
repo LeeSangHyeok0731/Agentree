@@ -146,10 +146,10 @@
   },
   "plugin": {
     "title": "Claude Code 플러그인 (실험적)",
-    "intro": "터미널을 나누지 않고 Claude Code 안에서 같은 화면을 봅니다. Agentree 0.18.0 이상이 <download>설치</download>되어 있어야 합니다.",
+    "intro": "터미널을 나누지 않고 Claude Code 안에서 같은 화면을 봅니다. Windows에서는 Agentree를 미리 설치하지 않아도 됩니다. Linux에서는 0.18.0 이상을 먼저 <download>설치</download>하세요.",
     "install": "Claude Code에 아래 명령을 한 번 입력합니다.",
-    "restart": "Claude Code를 다시 켭니다.",
     "open": "아래 명령으로 패널을 엽니다. 다시 입력하면 닫힙니다. <code>/agentree full</code>은 창 전체로 엽니다.",
+    "setup": "Agentree가 없으면 Windows에서는 패널에 <b>설치</b> 단추가 나옵니다. 누르면 데스크톱 앱과 <code>agentree</code> 명령을 함께 설치하고 바로 엽니다.",
     "keys": {
       "move": "이동",
       "talk": "대화 보기",
@@ -160,7 +160,7 @@
     },
     "focus": "프롬프트로 나온 뒤 패널을 클릭하면 다시 조작할 수 있습니다. 글자 키는 한글 입력 상태에서 먹지 않습니다.",
     "above": "패널이 옆이 아니라 프롬프트 위에 열리면 <code>/tui fullscreen</code>을 실행하고 터미널 폭을 110칸 이상으로 넓힌 뒤 다시 여세요.",
-    "note": "실험적 기능이라 문제가 있을 수 있습니다. 플러그인의 안내 문구는 아직 한국어뿐입니다."
+    "note": "실험적 기능이라 문제가 있을 수 있습니다. <code>/agentree</code>가 없다고 나오면 <code>/reload-plugins</code>를 실행하세요."
   },
   "play": {
     "title": "직접 해 보기",
