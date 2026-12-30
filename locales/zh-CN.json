@@ -26,6 +26,7 @@
   "header.all_projects": "所有已打开的项目",
   "header.all_short": "所有项目",
   "header.caps_lock": "Caps Lock 已开启",
+  "header.hangul": "韩文输入中 · 按한/영键切换",
   "tip.all": "所有已打开的项目 (o: 选择单个文件夹)",
   "tip.pick": "选择要监视的文件夹 (o)",
   "tip.folder": "{path} (o: 其他文件夹)",

@@ -26,6 +26,7 @@
   "header.all_projects": "Tous les projets ouverts",
   "header.all_short": "Tous les projets",
   "header.caps_lock": "Verr. Maj activé",
+  "header.hangul": "Saisie coréenne · appuyez sur Han/Eng",
   "tip.all": "Tous les projets ouverts (o : choisir un dossier)",
   "tip.pick": "Choisir le dossier à surveiller (o)",
   "tip.folder": "{path} (o : autre dossier)",

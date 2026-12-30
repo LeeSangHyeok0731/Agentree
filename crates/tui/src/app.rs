@@ -165,6 +165,8 @@ pub struct App {
     pub quit: bool,
     /// Caps Lock이 켜져 있어 맨 위 줄에 알린다
     pub caps_lock: bool,
+    /// 한글 입력 상태라 글자 단축키가 먹지 않는다
+    pub hangul: bool,
     /// 실행 중인 노드와 그 조상만 보인다
     pub active_only: bool,
     pub view: View,
@@ -220,6 +222,7 @@ impl App {
             snapshot,
             quit: false,
             caps_lock: false,
+            hangul: false,
             active_only,
             view: View::default(),
             notify: false,

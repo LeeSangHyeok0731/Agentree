@@ -26,6 +26,7 @@
   "header.all_projects": "켜져 있는 모든 프로젝트",
   "header.all_short": "모든 프로젝트",
   "header.caps_lock": "Caps Lock 켜짐",
+  "header.hangul": "한글 입력 상태 · 한/영 키로 전환",
   "tip.all": "켜져 있는 모든 프로젝트 (o: 폴더 하나 고르기)",
   "tip.pick": "감시할 폴더 고르기 (o)",
   "tip.folder": "{path} (o: 다른 폴더)",
