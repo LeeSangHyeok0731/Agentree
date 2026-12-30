@@ -18,7 +18,7 @@ Claude Code 세션과 서브에이전트를 실시간 트리로 보여주는 도
 
 ## 설치
 
-[Releases](https://github.com/LeeSangHyeok0731/Agentree/releases)에서 OS에 맞는 파일을 내려받으세요. 데스크톱 앱과 터미널 명령 `agentree`가 함께 설치됩니다(macOS는 명령을 따로 연결합니다). macOS는 0.11.0부터 **실험적으로** 지원합니다. 자동 테스트로만 확인했고 실제 Mac에서 써 보지는 못했으니, 문제가 있으면 [Issues](https://github.com/LeeSangHyeok0731/Agentree/issues)에 알려 주세요.
+[Releases](https://github.com/LeeSangHyeok0731/Agentree/releases)에서 OS에 맞는 파일을 내려받으세요. 데스크톱 앱과 터미널 명령 `agentree`가 함께 설치됩니다(macOS는 명령을 따로 연결합니다). macOS는 0.11.0부터 0.17.1까지 **실험적으로** 지원했고, 0.18.0부터는 당분간 새 파일을 올리지 않습니다. 쓰려면 [0.17.1](https://github.com/LeeSangHyeok0731/Agentree/releases/tag/v0.17.1)을 받으세요. 자동 테스트로만 확인했고 실제 Mac에서 써 보지는 못했으니, 문제가 있으면 [Issues](https://github.com/LeeSangHyeok0731/Agentree/issues)에 알려 주세요.
 
 | OS | 파일 | 설치 방법 |
 |---|---|---|
@@ -224,7 +224,7 @@ npm run tauri -- build --no-bundle         # 설치 파일 없이 실행 파일�
 
 ### 릴리스
 
-`crates/desktop/tauri.conf.json`의 `version`을 올리고, 같은 버전의 태그를 push합니다. 그러면 GitHub Actions가 Windows, Linux, macOS 설치 파일과 CLI 압축 파일을 만듭니다. macOS용은 `macOS bundle` 워크플로가 맡으며, 태그 없이 Actions 화면에서 따로 돌려 볼 수도 있습니다. Actions 화면에서 `release` job을 승인하면 서명해서 **초안** Release에 올립니다. 내용을 확인한 뒤 Release 화면에서 공개하세요. 태그와 버전이 다르면 빌드가 멈춥니다.
+`crates/desktop/tauri.conf.json`의 `version`을 올리고, 같은 버전의 태그를 push합니다. 그러면 GitHub Actions가 Windows, Linux 설치 파일과 CLI 압축 파일을 만듭니다. macOS용은 당분간 올리지 않으며, `macOS bundle` 워크플로를 Actions 화면에서 돌려 만들어 볼 수 있습니다. Actions 화면에서 `release` job을 승인하면 서명해서 **초안** Release에 올립니다. 내용을 확인한 뒤 Release 화면에서 공개하세요. 태그와 버전이 다르면 빌드가 멈춥니다.
 
 ```bash
 git tag v0.2.0 && git push origin v0.2.0

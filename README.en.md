@@ -18,7 +18,7 @@ Overview and downloads: https://leesanghyeok0731.github.io/Agentree/
 
 ## Installation
 
-Download the file for your OS from [Releases](https://github.com/LeeSangHyeok0731/Agentree/releases). The desktop app and the `agentree` terminal command are installed together (on macOS you link the command yourself). macOS has been supported **experimentally** since 0.11.0. It has only been checked with automated tests and has not been tried on a real Mac, so if you run into a problem, please report it in [Issues](https://github.com/LeeSangHyeok0731/Agentree/issues).
+Download the file for your OS from [Releases](https://github.com/LeeSangHyeok0731/Agentree/releases). The desktop app and the `agentree` terminal command are installed together (on macOS you link the command yourself). macOS was supported **experimentally** from 0.11.0 to 0.17.1; from 0.18.0 on, no new macOS files are published for now. To use it, download [0.17.1](https://github.com/LeeSangHyeok0731/Agentree/releases/tag/v0.17.1). It has only been checked with automated tests and has not been tried on a real Mac, so if you run into a problem, please report it in [Issues](https://github.com/LeeSangHyeok0731/Agentree/issues).
 
 | OS | File | How to install |
 |---|---|---|
@@ -224,7 +224,7 @@ The folder the desktop app opens at startup is taken from its argument, then the
 
 ### Releases
 
-Raise `version` in `crates/desktop/tauri.conf.json` and push a tag with the same version. GitHub Actions then builds the Windows, Linux and macOS installers and the CLI archives. The macOS files are built by the `macOS bundle` workflow, which you can also run on its own from the Actions page without a tag. When you approve the `release` job on the Actions page, the files are signed and uploaded to a **draft** Release. Check it, then publish it on the Releases page. If the tag and the version differ, the build stops.
+Raise `version` in `crates/desktop/tauri.conf.json` and push a tag with the same version. GitHub Actions then builds the Windows and Linux installers and the CLI archives. macOS files are not published for now; you can still build them by running the `macOS bundle` workflow from the Actions page. When you approve the `release` job on the Actions page, the files are signed and uploaded to a **draft** Release. Check it, then publish it on the Releases page. If the tag and the version differ, the build stops.
 
 ```bash
 git tag v0.2.0 && git push origin v0.2.0
