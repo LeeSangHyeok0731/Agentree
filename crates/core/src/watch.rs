@@ -348,12 +348,16 @@ mod tests {
 
     #[test]
     fn a_session_that_moved_to_a_subfolder_is_still_shown() {
-        let fx = Fixture::new();
+        let mut fx = Fixture::new();
+        fx.log_dir = fx.root.join(locate::log_dir_name(&fx.cwd()));
         fx.append_session("s1", &[user_text(&fx.cwd(), 0, "hi")]);
+        // 옮겨 간 세션이 먼저 읽혀도(s0), 나중에 읽혀도(s2) 폴더를 찾아야 한다
         let sub = fx.project.join("sub");
-        fx.append_session("s2", &[user_text(&sub.to_string_lossy(), 1, "hi")]);
+        for sid in ["s0", "s2"] {
+            fx.append_session(sid, &[user_text(&sub.to_string_lossy(), 1, "hi")]);
+        }
         let (_watcher, snap, _rx) = start_with_root(&fx.root, &fx.project).unwrap();
-        assert_eq!(snap.sessions.len(), 2);
+        assert_eq!(snap.sessions.len(), 3);
     }
 
     #[test]
