@@ -16,6 +16,8 @@ let child: Child | undefined
 let size: { cols: number; rows: number } | undefined
 /** 패널이 열려 있다. 띄우는 사이에 닫혔으면 agentree를 켜지 않는다. */
 let isOpen = false
+/** agentree를 찾아 띄우는 중이다. 겹쳐 불러도 하나만 띄운다. */
+let isStarting = false
 /** 설치하는 중이다. 패널을 닫아도 설치는 계속된다. */
 let isInstalling = false
 /** 창 전체로 열려 있다 */
@@ -41,12 +43,16 @@ async function program($: EngineInterface): Promise<string | undefined> {
   const t = await texts($)
   const custom = await $.env.get('AGENTREE_BIN')
   const installed = custom ? undefined : await installedPath($)
+  let mismatch: string | undefined
   // 막 설치했으면 켜져 있던 Claude Code의 PATH에는 아직 없다
   for (const bin of custom ? [custom] : ['agentree', installed]) {
     const found = bin && (await version($, bin))
     if (!bin || !found) continue
     if (found.endsWith(PROTOCOL)) return bin
-    await show($, { lines: [], notice: t.mismatch(found) })
+    mismatch ??= found
+  }
+  if (mismatch) {
+    await show($, { lines: [], notice: t.mismatch(mismatch) })
     return undefined
   }
   await show($, installed ? { lines: [], notice: t.offer, button: t.install } : { lines: [], notice: t.missing })
@@ -111,7 +117,8 @@ async function follow($: EngineInterface, token: Child) {
   }
   // 패널을 닫아서 끝난 것이면 할 일이 없다
   if (child !== token) return
-  child = undefined
+  // 읽다가 실패한 것이면 아직 살아 있을 수 있다
+  await stop($)
   // 업데이트했으면 새 버전을 띄운다. 첫 화면이 올 때까지 업데이트 중이라는 화면을 그대로 둔다.
   if (code === 0 && restart) await start($)
   else if (code === 0) await $.ui.close({ id: PANE })
@@ -119,14 +126,25 @@ async function follow($: EngineInterface, token: Child) {
 }
 
 async function start($: EngineInterface) {
-  if (child || isInstalling || !isOpen) return
-  const bin = await program($)
-  // 찾는 사이에 닫혔거나 다른 쪽에서 이미 띄웠을 수 있다
-  if (!bin || child || !isOpen) return
-  const { token } = await $.process.open({ argv: [bin, '--embed'] })
-  child = token
-  if (size) send($, [size])
-  void follow($, token)
+  if (child || isStarting || isInstalling || !isOpen) return
+  isStarting = true
+  try {
+    const bin = await program($)
+    if (!bin || !isOpen) return
+    const { token } = await $.process.open({ argv: [bin, '--embed'] })
+    child = token
+    // 띄우는 사이에 패널이 닫혔다
+    if (!isOpen) {
+      await stop($)
+      return
+    }
+    if (size) send($, [size])
+    void follow($, token)
+  } catch (e) {
+    await show($, { lines: [], notice: (await texts($)).stopped(String(e)) })
+  } finally {
+    isStarting = false
+  }
 }
 
 async function stop($: EngineInterface) {
@@ -141,7 +159,13 @@ export const register: Register = on => {
       name: 'agentree',
       description: (await texts($)).command,
     })
-    return next(e)
+    const started = await next(e)
+    // 패널을 연 채 플러그인이 새 버전으로 바뀌면 agentree가 함께 끝난다. 다시 띄운다.
+    if (!isOpen && (await $.ui.panes()).some(p => p.id === PANE)) {
+      isOpen = true
+      await start($)
+    }
+    return started
   })
 
   on('command.run', { command: 'agentree' }, async ($, e) => {
