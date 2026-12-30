@@ -46,7 +46,7 @@ sudo mkdir -p /usr/local/bin && sudo ln -sf /Applications/Agentree.app/Contents/
 
 ### 업데이트
 
-앱과 TUI는 켤 때, 그리고 켜 둔 동안 6시간마다 새 버전을 확인합니다. 바로 확인하려면 앱에서는 ⟳ 버튼, TUI에서는 `c`를 누르세요. 확인하지 않게 하려면 환경 변수 `AGENTREE_NO_UPDATE=1`을 설정하면 됩니다.
+앱과 TUI는 켤 때, 그리고 켜 둔 동안 6시간마다 새 버전을 확인합니다. 바로 확인하려면 앱에서는 ⟳ 버튼, TUI에서는 `c`를 누르세요.
 
 앱은 창 위쪽에 뜨는 **업데이트**를 누르면 새 버전을 설치하고 다시 켜집니다. AppImage가 아니면 `agentree` 명령도 함께 바뀝니다.
 
