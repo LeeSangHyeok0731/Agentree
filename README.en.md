@@ -73,7 +73,7 @@ agentree --version       # Print the version
 
 Split your terminal in two, with `claude` on one side and `agentree` on the other, and you can watch subagents start and finish in real time.
 
-### Inside Claude Code (plugin)
+### Inside Claude Code (plugin, experimental)
 
 Shows the TUI in a pane beside the chat. Install Agentree 0.18.0 or later, then install the plugin once in Claude Code and restart it.
 
