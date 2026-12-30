@@ -191,6 +191,12 @@
       "q": "How does it know what is running?",
       "a": "For sessions, it uses the information Claude Code leaves in <code>~/.claude/sessions</code> to check whether the process is still alive. That is why a session waiting for your input stays ●, and turns into ○ within 2 seconds after you close Claude Code. A subagent becomes ✓ when its result comes back, and ○ when it was stopped with Esc or its session ended."
     },
+    "plugin": {
+      "q": "How do I use the Claude Code plugin?",
+      "a": "Install Agentree 0.18.0 or later, run <code>/plugin install agentree --marketplace LeeSangHyeok0731/Agentree</code> once in Claude Code, and restart Claude Code. From then on, <code>/agentree</code> opens and closes the pane. <code>/agentree full</code> takes the whole window.",
+      "keys": "Choose a line with <kbd>↑</kbd> <kbd>↓</kbd> and press <kbd>Enter</kbd> to read its conversation. <kbd>a</kbd> switches between running only and all, and <kbd>Tab</kbd> moves to the details so you can scroll them. <kbd>q</kbd> closes the pane. <kbd>Esc</kbd> returns to the prompt and leaves the pane open; click the pane to control it again. Letter keys do not work while a Korean input mode is on.",
+      "above": "If the pane opens above the prompt instead of beside the chat, run <code>/tui fullscreen</code>, make the terminal at least 110 columns wide, and open it again."
+    },
     "privacy": {
       "q": "Does my conversation leave my computer?",
       "a": "No. Agentree only reads the logs Claude Code leaves under <code>~/.claude</code> on this computer. It does not change them or send them anywhere. It connects to the internet only to check for and download new versions from GitHub, and to read the titles of PRs shown in the details panel. PR titles are read with the GitHub CLI (<code>gh</code>) signed in on this computer, and only the PR address is sent."

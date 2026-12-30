@@ -191,6 +191,12 @@
       "q": "如何判断是否在运行？",
       "a": "对于会话，Agentree 根据 Claude Code 留在 <code>~/.claude/sessions</code> 中的信息，确认该进程是否仍在运行。因此等待输入的会话也保持 ●，关闭 Claude Code 后会在 2 秒内变成 ○。子智能体在结果返回时变成 ✓，被 Esc 停止或会话结束时变成 ○。"
     },
+    "plugin": {
+      "q": "如何使用 Claude Code 插件？",
+      "a": "安装 Agentree 0.18.0 或更高版本，在 Claude Code 中运行一次 <code>/plugin install agentree --marketplace LeeSangHyeok0731/Agentree</code>，然后重新启动 Claude Code。之后用 <code>/agentree</code> 打开和关闭面板。<code>/agentree full</code> 会占满整个窗口。",
+      "keys": "用 <kbd>↑</kbd> <kbd>↓</kbd> 选择一行，按 <kbd>Enter</kbd> 查看对话。<kbd>a</kbd> 在仅运行中和全部之间切换，<kbd>Tab</kbd> 移到详情以便滚动。按 <kbd>q</kbd> 关闭。按 <kbd>Esc</kbd> 会保留面板并回到输入框，点击面板即可继续操作。韩语输入状态下字母键不起作用。",
+      "above": "如果面板没有在侧边打开，而是出现在输入框上方，请运行 <code>/tui fullscreen</code>，把终端加宽到至少 110 列，然后重新打开。"
+    },
     "privacy": {
       "q": "对话内容会发送到外部吗？",
       "a": "不会。Agentree 只读取 Claude Code 在这台电脑的 <code>~/.claude</code> 下留下的记录，不会修改，也不会发送到任何地方。只有在从 GitHub 检查和下载新版本，以及读取详情面板中 PR 的标题时才会联网。PR 标题通过这台电脑上已登录的 GitHub CLI（<code>gh</code>）读取，发送的只有 PR 地址。"

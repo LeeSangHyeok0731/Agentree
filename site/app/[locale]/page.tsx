@@ -25,6 +25,7 @@ async function faq(mac: boolean): Promise<{ q: ReactNode; a: ReactNode[] }[]> {
     { q: t.rich("path.q", tags), a: [t.rich("path.a", tags)] },
     { q: t("empty.q"), a: [t.rich("empty.a", tags)] },
     { q: t("running.q"), a: [t.rich("running.a", tags)] },
+    { q: t("plugin.q"), a: [t.rich("plugin.a", tags), t.rich("plugin.keys", tags), t.rich("plugin.above", tags)] },
     { q: t("privacy.q"), a: [t.rich("privacy.a", tags)] },
     { q: t("language.q"), a: [t.rich("language.a", tags), t("language.first"), t.rich("language.once", tags)] },
     {
