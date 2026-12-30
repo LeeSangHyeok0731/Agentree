@@ -1,0 +1,11 @@
+{
+  "name": "agentree",
+  "owner": { "name": "LeeSangHyeok0731" },
+  "plugins": [
+    {
+      "name": "agentree",
+      "source": "./plugin",
+      "description": "Claude Code 세션과 서브에이전트 트리를 옆 패널에 띄웁니다"
+    }
+  ]
+}

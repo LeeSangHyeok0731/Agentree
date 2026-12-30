@@ -1,0 +1,35 @@
+/** 같은 모양으로 이어진 글자 조각. `agentree --embed`가 보내는 그대로다. */
+export type Run = {
+  t: string
+  c?: string
+  bg?: string
+  b?: true
+  d?: true
+  i?: true
+  u?: true
+  r?: true
+}
+
+export type View = {
+  lines: Run[][]
+  /** 화면 대신 보여줄 안내 */
+  notice?: string
+}
+
+export type Key = {
+  /** 몇 번째로 누른 키인지. 다시 받은 키를 거르는 데 쓴다. */
+  n: number
+  key: string
+  ctrl?: true
+  shift?: true
+  meta?: true
+}
+
+/** 화면(screen.tsx)이 보내는 크기와 최근 키 */
+export type Post = { id: string; cols: number; rows: number; keys: Key[] }
+
+declare module 'claude-code' {
+  interface PluginState {
+    agentree: { view: Shaped<View> }
+  }
+}

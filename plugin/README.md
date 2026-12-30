@@ -1,0 +1,19 @@
+# Agentree 플러그인 (시제품)
+
+Claude Code 안에서 `/agentree`로 Agentree TUI를 옆 패널에 띄웁니다. 화면과 조작은 모두 `agentree --embed`가 맡고, 플러그인은 화면과 키만 전달합니다.
+
+- `/agentree`: 패널 열기/닫기. 전체 화면 레이아웃(`/tui fullscreen`)에서 폭이 110칸 이상이면 옆에, 아니면 프롬프트 위에 열립니다.
+- `/agentree full`: 창 전체로 열기
+- 패널이 키보드를 가진 동안 TUI 단축키를 그대로 씁니다. 닫기는 `q`, 프롬프트로 돌아가기는 `Esc`입니다.
+- `Esc`가 TUI까지 가지 않으므로, 대화에서 찾기를 끝낼 때는 `Enter`를 누른 뒤 `q`를 누릅니다.
+- 업데이트(`u`, `c`)는 패널에서 되지 않습니다. 앱이나 터미널의 `agentree`에서 하세요.
+
+## 개발
+
+```powershell
+cargo build --release -p agentree-tui
+$env:AGENTREE_BIN = "$PWD\target\release\agentree.exe"
+claude --plugin-dir plugin
+```
+
+`claude plugin validate plugin`과 `claude plugin test plugin`으로 확인합니다.
