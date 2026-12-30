@@ -1,6 +1,5 @@
 {
   "name": "agentree",
-  "version": "0.1.0",
   "description": "Claude Code 세션과 서브에이전트 트리를 옆 패널에 띄웁니다 (/agentree)",
   "author": { "name": "LeeSangHyeok0731" },
   "types": "./types/index.d.ts"
