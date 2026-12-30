@@ -83,7 +83,7 @@ Shows the TUI in a pane beside the chat. Install Agentree 0.18.0 or later, then 
 
 - `/agentree`: open / close the pane. `/agentree full` takes the whole window.
 - In the fullscreen layout (`/tui fullscreen`) with a terminal at least 110 columns wide it opens beside the chat; otherwise above the prompt.
-- The shortcuts are the same as in the TUI. `q` closes it and `Esc` returns to the prompt. To leave a search in a conversation, press `Enter` and then `q`.
+- The shortcuts are the same as in the TUI. `q` closes it and `Esc` returns to the prompt; click the pane to control it again. To leave a search in a conversation, press `Enter` and then `q`.
 - Updating (`u`, `c`) does not work in the pane. Use the app or `agentree` in a terminal. The plugin's own messages are in Korean for now.
 
 ### Desktop window
