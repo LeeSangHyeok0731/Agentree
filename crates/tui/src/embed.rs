@@ -167,7 +167,7 @@ fn line(buf: &Buffer, y: u16) -> Value {
     while let Some(cell) = buf.cell((x, y)) {
         let look = look(cell);
         // 받는 쪽은 제어 문자가 든 화면을 통째로 거절한다
-        let symbol = match cell.symbol() {
+        let symbol = match without_link(cell.symbol()) {
             "" => " ",
             s if s.chars().any(char::is_control) => " ",
             s => s,
@@ -185,6 +185,15 @@ fn line(buf: &Buffer, y: u16) -> Value {
             Value::Object(look)
         })
         .collect()
+}
+
+/// 칸을 감싼 하이퍼링크 명령(OSC 8)을 뗀 글자.
+fn without_link(symbol: &str) -> &str {
+    symbol
+        .strip_prefix("\x1b]8;")
+        .and_then(|s| s.split_once("\x1b\\"))
+        .and_then(|(_, s)| s.split_once('\x1b'))
+        .map_or(symbol, |(text, _)| text)
 }
 
 fn look(cell: &Cell) -> Map<String, Value> {
@@ -318,5 +327,17 @@ mod tests {
         used.draw(&app).unwrap();
         fresh.draw(&app).unwrap();
         assert_eq!(used.sent, fresh.sent);
+    }
+
+    /// 상세 패널의 PR 줄은 칸마다 하이퍼링크 명령을 담고 있다.
+    #[test]
+    fn keeps_the_text_of_links() {
+        let mut buf = Buffer::empty(Rect::new(0, 0, 8, 1));
+        for (x, c) in [(0, "#"), (1, "한"), (3, "7")] {
+            let linked = format!("\x1b]8;id=pr0;https://e.com/7\x1b\\{c}\x1b]8;;\x1b\\");
+            buf[(x, 0)].set_symbol(&linked);
+        }
+        buf.set_string(7, 0, "│", Style::new());
+        assert_eq!(frame(&buf), json!({ "lines": [[{ "t": "#한7   │" }]] }));
     }
 }
