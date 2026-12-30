@@ -47,14 +47,47 @@ fn map_typing(k: KeyEvent) -> Option<Key> {
     }
 }
 
+/// 한글 입력 상태에서 친 낱자를 같은 자리의 영문 글쇠로 바꾼다(두벌식). 다른 글자는 그대로 둔다.
+fn latin_key(c: char) -> char {
+    match c {
+        'ㅂ' | 'ㅃ' => 'q',
+        'ㅈ' | 'ㅉ' => 'w',
+        'ㄷ' | 'ㄸ' => 'e',
+        'ㄱ' | 'ㄲ' => 'r',
+        'ㅅ' | 'ㅆ' => 't',
+        'ㅛ' => 'y',
+        'ㅕ' => 'u',
+        'ㅑ' => 'i',
+        'ㅐ' | 'ㅒ' => 'o',
+        'ㅔ' | 'ㅖ' => 'p',
+        'ㅁ' => 'a',
+        'ㄴ' => 's',
+        'ㅇ' => 'd',
+        'ㄹ' => 'f',
+        'ㅎ' => 'g',
+        'ㅗ' => 'h',
+        'ㅓ' => 'j',
+        'ㅏ' => 'k',
+        'ㅣ' => 'l',
+        'ㅋ' => 'z',
+        'ㅌ' => 'x',
+        'ㅊ' => 'c',
+        'ㅍ' => 'v',
+        'ㅠ' => 'b',
+        'ㅜ' => 'n',
+        'ㅡ' => 'm',
+        c => c,
+    }
+}
+
 /// 터미널 키 입력 → App 키. 누를 때(Press)만 처리한다.
-/// Caps Lock이 켜져 있어도 되도록 대소문자는 가리지 않는다.
+/// Caps Lock이 켜져 있거나 한글 입력 상태여도 되도록 대소문자와 한/영은 가리지 않는다.
 pub fn map_key(k: KeyEvent) -> Option<Key> {
     if k.kind != KeyEventKind::Press {
         return None;
     }
     let code = match k.code {
-        KeyCode::Char(c) => KeyCode::Char(c.to_ascii_lowercase()),
+        KeyCode::Char(c) => KeyCode::Char(latin_key(c).to_ascii_lowercase()),
         code => code,
     };
     match code {
@@ -334,6 +367,27 @@ mod tests {
         assert_eq!(map_typing(ctrl_c), Some(Key::ForceQuit));
         // 검색어는 친 그대로 받는다
         assert_eq!(map_typing(press(KeyCode::Char('Q'))), Some(Key::Char('Q')));
+    }
+
+    #[test]
+    fn hangul_input_does_not_change_shortcuts() {
+        for (hangul, latin) in "ㅏㅓㅗㅣㅁㅜㅍㅕㅊㅔㅂㄱㅎ"
+            .chars()
+            .zip("kjhlanvucpqrg".chars())
+        {
+            assert_eq!(
+                map_key(press(KeyCode::Char(hangul))),
+                map_key(press(KeyCode::Char(latin))),
+                "{hangul}"
+            );
+        }
+        assert_eq!(map_key(press(KeyCode::Char('ㅃ'))), Some(Key::Quit));
+        assert_eq!(map_key(press(KeyCode::Char('가'))), None);
+        // 검색어는 친 그대로 받는다
+        assert_eq!(
+            map_typing(press(KeyCode::Char('ㅂ'))),
+            Some(Key::Char('ㅂ'))
+        );
     }
 
     #[test]
