@@ -1,6 +1,7 @@
 mod app;
 mod dump;
 mod embed;
+mod rows;
 mod run;
 mod search;
 mod topdown;
@@ -17,10 +18,13 @@ use chrono::Utc;
 fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let embed = args.iter().any(|a| a == "--embed");
+    let rows = args.iter().any(|a| a == "--rows");
     if args.iter().any(|a| a == "--version") {
-        // `--embed`를 모르는 이전 버전도 이렇게 물으면 터미널을 건드리지 않고 버전만 답한다
+        // `--embed`나 `--rows`를 모르는 이전 버전도 이렇게 물으면 터미널을 건드리지 않고 버전만 답한다
         if embed {
             println!("{} embed {}", update::version_line(), embed::PROTOCOL);
+        } else if rows {
+            println!("{} rows {}", update::version_line(), rows::PROTOCOL);
         } else {
             println!("{}", update::version_line());
         }
@@ -60,6 +64,14 @@ fn main() -> ExitCode {
             return ExitCode::from(1);
         }
     };
+
+    if rows {
+        let out = &mut std::io::stdout().lock();
+        // 받는 쪽이 먼저 끝나 쓰지 못한 것은 오류가 아니다
+        let _ = rows::run(snapshot, &rx, std::io::stdin(), out);
+        drop(watcher);
+        return ExitCode::SUCCESS;
+    }
 
     if !dump && !events {
         let mut app = app::App::new(path.display().to_string(), snapshot, !all);
