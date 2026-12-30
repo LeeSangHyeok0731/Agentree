@@ -1,11 +1,11 @@
 [package]
 name = "agentree-tui"
-version = "0.17.0"
+version = "0.17.1"
 edition = "2024"
 publish = false
 
 [dependencies]
-agentree-core = { version = "0.17.0", path = "../core" }
+agentree-core = { version = "0.17.1", path = "../core" }
 base64 = "0.23"
 chrono = "0.4.45"
 # 압축된 업데이트 파일을 푼다. 데스크톱 앱이 이미 쓰는 것과 같다
