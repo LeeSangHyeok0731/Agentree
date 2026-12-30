@@ -1,5 +1,6 @@
 mod app;
 mod dump;
+mod embed;
 mod run;
 mod search;
 mod topdown;
@@ -15,8 +16,14 @@ use chrono::Utc;
 
 fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
+    let embed = args.iter().any(|a| a == "--embed");
     if args.iter().any(|a| a == "--version") {
-        println!("{}", update::version_line());
+        // `--embed`를 모르는 이전 버전도 이렇게 물으면 터미널을 건드리지 않고 버전만 답한다
+        if embed {
+            println!("{} embed {}", update::version_line(), embed::PROTOCOL);
+        } else {
+            println!("{}", update::version_line());
+        }
         return ExitCode::SUCCESS;
     }
     // 다시 시작할 때 원래 인자를 넘기므로 args는 두고 나머지만 해석한다
@@ -55,13 +62,24 @@ fn main() -> ExitCode {
     };
 
     if !dump && !events {
-        // Linux에서는 실행 중에 파일 이름이 바뀌면 current_exe()도 바뀐 이름(.old)을 주므로 미리 읽어 둔다
-        let exe = std::env::current_exe();
-        let updater = exe.as_ref().ok().cloned().and_then(update::Updater::start);
         let mut app = app::App::new(path.display().to_string(), snapshot, !all);
         app.notify = notify;
         app.all_projects = projects;
         app.language_dir = i18n::settings_dir();
+        if embed {
+            // 실행 파일 교체와 다시 시작은 화면을 가진 쪽이 다룰 수 없어 업데이트는 맡지 않는다
+            let mut screen = embed::EmbedScreen::new(std::io::stdin(), std::io::stdout());
+            return match run::event_loop(&mut screen, &mut app, (watcher, rx), None) {
+                Ok(()) => ExitCode::SUCCESS,
+                Err(e) => {
+                    eprintln!("{}", i18n::fill("error.draw", &[("reason", &e)]));
+                    ExitCode::from(1)
+                }
+            };
+        }
+        // Linux에서는 실행 중에 파일 이름이 바뀌면 current_exe()도 바뀐 이름(.old)을 주므로 미리 읽어 둔다
+        let exe = std::env::current_exe();
+        let updater = exe.as_ref().ok().cloned().and_then(update::Updater::start);
         let result = run::run(&mut app, (watcher, rx), updater.as_ref());
         if let Err(e) = result {
             eprintln!("{}", i18n::fill("error.draw", &[("reason", &e)]));
