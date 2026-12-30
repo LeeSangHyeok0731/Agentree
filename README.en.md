@@ -46,7 +46,7 @@ If `agentree` is still blocked after you have opened the app, run `xattr -dr com
 
 ### Updates
 
-The app and the TUI check for a new version when they start and every 6 hours while they are open. To check right away, use the ⟳ button in the app or press `c` in the TUI. Set the environment variable `AGENTREE_NO_UPDATE=1` to turn the checks off.
+The app and the TUI check for a new version when they start and every 6 hours while they are open. To check right away, use the ⟳ button in the app or press `c` in the TUI.
 
 In the app, click **Update** at the top of the window and it installs the new version and restarts. Unless you use the AppImage, the `agentree` command is updated too.
 

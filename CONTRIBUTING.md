@@ -50,6 +50,8 @@ npm run tauri -- build --no-bundle         # 설치 파일 없이 실행 파일�
 
 데스크톱 앱이 시작할 때 여는 폴더는 인자 → 환경변수 `AGENTREE_DIR` → 마지막에 연 폴더 순으로 정합니다. 마지막 폴더는 Windows에서는 `%APPDATA%\dev.agentree.desktop\last_project.txt`, Linux에서는 `~/.config/dev.agentree.desktop/last_project.txt`, macOS에서는 `~/Library/Application Support/dev.agentree.desktop/last_project.txt`에 저장됩니다.
 
+환경 변수 `AGENTREE_NO_UPDATE=1`을 설정하면 앱과 TUI가 새 버전을 확인하지 않습니다.
+
 ## 릴리스
 
 `crates/desktop/tauri.conf.json`과 `crates/*/Cargo.toml`의 버전(`crates/tui`가 쓰는 `agentree-core` 버전 포함)을 똑같이 올리고 `Cargo.lock`을 갱신해 `main`에 머지한 뒤, 같은 버전의 태그를 push합니다. 버전이 서로 다르면 CI가 실패합니다. 그러면 GitHub Actions가 Windows, Linux 설치 파일과 CLI 압축 파일을 만듭니다. macOS용은 당분간 올리지 않으며, `macOS bundle` 워크플로를 Actions 화면에서 돌려 만들어 볼 수 있습니다. Actions 화면에서 `release` job을 승인하면 서명해서 **초안** Release에 올립니다. 내용을 확인한 뒤 Release 화면에서 공개하세요. 태그와 버전이 다르면 빌드가 멈춥니다.
