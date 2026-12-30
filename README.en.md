@@ -21,9 +21,9 @@ See your Claude Code sessions and subagents as a live tree
 When Claude Code starts several subagents, it is hard to tell what is running. Agentree shows subagents as they start and finish, including the subagents that they start themselves. Use it in the **terminal (TUI)**, in a **desktop window**, or in a **pane inside Claude Code** (experimental).
 
 - **Live tree:** See which model is doing what, and for how long. The timeline shows what ran at the same time.
-- **Tokens and cost:** See the tokens used, the context size and the cost at API prices for sessions and subagents.
+- **Tokens and cost:** See the tokens used and the context size for sessions and subagents, and the cost of each session at API prices.
 - **Conversations:** Read and search a subagent's prompt, answers, tool calls and results.
-- **Alerts:** Find out when a session starts waiting for your input.
+- **Alerts:** Find out when a session starts waiting for your input (off by default).
 - **Several projects:** See every folder where Claude Code is open on one screen.
 - **7 languages:** 한국어, English, 日本語, 简体中文, Español, Français, Deutsch
 
@@ -61,11 +61,11 @@ If `agentree` is still blocked after you have opened the app, run `xattr -dr com
 
 ### Updates
 
-The app and the TUI check for a new version every 6 hours while they are open. To check right away, use the ⟳ button in the app or press `c` in the TUI.
+The app and the TUI check for a new version when they start and every 6 hours while they are open. To check right away, use the ⟳ button in the app or press `c` in the TUI.
 
 - **Desktop app:** Click **Update** at the top of the window. The app downloads and installs the new version, then restarts. The `agentree` command is updated too (except with the AppImage).
-- **TUI:** When the notice appears on the bottom line, press `u`. It switches to the new version after verifying its signature and starts again with the same arguments.
-- **If you installed the `.deb`,** the TUI only shows the notice. Update from the desktop app (it asks for an administrator password) or install the new `.deb`.
+- **TUI:** When the notice appears on the bottom line, press `u`. It switches to the new version after verifying its signature and starts again with the same arguments. If you used the Windows installer, the desktop app is updated too.
+- **If you installed the `.deb`,** the TUI only shows the notice. Update from the desktop app (it asks for an administrator password) or install the new `.deb`. Updating the `.deb` from the app has not been tested for real yet.
 - **To turn off update checks,** set the environment variable `AGENTREE_NO_UPDATE=1`.
 
 ## Usage
@@ -123,6 +123,7 @@ Start the Agentree app, then use the 📁 button at the top left of the window o
 | `p` | This folder / all folders where Claude Code is open (🗂 button in the desktop app) |
 | `o` | Choose a folder (desktop) |
 | `t` | PiP: status only in a small window (desktop) |
+| `r` | Expand / collapse the PR list |
 | `n` | Turn alerts for sessions waiting for input on / off |
 | `g` | Choose the display language (🌐 button in the desktop app) |
 | `c` | Check for updates now (TUI; ⟳ button in the desktop app) |
@@ -151,7 +152,7 @@ Select a node and the details panel shows its model, status and time, along with
 |---|---|
 | Tokens | Input (excluding cache), output, cache read and cache write. If there are subagents, a **Total** that includes them all is shown too |
 | Context | How much of the context the conversation currently takes up (the tokens the model read for its last response) |
-| Cost | The tokens used, converted to API prices (including subagents). **If you use a subscription, this is not money you are actually charged.** Claude Code records the value when a session ends, so a **+** is added while you continue the session, and nothing is shown if there is no record |
+| Cost | The tokens used in the session, converted to API prices (including subagents). **If you use a subscription, this is not money you are actually charged.** Claude Code records the value when a session ends, so a **+** is added while you continue the session, and nothing is shown if there is no record |
 | PR | PRs created or worked on in the session. Press `r` to expand or collapse the list. To see titles, install the [GitHub CLI](https://cli.github.com) (`gh`) and sign in |
 | Tools · MCP · Skills · Hooks | What was called and how many times, and for hooks how many failed or blocked |
 
@@ -167,9 +168,9 @@ Press `Enter` to read the node's conversation in order: the prompt it received, 
 | `◐` | Waiting for your next instruction or permission | |
 | `✓` | | Done |
 | `○` | Claude Code was closed | Stopped with Esc, or its session ended |
-| `?` | Unknown | Unknown, or its parent was not found |
+| `?` | Unknown | Unknown because nothing was logged for a long time, or its parent was not found |
 
-A session's status depends on whether its Claude Code process is actually alive. With older versions of Claude Code that do not provide this information, a session counts as `●` if its last log entry is less than 5 minutes old.
+A session's status depends on whether its Claude Code process is actually alive. While a background subagent is running, a session waiting for instructions stays `●`. With older versions of Claude Code that do not provide this information, a session counts as `●` if its last log entry is less than 5 minutes old.
 
 ### Alerts for sessions waiting for input
 
