@@ -111,6 +111,7 @@
   "help.move": "Move up or down.",
   "help.fold": "Collapse or expand subagents.",
   "help.open": "Open the conversation of the selected session or subagent.",
+  "help.detail": "Go to the details panel and scroll it with ↑ ↓. Press again to return to the list.",
   "help.active": "Switch between running sessions only and all sessions.",
   "help.view": "Cycle the view: Tree, Diagram, Timeline, Summary.",
   "help.folder": "Choose the folder whose sessions to show.",

@@ -141,6 +141,7 @@ fn key_code(name: &str) -> Option<KeyCode> {
         "backspace" => KeyCode::Backspace,
         "pageup" => KeyCode::PageUp,
         "pagedown" => KeyCode::PageDown,
+        "tab" => KeyCode::Tab,
         "home" => KeyCode::Home,
         "end" => KeyCode::End,
         "space" => KeyCode::Char(' '),

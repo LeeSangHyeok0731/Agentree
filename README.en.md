@@ -87,6 +87,7 @@ Start the Agentree app, then use the 📁 button at the top left of the window o
 | `a` | Running only / all |
 | `v` | Change view: Tree → Diagram → Timeline → Summary |
 | `Enter` | Open the conversation of the selected session or subagent (close with `q` or `Esc`) |
+| `Tab` | Go to the details panel and scroll it with `↑` `↓`; press again to return to the list (TUI) |
 | `p` | This folder / all folders where Claude Code is open (🗂 button in the desktop app) |
 | `o` | Choose a folder (desktop) |
 | `t` | PiP: status only in a small window (desktop) |

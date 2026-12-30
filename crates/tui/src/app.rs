@@ -62,6 +62,8 @@ pub enum Key {
     Help,
     /// g: 화면 언어 고르기
     Language,
+    /// Tab: 트리와 상세 사이를 오간다
+    SwitchPane,
     /// 검색어 입력
     Char(char),
     Backspace,
@@ -152,6 +154,19 @@ pub struct Row<'a> {
     pub hidden: usize,
 }
 
+/// 상세 패널의 상태. 위치는 그릴 때 정해지므로(render가 &App만 받는다) Cell에 둔다.
+#[derive(Debug, Default)]
+pub struct DetailPane {
+    /// 방향키가 트리 대신 상세를 스크롤한다
+    pub focused: bool,
+    /// 맨 위에 보이는 줄. 넘친 값은 그릴 때 맞춘다.
+    pub scroll: Cell<usize>,
+    /// 한 화면의 줄 수
+    pub page: Cell<usize>,
+    /// 이 위치가 가리키는 노드. 다른 노드를 고르면 맨 위부터 보여준다.
+    pub node: RefCell<String>,
+}
+
 pub struct App {
     /// 시작한 폴더
     pub project: String,
@@ -187,6 +202,7 @@ pub struct App {
     pub scroll: Cell<usize>,
     /// 나무 보기의 이전 스크롤 위치 (가로, 세로)
     pub topdown_scroll: Cell<(i32, i32)>,
+    pub detail: DetailPane,
     pub conversation: Option<Conversation>,
     /// 도움말 화면이 열려 있다. 닫으면 보던 화면으로 돌아간다.
     pub help: bool,
@@ -235,6 +251,7 @@ impl App {
             flash: HashMap::new(),
             scroll: Cell::new(0),
             topdown_scroll: Cell::new((0, 0)),
+            detail: DetailPane::default(),
             conversation: None,
             help: false,
             help_scroll: Cell::new(0),
@@ -491,6 +508,28 @@ impl App {
         c.scroll.set(next);
     }
 
+    /// 상세로 옮겨 온 동안의 이동 키. 처리했으면 true, 나머지 단축키는 그대로 먹는다.
+    fn detail_key(&mut self, key: Key) -> bool {
+        let (s, page) = (self.detail.scroll.get(), self.detail.page.get().max(1));
+        self.detail.scroll.set(match key {
+            Key::Up => s.saturating_sub(1),
+            Key::Down => s + 1,
+            Key::PageUp => s.saturating_sub(page),
+            Key::PageDown => s + page,
+            Key::Home => 0,
+            // 그릴 때 줄 수에 맞춘다
+            Key::End => usize::MAX,
+            Key::Quit => {
+                self.detail.focused = false;
+                return true;
+            }
+            // 보이지 않는 트리의 선택이 움직이지 않게 한다
+            Key::Left | Key::Right | Key::Fold => s,
+            _ => return false,
+        });
+        true
+    }
+
     fn help_key(&mut self, key: Key) {
         let s = self.help_scroll.get();
         self.help_scroll.set(match key {
@@ -567,6 +606,13 @@ impl App {
         }
         if key == Key::Open {
             self.open_request = self.selected.clone();
+            return;
+        }
+        if key == Key::SwitchPane {
+            self.detail.focused = !self.detail.focused;
+            return;
+        }
+        if self.detail.focused && self.detail_key(key) {
             return;
         }
         if key == Key::Quit {

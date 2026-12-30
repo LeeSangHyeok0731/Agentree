@@ -111,6 +111,7 @@
   "help.move": "Monter ou descendre.",
   "help.fold": "Replier ou déplier les sous-agents.",
   "help.open": "Afficher la conversation de la session ou du sous-agent sélectionné.",
+  "help.detail": "Aller au panneau de détails et le faire défiler avec ↑ ↓. Appuyez de nouveau pour revenir à la liste.",
   "help.active": "Basculer entre les sessions en cours et toutes les sessions.",
   "help.view": "Changer de vue : Arbre, Schéma, Chronologie, Résumé.",
   "help.folder": "Choisir le dossier dont afficher les sessions.",

@@ -111,6 +111,7 @@
   "help.move": "Subir o bajar.",
   "help.fold": "Contraer o expandir los subagentes.",
   "help.open": "Ver la conversación de la sesión o el subagente seleccionado.",
+  "help.detail": "Ir al panel de detalles y desplazarse con ↑ ↓. Pulse de nuevo para volver a la lista.",
   "help.active": "Alternar entre solo las sesiones en curso y todas.",
   "help.view": "Cambiar de vista: Árbol, Diagrama, Cronología, Resumen.",
   "help.folder": "Elegir la carpeta cuyas sesiones quieres ver.",
