@@ -2,6 +2,7 @@
 
 Claude Code 안에서 `/agentree`로 Agentree TUI를 옆 패널에 띄웁니다. 화면과 조작은 모두 `agentree --embed`가 맡고, 플러그인은 화면과 키만 전달합니다.
 
+- `agentree`가 없으면 Windows에서는 패널의 **설치** 단추로 받아 설치합니다. 안내 문구는 한국어와 영어입니다.
 - `/agentree`: 패널 열기/닫기. 전체 화면 레이아웃(`/tui fullscreen`)에서 폭이 110칸 이상이면 옆에, 아니면 프롬프트 위에 열립니다.
 - `/agentree full`: 창 전체로 열기
 - 패널이 키보드를 가진 동안 TUI 단축키를 그대로 씁니다. 닫기는 `q`, 프롬프트로 돌아가기는 `Esc`입니다.

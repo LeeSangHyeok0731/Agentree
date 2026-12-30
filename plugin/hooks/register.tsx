@@ -2,9 +2,10 @@ import { atom, read, update } from 'claude-code'
 import type { Child, EngineInterface, Register } from 'claude-code'
 
 import type { Post, View } from '../types'
+import { install, installedPath } from './install'
+import { texts } from './texts'
 
 const PANE = 'agentree'
-const DOWNLOAD = 'https://github.com/LeeSangHyeok0731/Agentree/releases'
 /** 이 플러그인이 아는 `--embed` 형식의 버전 */
 const PROTOCOL = 'embed 1'
 const EMPTY: View = { lines: [] }
@@ -15,6 +16,8 @@ let child: Child | undefined
 let size: { cols: number; rows: number } | undefined
 /** 패널이 열려 있다. 띄우는 사이에 닫혔으면 agentree를 켜지 않는다. */
 let isOpen = false
+/** 설치하는 중이다. 패널을 닫아도 설치는 계속된다. */
+let isInstalling = false
 /** 창 전체로 열려 있다 */
 let isFull = false
 // 화면이 겹쳐 보낸 키 중 이미 넘긴 것을 거른다
@@ -27,20 +30,45 @@ async function show($: EngineInterface, next: View) {
   await update($, view, () => next)
 }
 
-/** 이 컴퓨터의 agentree. 개발 중에는 AGENTREE_BIN으로 바꾼다. */
-async function program($: EngineInterface) {
-  return (await $.env.get('AGENTREE_BIN')) || 'agentree'
+/** `--embed`에 답하는 형식의 버전. 없는 파일이면 undefined. 이전 버전에 바로 --embed를 주면 터미널에 TUI를 그려 버리므로 먼저 묻는다. */
+async function version($: EngineInterface, bin: string): Promise<string | undefined> {
+  const asked = await $.process.run([bin, '--embed', '--version']).catch(() => undefined)
+  return asked?.stdout.trim()
 }
 
-/** 띄울 수 없으면 그 이유. 이전 버전에 바로 --embed를 주면 터미널에 TUI를 그려 버리므로 먼저 묻는다. */
-async function problem($: EngineInterface, bin: string): Promise<string | undefined> {
-  try {
-    const { stdout } = await $.process.run([bin, '--embed', '--version'])
-    if (stdout.trim().endsWith(PROTOCOL)) return undefined
-    return `설치된 버전(${stdout.trim()})과 플러그인이 맞지 않습니다. 둘 다 최신으로 업데이트해 주세요: ${DOWNLOAD}`
-  } catch {
-    return `agentree 명령을 찾지 못했습니다. 설치한 뒤 Claude Code를 다시 켜 주세요: ${DOWNLOAD}`
+/** 띄울 수 있는 agentree. 없으면 이유를 보여주고 undefined. 개발 중에는 AGENTREE_BIN만 본다. */
+async function program($: EngineInterface): Promise<string | undefined> {
+  const t = await texts($)
+  const custom = await $.env.get('AGENTREE_BIN')
+  const installed = custom ? undefined : await installedPath($)
+  // 막 설치했으면 켜져 있던 Claude Code의 PATH에는 아직 없다
+  for (const bin of custom ? [custom] : ['agentree', installed]) {
+    const found = bin && (await version($, bin))
+    if (!bin || !found) continue
+    if (found.endsWith(PROTOCOL)) return bin
+    await show($, { lines: [], notice: t.mismatch(found) })
+    return undefined
   }
+  await show($, installed ? { lines: [], notice: t.offer, button: t.install } : { lines: [], notice: t.missing })
+  return undefined
+}
+
+/** 패널의 설치 단추. 끝나면 그 자리에서 연다. */
+async function setUp($: EngineInterface) {
+  if (isInstalling) return
+  isInstalling = true
+  const t = await texts($)
+  try {
+    await show($, { lines: [], notice: t.installing })
+    await install($)
+  } catch (e) {
+    const reason = e instanceof Error ? e.message : String(e)
+    await show($, { lines: [], notice: t.failed(reason), button: t.retry })
+    return
+  } finally {
+    isInstalling = false
+  }
+  await start($)
 }
 
 function send($: EngineInterface, messages: object[]) {
@@ -73,7 +101,7 @@ async function follow($: EngineInterface, token: Child) {
       rest = lines.pop() ?? ''
       const messages = lines.filter(Boolean).map(line => JSON.parse(line))
       if (messages.some(m => m.restart)) restart = true
-      if (messages.some(m => m.bell)) $.ui.toast('입력을 기다리는 세션이 있습니다')
+      if (messages.some(m => m.bell)) $.ui.toast((await texts($)).waiting)
       // 밀린 화면은 건너뛰고 마지막 것만 그린다
       const last = messages.filter(m => m.lines).pop()
       if (last) await show($, { lines: last.lines })
@@ -87,18 +115,14 @@ async function follow($: EngineInterface, token: Child) {
   // 업데이트했으면 새 버전을 띄운다. 첫 화면이 올 때까지 업데이트 중이라는 화면을 그대로 둔다.
   if (code === 0 && restart) await start($)
   else if (code === 0) await $.ui.close({ id: PANE })
-  else await show($, { lines: [], notice: `agentree가 멈췄습니다. ${errors.trim()}` })
+  else await show($, { lines: [], notice: (await texts($)).stopped(errors.trim()) })
 }
 
 async function start($: EngineInterface) {
-  if (child) return
+  if (child || isInstalling || !isOpen) return
   const bin = await program($)
-  const notice = await problem($, bin)
-  if (notice) {
-    await show($, { lines: [], notice })
-    return
-  }
-  if (!isOpen) return
+  // 찾는 사이에 닫혔거나 다른 쪽에서 이미 띄웠을 수 있다
+  if (!bin || child || !isOpen) return
   const { token } = await $.process.open({ argv: [bin, '--embed'] })
   child = token
   if (size) send($, [size])
@@ -115,7 +139,7 @@ export const register: Register = on => {
   on('session.start', async ($, e, next) => {
     await $.command.register({
       name: 'agentree',
-      description: '세션과 서브에이전트 트리를 옆에 띄우거나 닫습니다 (full: 전체 화면)',
+      description: (await texts($)).command,
     })
     return next(e)
   })
@@ -136,7 +160,7 @@ export const register: Register = on => {
       columns: 100,
       ...(isFull ? { placement: 'full' as const } : {}),
     })
-    if (!child) await show($, EMPTY)
+    if (!child && !isInstalling) await show($, EMPTY)
     await start($)
     return {}
   })
@@ -185,14 +209,25 @@ export const register: Register = on => {
   })
 
   on('ui.render', { component: 'Pane', requestId: PANE }, async ($, e) => {
-    const { lines, notice } = await read($, view)
+    const { lines, notice, button } = await read($, view)
     if (e.surface !== 'terminal' && e.surface !== 'desktop') {
       const { Text } = $.ui.resolve(e)
-      return <Text>터미널에서 열어 주세요.</Text>
+      return <Text>{(await texts($)).terminalOnly}</Text>
     }
     isFull = e.props.placement === 'full'
-    const { Box, Client, Text } = $.ui.resolve(e)
-    if (notice) return <Text>{notice}</Text>
+    const { Box, Button, Client, Text } = $.ui.resolve(e)
+    if (notice) {
+      return (
+        <Box flexDirection="column" gap={1}>
+          <Text>{notice}</Text>
+          {button && (
+            <Button key="install" autoFocus onPress={() => setUp($)}>
+              {button}
+            </Button>
+          )}
+        </Box>
+      )
+    }
     return (
       <Box width={e.props.bodyColumns} height={e.props.scroll.bodyRows}>
         <Client

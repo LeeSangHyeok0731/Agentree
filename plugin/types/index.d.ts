@@ -14,6 +14,8 @@ export type View = {
   lines: Run[][]
   /** 화면 대신 보여줄 안내 */
   notice?: string
+  /** 안내 아래에 둘 설치 단추의 이름 */
+  button?: string
 }
 
 export type Key = {
