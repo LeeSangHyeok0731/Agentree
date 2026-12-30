@@ -146,10 +146,10 @@
   },
   "plugin": {
     "title": "Claude Code plugin (experimental)",
-    "intro": "See the same screen inside Claude Code without splitting the terminal. Agentree 0.18.0 or later must be <download>installed</download>.",
+    "intro": "See the same screen inside Claude Code without splitting the terminal. On Windows you do not need to install Agentree first. On Linux, <download>install</download> 0.18.0 or later first.",
     "install": "Enter the command below once in Claude Code.",
-    "restart": "Restart Claude Code.",
-    "open": "Open the pane with the command below. Enter it again to close the pane. <code>/agentree full</code> takes the whole window.",
+    "open": "Open the pane with the command below. Enter it again to close the pane. <code>/agentree full</code> takes the whole window. Click the arrow at the top left to fold it.",
+    "setup": "If Agentree is not installed, on Windows the pane shows an <b>Install</b> button. It installs the desktop app and the <code>agentree</code> command, then opens right away.",
     "keys": {
       "move": "Move",
       "talk": "Open conversation",
@@ -160,7 +160,7 @@
     },
     "focus": "After returning to the prompt, click the pane to control it again. Letter keys do not work while a Korean input mode is on.",
     "above": "If the pane opens above the prompt instead of beside the chat, run <code>/tui fullscreen</code>, make the terminal at least 110 columns wide, and open it again.",
-    "note": "This is experimental, so there may be problems. The plugin’s own messages are only in Korean for now."
+    "note": "This is experimental, so there may be problems. If <code>/agentree</code> is not found, run <code>/reload-plugins</code>."
   },
   "play": {
     "title": "Try it yourself",

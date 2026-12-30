@@ -146,10 +146,10 @@
   },
   "plugin": {
     "title": "Plugin de Claude Code (experimental)",
-    "intro": "Mira la misma pantalla dentro de Claude Code sin dividir la terminal. Necesitas tener <download>instalado</download> Agentree 0.18.0 o posterior.",
+    "intro": "Mira la misma pantalla dentro de Claude Code sin dividir la terminal. En Windows no hace falta instalar Agentree antes. En Linux, <download>instala</download> primero la versión 0.18.0 o posterior.",
     "install": "Escribe una vez en Claude Code el comando de abajo.",
-    "restart": "Reinicia Claude Code.",
-    "open": "Abre el panel con el comando de abajo. Escríbelo otra vez para cerrarlo. <code>/agentree full</code> ocupa toda la ventana.",
+    "open": "Abre el panel con el comando de abajo. Escríbelo otra vez para cerrarlo. <code>/agentree full</code> ocupa toda la ventana. Haz clic en la flecha de arriba a la izquierda para plegarlo.",
+    "setup": "Si Agentree no está instalado, en Windows el panel muestra el botón <b>Install</b>. Instala la aplicación de escritorio y el comando <code>agentree</code>, y se abre enseguida.",
     "keys": {
       "move": "Mover",
       "talk": "Abrir conversación",
@@ -160,7 +160,7 @@
     },
     "focus": "Después de volver al prompt, haz clic en el panel para controlarlo de nuevo. Las teclas de letras no funcionan con el modo de entrada coreano activado.",
     "above": "Si el panel se abre encima del prompt y no al lado, ejecuta <code>/tui fullscreen</code>, amplía la terminal a 110 columnas o más y vuelve a abrirlo.",
-    "note": "Es una función experimental y puede haber problemas. Por ahora, los mensajes propios del plugin están solo en coreano."
+    "note": "Es una función experimental y puede haber problemas. Si no se encuentra <code>/agentree</code>, ejecuta <code>/reload-plugins</code>."
   },
   "play": {
     "title": "Pruébalo",

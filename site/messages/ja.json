@@ -146,10 +146,10 @@
   },
   "plugin": {
     "title": "Claude Code プラグイン (実験的)",
-    "intro": "ターミナルを分割せずに、Claude Code の中で同じ画面を見られます。Agentree 0.18.0 以降の<download>インストール</download>が必要です。",
+    "intro": "ターミナルを分割せずに、Claude Code の中で同じ画面を見られます。Windows では Agentree を先にインストールする必要はありません。Linux では先に 0.18.0 以降を<download>インストール</download>してください。",
     "install": "Claude Code で下のコマンドを一度入力します。",
-    "restart": "Claude Code を起動し直します。",
-    "open": "下のコマンドでパネルを開きます。もう一度入力すると閉じます。<code>/agentree full</code> はウィンドウ全体に開きます。",
+    "open": "下のコマンドでパネルを開きます。もう一度入力すると閉じます。<code>/agentree full</code> はウィンドウ全体に開きます。 左上の矢印をクリックすると折りたためます。",
+    "setup": "Agentree がない場合、Windows ではパネルに <b>Install</b> ボタンが出ます。押すとデスクトップアプリと <code>agentree</code> コマンドを一緒にインストールし、すぐに開きます。",
     "keys": {
       "move": "移動",
       "talk": "会話を見る",
@@ -160,7 +160,7 @@
     },
     "focus": "プロンプトに戻ったあと、パネルをクリックするとまた操作できます。文字キーは韓国語の入力モードでは使えません。",
     "above": "パネルが横ではなくプロンプトの上に開くときは、<code>/tui fullscreen</code> を実行し、ターミナルの幅を 110 桁以上に広げてから開き直してください。",
-    "note": "実験的な機能のため、問題が起きることがあります。プラグイン自体のメッセージは、今のところ韓国語だけです。"
+    "note": "実験的な機能のため、問題が起きることがあります。<code>/agentree</code> が見つからないときは <code>/reload-plugins</code> を実行してください。"
   },
   "play": {
     "title": "試してみる",

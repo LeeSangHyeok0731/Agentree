@@ -14,7 +14,12 @@ export type View = {
   lines: Run[][]
   /** 화면 대신 보여줄 안내 */
   notice?: string
+  /** 안내 아래에 둘 설치 단추의 이름 */
+  button?: string
 }
+
+/** 접기 전에 패널이 있던 곳. 접지 않았으면 null. */
+export type Folded = 'dock' | 'inline' | null
 
 export type Key = {
   /** 몇 번째로 누른 키인지. 다시 받은 키를 거르는 데 쓴다. */
@@ -30,6 +35,6 @@ export type Post = { id: string; cols: number; rows: number; keys: Key[] }
 
 declare module 'claude-code' {
   interface PluginState {
-    agentree: { view: Shaped<View> }
+    agentree: { view: Shaped<View>; folded: Folded }
   }
 }

@@ -75,17 +75,19 @@ Split your terminal in two, with `claude` on one side and `agentree` on the othe
 
 ### Inside Claude Code (plugin, experimental)
 
-Shows the TUI in a pane beside the chat. Install Agentree 0.18.0 or later, then install the plugin once in Claude Code and restart it.
+Shows the TUI in a pane beside the chat. Run the command below once in Claude Code and it is ready to use. If `/agentree` is not found, run `/reload-plugins`.
 
 ```
 /plugin install agentree --marketplace LeeSangHyeok0731/Agentree
 ```
 
+- **If Agentree is not installed**, on Windows the pane shows an **Install** button. It downloads the latest setup file from GitHub, checks that the file is the right one, installs the desktop app and the `agentree` command, and opens right away. On Linux, [install it first](#installation) (0.18.0 or later).
 - `/agentree`: open / close the pane. `/agentree full` takes the whole window.
 - In the fullscreen layout (`/tui fullscreen`) with a terminal at least 110 columns wide it opens beside the chat; otherwise above the prompt.
 - The shortcuts are the same as in the TUI. `q` closes it and `Esc` returns to the prompt; click the pane to control it again. To leave a search in a conversation, press `Enter` and then `q`.
 - From 0.19.0 you can also update with `u` in the pane; it then switches to the new version. With 0.18.0, use the app or `agentree` in a terminal.
-- To update the plugin itself, run `claude plugin update agentree@agentree` and restart Claude Code. The plugin's own messages are in Korean for now.
+- Click the arrow at the top left to fold the pane. Only `◂ Agentree` (beside the chat) or `▴ Agentree` (above the prompt) stays above the prompt. Click it to unfold the pane as you left it.
+- To update the plugin itself, run `claude plugin update agentree@agentree`, then `/reload-plugins` in Claude Code.
 
 ### Desktop window
 

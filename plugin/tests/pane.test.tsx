@@ -65,7 +65,7 @@ test('--embed를 모르는 이전 버전은 실행하지 않고 안내한다', a
   let opened = false
   on('ui.panes', () => ({ value: [] }))
   on('ui.open', () => ({ value: { isPlaced: true } }))
-  on('env.get', () => ({ value: undefined }))
+  on('env.get', (_, e) => ({ value: e.name === 'LANG' ? 'ko_KR.UTF-8' : undefined }))
   on('process.run', () => ({
     value: { exitCode: 0, stdout: 'agentree 0.17.1\n', stderr: '', isStdoutTruncated: false, isStderrTruncated: false },
   }))
@@ -117,4 +117,166 @@ test('업데이트하고 끝나면 패널을 닫지 않고 새 agentree를 띄�
   expect(opened).toBe(2)
   expect(closed).toBe(false)
   await ui.unmount()
+})
+
+const WINDOWS: Record<string, string> = {
+  OS: 'Windows_NT',
+  LOCALAPPDATA: 'C:\\Local',
+  APPDATA: 'C:\\Roaming',
+  SystemRoot: 'C:\\Windows',
+}
+const INSTALLED = 'C:\\Local\\Agentree\\bin\\agentree.exe'
+const SHA = 'ab'.repeat(32)
+const SETUP = 'https://github.com/LeeSangHyeok0731/Agentree/releases/download/v9.9.9/Agentree_9.9.9_x64-setup.exe'
+
+/** agentree가 없는 Windows. 설치 스크립트를 실행하면 설치 폴더에 생긴다. */
+type On = Parameters<Extract<Parameters<typeof test>[1], (...args: never[]) => unknown>>[1]
+function emptyWindows(on: On, { language, url }: { language: string; url: string }) {
+  const seen = { scripts: [] as (Record<string, string> | undefined)[], opened: [] as string[] }
+  const ran = (stdout: string) => ({
+    value: { exitCode: 0, stdout, stderr: '', isStdoutTruncated: false, isStderrTruncated: false },
+  })
+  on('ui.panes', () => ({ value: [] }))
+  on('ui.open', () => ({ value: { isPlaced: true } }))
+  on('env.get', (_, e) => ({ value: WINDOWS[e.name] }))
+  on('fs.read', () => ({ value: `${language}\n` }))
+  on('http.fetch', () => {
+    const assets = [{ name: 'Agentree_9.9.9_x64-setup.exe', digest: `sha256:${SHA}`, browser_download_url: url }]
+    return { value: { status: 200, ok: true, headers: {}, text: JSON.stringify({ assets }) } }
+  })
+  on('process.run', (_, e) => {
+    const bin = e.argv[0] ?? ''
+    if (bin.endsWith('powershell.exe')) {
+      seen.scripts.push(e.init?.env)
+      return ran('')
+    }
+    if (bin === INSTALLED && seen.scripts.length > 0) return ran('agentree 9.9.9 embed 1\n')
+    throw new Error('ENOENT')
+  })
+  on('process.open', (_, e) => {
+    seen.opened.push(e.argv[0] ?? '')
+    return { value: {} }
+  })
+  on('process.send', () => ({ value: undefined }))
+  let isDrawn = false
+  on('process.read', () => {
+    if (isDrawn) return new Promise<never>(() => {})
+    isDrawn = true
+    return { value: { stream: 'stdout' as const, text: `${JSON.stringify({ lines: [[{ t: 'tree' }]] })}\n` } }
+  })
+  return seen
+}
+
+test('agentree가 없으면 묻고, 단추를 누르면 설치한 뒤 그 자리에서 연다', async ($, on) => {
+  const seen = emptyWindows(on, { language: 'ko', url: SETUP })
+  await $.command.run(COMMAND)
+  const ui = await $.ui.mount(PANE)
+  expect((await ui.find({ type: 'Text' }))?.text).toMatch(/설치되어 있지 않습니다/)
+  // 누르기 전에는 아무것도 받지 않는다
+  expect(seen.scripts).toEqual([])
+
+  await ui.press({ key: 'install' })
+  let found
+  for (let i = 0; i < 50 && !found; i++) {
+    await ui.redraw()
+    found = await ui.find({ in: 'screen', type: 'Text', text: /tree/ })
+  }
+  expect(found?.text).toBe('tree')
+  expect(seen.scripts).toEqual([{ AGENTREE_SETUP_URL: SETUP, AGENTREE_SETUP_SHA256: SHA }])
+  expect(seen.opened).toEqual([INSTALLED])
+  await ui.unmount()
+})
+
+test('다른 곳에 있는 파일은 받지 않고, 한국어가 아니면 영어로 알린다', async ($, on) => {
+  const seen = emptyWindows(on, { language: 'de', url: 'https://example.com/Agentree_9.9.9_x64-setup.exe' })
+  await $.command.run(COMMAND)
+  const ui = await $.ui.mount(PANE)
+  await ui.press({ key: 'install' })
+  let found
+  for (let i = 0; i < 50 && !found; i++) {
+    await ui.redraw()
+    found = await ui.find({ type: 'Text', text: /Could not install/ })
+  }
+  expect(found?.text).toMatch(/no setup file/)
+  expect(seen.scripts).toEqual([])
+  expect(seen.opened).toEqual([])
+  await ui.unmount()
+})
+
+/** 시험하는 환경에는 있지만 타입에는 없다 */
+declare function setTimeout(run: () => void, ms: number): unknown
+
+/** 여는 데 시간이 걸리는 agentree. 켠 수와 끈 수를 센다. */
+function slowStart(on: On) {
+  const seen = { opened: 0, closed: 0, isPlaced: false, release: () => {} }
+  const gate = new Promise<void>(resolve => {
+    seen.release = resolve
+  })
+  on('ui.panes', () => ({
+    value: seen.isPlaced ? [{ id: 'agentree', title: 'Agentree', isPlaced: true, isShown: true, isFocused: true }] : [],
+  }))
+  on('ui.open', () => ({ value: { isPlaced: true } }))
+  on('ui.close', () => ({ value: undefined }))
+  on('env.get', () => ({ value: undefined }))
+  on('process.run', () => ({
+    value: { exitCode: 0, stdout: 'agentree 0.18.0 embed 1\n', stderr: '', isStdoutTruncated: false, isStderrTruncated: false },
+  }))
+  on('process.open', async () => {
+    seen.opened++
+    await gate
+    return { value: {} }
+  })
+  on('process.close', () => {
+    seen.closed++
+    return { value: undefined }
+  })
+  on('process.send', () => ({ value: undefined }))
+  on('process.read', () => new Promise<never>(() => {}))
+  return seen
+}
+
+test('여는 중에 또 열어도 agentree는 하나만 켠다', async ($, on) => {
+  const seen = slowStart(on)
+  const first = $.command.run(COMMAND)
+  const second = $.command.run(COMMAND)
+  setTimeout(seen.release, 50)
+  await Promise.all([first, second])
+  expect(seen.opened).toBe(1)
+})
+
+test('여는 중에 닫으면 agentree를 남기지 않는다', async ($, on) => {
+  const seen = slowStart(on)
+  const opening = $.command.run(COMMAND)
+  while (seen.opened === 0) await new Promise<void>(resolve => setTimeout(resolve, 1))
+  seen.isPlaced = true
+  await $.command.run(COMMAND)
+  seen.release()
+  await opening
+  expect(seen.closed).toBe(1)
+})
+
+test('화살표로 접으면 agentree를 켜 둔 채 한 줄만 남기고, 누르면 그대로 펼친다', async ($, on) => {
+  const seen = slowStart(on)
+  seen.release()
+  const band = {
+    plugin: 'agentree',
+    component: 'AbovePrompt',
+    surface: 'terminal',
+    props: { hasSurvey: false, isCollapsed: false, isWorking: false, maxRows: 10, bodyColumns: 80, scroll: { offset: 0, bodyRows: 10 }, view: {} },
+  } as const
+  await $.command.run(COMMAND)
+  for (const [placement, arrow] of [['dock', '◂'], ['inline', '▴']] as const) {
+    const pane = await $.ui.mount({ ...PANE, props: { ...PANE.props, placement } })
+    await pane.press({ key: 'fold' })
+    await pane.unmount()
+    expect(seen.closed).toBe(0)
+
+    const row = await $.ui.mount(band)
+    expect((await row.find({ key: 'unfold' }))?.text).toBe(`${arrow} Agentree`)
+    await row.press({ key: 'unfold' })
+    await row.redraw()
+    expect(await row.find({ key: 'unfold' })).toBe(undefined)
+    await row.unmount()
+    expect(seen.opened).toBe(1)
+  }
 })

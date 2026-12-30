@@ -146,10 +146,10 @@
   },
   "plugin": {
     "title": "Claude Code 插件（实验性）",
-    "intro": "无需拆分终端，即可在 Claude Code 中查看同样的界面。需要先<download>安装</download> Agentree 0.18.0 或更高版本。",
+    "intro": "无需拆分终端，即可在 Claude Code 中查看同样的界面。在 Windows 上无需事先安装 Agentree。在 Linux 上请先<download>安装</download> 0.18.0 或更高版本。",
     "install": "在 Claude Code 中输入一次下面的命令。",
-    "restart": "重新启动 Claude Code。",
-    "open": "用下面的命令打开面板，再次输入即可关闭。<code>/agentree full</code> 会占满整个窗口。",
+    "open": "用下面的命令打开面板，再次输入即可关闭。<code>/agentree full</code> 会占满整个窗口。点击左上角的箭头可将其折叠。",
+    "setup": "如果尚未安装 Agentree，在 Windows 上面板会显示 <b>Install</b> 按钮。点击后会一起安装桌面应用和 <code>agentree</code> 命令，然后直接打开。",
     "keys": {
       "move": "移动",
       "talk": "查看对话",
@@ -160,7 +160,7 @@
     },
     "focus": "回到输入框后，点击面板即可继续操作。韩语输入状态下字母键不起作用。",
     "above": "如果面板没有在侧边打开，而是出现在输入框上方，请运行 <code>/tui fullscreen</code>，把终端加宽到至少 110 列，然后重新打开。",
-    "note": "这是实验性功能，可能会有问题。插件自身的提示目前只有韩语。"
+    "note": "这是实验性功能，可能会有问题。如果提示找不到 <code>/agentree</code>，请运行 <code>/reload-plugins</code>。"
   },
   "play": {
     "title": "亲自试试",
