@@ -26,11 +26,28 @@ const USAGE = `사용법: ./dev [--website] [--app] [--tui | --plugin-tui | --pl
 const FOREGROUND = ["tui", "plugin-tui", "plugin-light"];
 
 // npm을 거치지 않고 node로 바로 띄운다. Windows에서 Ctrl+C 때 배치 파일이 되묻지 않게 하려는 것이다.
+/** 빌드한 agentree의 복사본. Windows는 실행 중인 파일을 바꾸지 못해, 패널을 켜 둔 채로도 다시 빌드할 수 있게 한다. */
+function copyBuilt() {
+  const exe = windows ? "agentree.exe" : "agentree";
+  const dir = path.join(root, "target/dev/plugin");
+  fs.mkdirSync(dir, { recursive: true });
+  for (const old of fs.readdirSync(dir)) {
+    try {
+      fs.rmSync(path.join(dir, old), { recursive: true });
+    } catch {
+      // 다른 Claude Code가 아직 쓰고 있다
+    }
+  }
+  const copy = path.join(fs.mkdtempSync(path.join(dir, "run-")), exe);
+  fs.copyFileSync(path.join(root, "target/debug", exe), copy);
+  return copy;
+}
+
 const plugin = (dir) => ({
   cwd: ".",
-  // 설치된 agentree 대신 방금 빌드한 것을 쓰게 한다
   build: ["cargo", ["build", "-p", "agentree-tui"]],
-  env: { AGENTREE_BIN: path.join(root, "target/debug", windows ? "agentree.exe" : "agentree") },
+  // 설치된 agentree 대신 방금 빌드한 것을 쓰게 한다
+  env: () => ({ AGENTREE_BIN: copyBuilt() }),
   command: (args) => ["claude", ["--plugin-dir", path.join(root, dir), ...args]],
 });
 
@@ -141,7 +158,7 @@ function main() {
     else if (prefixed) output = "pipe";
     const child = spawn(command, args, {
       cwd,
-      env: { ...process.env, ...target.env },
+      env: { ...process.env, ...target.env?.() },
       stdio: [foreground ? "inherit" : "ignore", output, output],
       // Unix에서는 프로세스 그룹째로 끝낼 수 있게 따로 묶는다
       detached: !windows && !foreground,
