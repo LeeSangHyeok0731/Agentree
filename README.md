@@ -12,7 +12,7 @@ Claude Code가 띄운 서브에이전트를 실시간 트리로 보여줍니다.
 
 소개와 다운로드: https://leesanghyeok0731.github.io/Agentree/
 
-> Anthropic이 만든 공식 도구가 아닙니다. Claude Code가 이 컴퓨터에 남기는 기록(`~/.claude`)을 읽기만 하고, 세션 내용을 외부로 보내지 않습니다. 인터넷은 새 버전을 확인하고 받을 때와 GitHub CLI로 PR 제목을 읽을 때만 씁니다.
+> Anthropic이 만든 공식 도구가 아닙니다. Claude Code가 이 컴퓨터에 남기는 기록(`~/.claude`)을 읽기만 하고, 세션 내용을 외부로 보내지 않습니다. 인터넷은 Agentree를 설치하거나 업데이트할 때와 GitHub CLI로 PR 제목을 읽을 때만 씁니다.
 
 ## 설치
 
@@ -75,18 +75,19 @@ agentree --version       # 버전 출력
 
 ### Claude Code 안에서 (플러그인, 실험적)
 
-Claude Code 옆 패널에 TUI를 그대로 띄웁니다. Claude Code에서 아래 명령을 한 번 실행하면 바로 쓸 수 있습니다. `/agentree`가 없다고 나오면 `/reload-plugins`를 실행하세요.
+Claude Code 옆 패널에 TUI를 그대로 띄웁니다. Claude Code에서 아래 명령을 한 번 실행한 뒤 `/agentree`로 여세요. `/agentree`가 없다고 나오면 `/reload-plugins`를 실행하면 됩니다.
 
 ```
 /plugin install agentree --marketplace LeeSangHyeok0731/Agentree
 ```
 
-- **Agentree가 없으면** Windows에서는 패널에 **설치** 단추가 나옵니다. 누르면 최신 설치 파일을 GitHub에서 받아 파일이 맞는지 확인하고, 데스크톱 앱과 `agentree` 명령을 함께 설치한 뒤 바로 엽니다. Linux에서는 [먼저 설치](#설치)하세요(0.18.0 이상).
-- `/agentree`: 패널 열기 / 닫기. `/agentree full`은 창 전체로 엽니다.
+Windows에서는 Agentree를 미리 설치하지 않아도 됩니다. 패널에 나오는 **설치** 단추를 누르면 데스크톱 앱과 `agentree` 명령을 함께 설치하고 바로 엽니다. Linux에서는 0.18.0 이상을 [먼저 설치](#설치)하세요.
+
+- `/agentree`를 다시 입력하면 닫힙니다. `/agentree full`은 창 전체로 엽니다.
 - 전체 화면 레이아웃(`/tui fullscreen`)에서 터미널 폭이 110칸 이상이면 옆에, 아니면 프롬프트 위에 열립니다.
-- 왼쪽 위의 화살표를 클릭하면 패널이 접히고 프롬프트 위에 `◂ Agentree`(옆) 또는 `▴ Agentree`(위)만 남습니다. 그것을 클릭하면 접기 전 상태로 펼쳐집니다.
-- 단축키는 TUI와 같습니다. `q`로 닫고, `Esc`로 프롬프트로 돌아갑니다. 패널을 클릭하면 다시 조작할 수 있습니다. 대화에서 찾기를 끝낼 때는 `Enter`를 누른 뒤 `q`를 누르세요.
-- 0.19.0부터 패널에서도 `u`로 업데이트할 수 있습니다. 끝나면 패널이 새 버전으로 바뀝니다. 0.18.0에서는 앱이나 터미널의 `agentree`에서 하세요.
+- 왼쪽 위의 화살표를 클릭하면 접히고 프롬프트 위에 `◂ Agentree`나 `▴ Agentree`만 남습니다. 그걸 클릭하면 접기 전 상태로 펼쳐집니다.
+- 단축키는 TUI와 같습니다. `q`로 닫고 `Esc`로 프롬프트로 돌아가며, 패널을 클릭하면 다시 조작할 수 있습니다. 대화에서 찾기를 끝낼 때는 `Enter`를 누른 뒤 `q`를 누르세요.
+- 0.19.0부터는 패널에서도 `u`로 업데이트합니다. 0.18.0이라면 앱이나 터미널의 `agentree`에서 하세요.
 - 플러그인 자체는 `claude plugin update agentree@agentree`로 업데이트한 뒤 Claude Code에서 `/reload-plugins`를 실행합니다.
 
 ### 데스크톱 창
@@ -158,8 +159,6 @@ Agentree 앱을 실행한 뒤, 창 왼쪽 위의 📁 버튼이나 `o` 키로 Cl
 `g`를 누르거나 데스크톱 앱의 🌐 버튼으로 고릅니다. 앱과 TUI가 같은 설정을 쓰며, 이미 켜져 있는 다른 쪽은 다음에 켤 때 바뀝니다. 고른 적이 없으면 컴퓨터의 표시 언어를 따르고, 지원하지 않는 언어면 영어로 나옵니다.
 
 한 번만 다른 언어로 보려면 `agentree --lang en`처럼 실행하세요. 코드는 `ko`, `en`, `ja`, `zh-CN`, `es`, `fr`, `de`입니다.
-
-설정은 Windows에서는 `%APPDATA%\Agentree\language`, Linux에서는 `~/.config/Agentree/language`, macOS에서는 `~/Library/Application Support/Agentree/language`에 저장됩니다.
 
 번역은 원어민의 검수를 받지 않았습니다. 어색한 곳이 있으면 [Issues](https://github.com/LeeSangHyeok0731/Agentree/issues)에 알려 주세요.
 

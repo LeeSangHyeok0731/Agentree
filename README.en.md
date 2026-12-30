@@ -12,7 +12,7 @@ You can also check how many tokens a session used and what that would cost at AP
 
 Overview and downloads: https://leesanghyeok0731.github.io/Agentree/en/
 
-> This is not an official Anthropic tool. It only reads the logs Claude Code leaves on your computer (`~/.claude`) and does not send your sessions anywhere. It goes online only to check for and download new versions, and to read PR titles through the GitHub CLI.
+> This is not an official Anthropic tool. It only reads the logs Claude Code leaves on your computer (`~/.claude`) and does not send your sessions anywhere. It goes online only to install or update Agentree, and to read PR titles through the GitHub CLI.
 
 ## Installation
 
@@ -75,18 +75,19 @@ Split your terminal in two, with `claude` on one side and `agentree` on the othe
 
 ### Inside Claude Code (plugin, experimental)
 
-Shows the TUI in a pane beside the chat. Run the command below once in Claude Code and it is ready to use. If `/agentree` is not found, run `/reload-plugins`.
+Shows the TUI in a pane beside the chat. Run the command below once in Claude Code, then open the pane with `/agentree`. If `/agentree` is not found, run `/reload-plugins`.
 
 ```
 /plugin install agentree --marketplace LeeSangHyeok0731/Agentree
 ```
 
-- **If Agentree is not installed**, on Windows the pane shows an **Install** button. It downloads the latest setup file from GitHub, checks that the file is the right one, installs the desktop app and the `agentree` command, and opens right away. On Linux, [install it first](#installation) (0.18.0 or later).
-- `/agentree`: open / close the pane. `/agentree full` takes the whole window.
+On Windows you do not need to install Agentree first. Click the **Install** button in the pane and it installs the desktop app and the `agentree` command, then opens. On Linux, [install 0.18.0 or later first](#installation).
+
+- Enter `/agentree` again to close the pane. `/agentree full` takes the whole window.
 - In the fullscreen layout (`/tui fullscreen`) with a terminal at least 110 columns wide it opens beside the chat; otherwise above the prompt.
-- The shortcuts are the same as in the TUI. `q` closes it and `Esc` returns to the prompt; click the pane to control it again. To leave a search in a conversation, press `Enter` and then `q`.
-- From 0.19.0 you can also update with `u` in the pane; it then switches to the new version. With 0.18.0, use the app or `agentree` in a terminal.
-- Click the arrow at the top left to fold the pane. Only `◂ Agentree` (beside the chat) or `▴ Agentree` (above the prompt) stays above the prompt. Click it to unfold the pane as you left it.
+- Click the arrow at the top left to fold the pane. Only `◂ Agentree` or `▴ Agentree` stays above the prompt; click it to unfold the pane as you left it.
+- The shortcuts are the same as in the TUI. `q` closes the pane and `Esc` returns to the prompt; click the pane to control it again. To leave a search in a conversation, press `Enter` and then `q`.
+- From 0.19.0 you can also update with `u` in the pane. With 0.18.0, use the app or `agentree` in a terminal.
 - To update the plugin itself, run `claude plugin update agentree@agentree`, then `/reload-plugins` in Claude Code.
 
 ### Desktop window
@@ -158,8 +159,6 @@ Press `n` (🔔 button in the desktop app) to be alerted when a session that was
 Press `g`, or use the 🌐 button in the desktop app. The app and the TUI share the setting; if the other one is already open, it changes the next time you start it. Until you choose a language, Agentree follows your computer's display language, or uses English if that is not supported.
 
 To use another language just once, run something like `agentree --lang en`. The codes are `ko`, `en`, `ja`, `zh-CN`, `es`, `fr` and `de`.
-
-The setting is saved in `%APPDATA%\Agentree\language` on Windows, `~/.config/Agentree/language` on Linux and `~/Library/Application Support/Agentree/language` on macOS.
 
 The translations have not been reviewed by native speakers. If something sounds wrong, please open an [issue](https://github.com/LeeSangHyeok0731/Agentree/issues).
 

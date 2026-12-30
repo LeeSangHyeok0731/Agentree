@@ -50,6 +50,8 @@ npm run tauri -- build --no-bundle         # Only the executable, without instal
 
 The folder the desktop app opens at startup is taken from its argument, then the environment variable `AGENTREE_DIR`, then the last folder opened. The last folder is saved in `%APPDATA%\dev.agentree.desktop\last_project.txt` on Windows, `~/.config/dev.agentree.desktop/last_project.txt` on Linux, and `~/Library/Application Support/dev.agentree.desktop/last_project.txt` on macOS.
 
+The chosen display language is saved in `%APPDATA%\Agentree\language` on Windows, `~/.config/Agentree/language` on Linux and `~/Library/Application Support/Agentree/language` on macOS.
+
 Set the environment variable `AGENTREE_NO_UPDATE=1` to stop the app and the TUI from checking for new versions.
 
 ## Releases
