@@ -73,7 +73,7 @@ agentree --version       # 버전 출력
 
 터미널을 둘로 나눠 한쪽에는 `claude`, 다른 쪽에는 `agentree`를 띄워 두면 서브에이전트가 생기고 끝나는 모습을 실시간으로 볼 수 있습니다.
 
-### Claude Code 안에서 (플러그인)
+### Claude Code 안에서 (플러그인, 실험적)
 
 Claude Code 옆 패널에 TUI를 그대로 띄웁니다. Agentree 0.18.0 이상을 설치한 뒤, Claude Code에서 플러그인을 한 번 설치하고 다시 켜세요.
 
