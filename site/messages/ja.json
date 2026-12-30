@@ -191,6 +191,12 @@
       "q": "実行中かどうかはどう判断していますか?",
       "a": "セッションは、Claude Code が <code>~/.claude/sessions</code> に残す情報を使い、そのプロセスがまだ動いているかを確認します。そのため入力を待っているセッションも ● のままで、Claude Code を閉じると2秒以内に ○ に変わります。サブエージェントは結果が返ると ✓、Esc で止めたかセッションが終わると ○ になります。"
     },
+    "plugin": {
+      "q": "Claude Code のプラグインはどう使いますか?",
+      "a": "Agentree 0.18.0 以降をインストールしてから、Claude Code で <code>/plugin install agentree --marketplace LeeSangHyeok0731/Agentree</code> を一度実行し、Claude Code を起動し直します。その後は <code>/agentree</code> でパネルを開閉します。<code>/agentree full</code> はウィンドウ全体に開きます。",
+      "keys": "<kbd>↑</kbd> <kbd>↓</kbd> で行を選び、<kbd>Enter</kbd> で会話を見ます。<kbd>a</kbd> は実行中のみとすべての表示を切り替え、<kbd>Tab</kbd> は詳細に移ってスクロールできるようにします。<kbd>q</kbd> で閉じます。<kbd>Esc</kbd> を押すとパネルを開いたままプロンプトに戻り、パネルをクリックするとまた操作できます。文字キーは韓国語の入力モードでは使えません。",
+      "above": "パネルが横ではなくプロンプトの上に開くときは、<code>/tui fullscreen</code> を実行し、ターミナルの幅を 110 桁以上に広げてから開き直してください。"
+    },
     "privacy": {
       "q": "会話の内容が外部に送られますか?",
       "a": "いいえ。Agentree は Claude Code がこのパソコンの <code>~/.claude</code> に残す記録を読むだけで、変更したりどこかに送ったりはしません。インターネットに接続するのは、GitHub で新しいバージョンを確認してダウンロードするときと、詳細パネルに表示する PR の題名を読むときだけです。PR の題名はこのパソコンでログイン済みの GitHub CLI(<code>gh</code>)で読み、送るのは PR のアドレスだけです。"

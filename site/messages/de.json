@@ -191,6 +191,12 @@
       "q": "Woran erkennt Agentree, was läuft?",
       "a": "Bei Sitzungen prüft es anhand der Angaben, die Claude Code in <code>~/.claude/sessions</code> hinterlässt, ob der Prozess noch lebt. Deshalb bleibt auch eine Sitzung, die auf Ihre Eingabe wartet, bei ● und wechselt innerhalb von 2 Sekunden zu ○, wenn Claude Code geschlossen wird. Ein Subagent wird zu ✓, wenn sein Ergebnis da ist, und zu ○, wenn er mit Esc gestoppt wurde oder die Sitzung zu Ende ist."
     },
+    "plugin": {
+      "q": "Wie benutze ich das Plugin für Claude Code?",
+      "a": "Installieren Sie Agentree 0.18.0 oder neuer, führen Sie <code>/plugin install agentree --marketplace LeeSangHyeok0731/Agentree</code> einmal in Claude Code aus und starten Sie Claude Code neu. Danach öffnet und schließt <code>/agentree</code> den Bereich. <code>/agentree full</code> nutzt das ganze Fenster.",
+      "keys": "Wählen Sie mit <kbd>↑</kbd> <kbd>↓</kbd> eine Zeile und lesen Sie mit <kbd>Enter</kbd> das Gespräch. <kbd>a</kbd> wechselt zwischen nur laufenden und allen, und <kbd>Tab</kbd> springt zu den Details, damit Sie dort scrollen können. <kbd>q</kbd> schließt den Bereich. <kbd>Esc</kbd> führt zurück zum Prompt und lässt den Bereich offen; klicken Sie hinein, um ihn wieder zu steuern. Buchstabentasten funktionieren nicht, solange der koreanische Eingabemodus aktiv ist.",
+      "above": "Öffnet sich der Bereich über dem Prompt statt daneben, führen Sie <code>/tui fullscreen</code> aus, machen Sie das Terminal mindestens 110 Spalten breit und öffnen Sie ihn erneut."
+    },
     "privacy": {
       "q": "Verlassen meine Gespräche den Computer?",
       "a": "Nein. Agentree liest nur die Protokolle, die Claude Code auf diesem Computer unter <code>~/.claude</code> hinterlässt. Es ändert sie nicht und sendet sie nirgendwohin. Eine Internetverbindung gibt es nur, um neue Versionen auf GitHub zu suchen und herunterzuladen und um die Titel der PRs im Detailbereich zu lesen. PR-Titel werden mit der auf diesem Computer angemeldeten GitHub CLI (<code>gh</code>) gelesen; gesendet wird dabei nur die Adresse des PR."

@@ -191,6 +191,12 @@
       "q": "¿Cómo sabe qué está en curso?",
       "a": "En las sesiones, usa la información que Claude Code deja en <code>~/.claude/sessions</code> para comprobar si el proceso sigue vivo. Por eso una sesión que espera tu entrada sigue en ●, y pasa a ○ en menos de 2 segundos al cerrar Claude Code. Un subagente pasa a ✓ cuando llega su resultado, y a ○ si se detuvo con Esc o terminó la sesión."
     },
+    "plugin": {
+      "q": "¿Cómo se usa el plugin de Claude Code?",
+      "a": "Instala Agentree 0.18.0 o posterior, ejecuta una vez <code>/plugin install agentree --marketplace LeeSangHyeok0731/Agentree</code> en Claude Code y reinicia Claude Code. A partir de entonces, <code>/agentree</code> abre y cierra el panel. <code>/agentree full</code> ocupa toda la ventana.",
+      "keys": "Elige una línea con <kbd>↑</kbd> <kbd>↓</kbd> y pulsa <kbd>Enter</kbd> para leer su conversación. <kbd>a</kbd> alterna entre solo lo que está en ejecución y todo, y <kbd>Tab</kbd> pasa a los detalles para desplazarte por ellos. <kbd>q</kbd> cierra el panel. <kbd>Esc</kbd> vuelve al prompt y deja el panel abierto; haz clic en el panel para volver a controlarlo. Las teclas de letras no funcionan con el modo de entrada coreano activado.",
+      "above": "Si el panel se abre encima del prompt y no al lado, ejecuta <code>/tui fullscreen</code>, amplía la terminal a 110 columnas o más y vuelve a abrirlo."
+    },
     "privacy": {
       "q": "¿Sale mi conversación del equipo?",
       "a": "No. Agentree solo lee los registros que Claude Code deja en <code>~/.claude</code> en este equipo; no los cambia ni los envía a ningún sitio. Solo se conecta a internet para buscar y descargar versiones nuevas de GitHub y para leer los títulos de los PR que aparecen en el panel de detalles. Los títulos se leen con la GitHub CLI (<code>gh</code>) que tiene la sesión iniciada en este equipo, y lo único que se envía es la dirección del PR."

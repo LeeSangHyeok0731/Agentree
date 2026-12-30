@@ -191,6 +191,12 @@
       "q": "실행 중인지는 어떻게 판단하나요?",
       "a": "세션은 Claude Code가 <code>~/.claude/sessions</code>에 남기는 정보로 그 프로세스가 아직 살아 있는지 확인합니다. 그래서 입력을 기다리며 쉬는 세션도 ●로 남고, Claude Code를 닫으면 2초 안에 ○로 바뀝니다. 서브에이전트는 결과가 돌아오면 ✓, Esc로 멈췄거나 세션이 끝나면 ○입니다."
     },
+    "plugin": {
+      "q": "Claude Code 플러그인은 어떻게 쓰나요?",
+      "a": "Agentree 0.18.0 이상을 설치한 뒤 Claude Code에서 <code>/plugin install agentree --marketplace LeeSangHyeok0731/Agentree</code>를 한 번 실행하고 Claude Code를 다시 켭니다. 그다음부터는 <code>/agentree</code>로 패널을 열고 닫습니다. <code>/agentree full</code>은 창 전체로 엽니다.",
+      "keys": "<kbd>↑</kbd> <kbd>↓</kbd>로 줄을 고르고 <kbd>Enter</kbd>로 대화를 봅니다. <kbd>a</kbd>는 실행 중인 것만 보기와 전체 보기를 바꾸고, <kbd>Tab</kbd>은 상세로 옮겨 스크롤하게 합니다. <kbd>q</kbd>로 닫습니다. <kbd>Esc</kbd>를 누르면 패널을 둔 채 프롬프트로 돌아가고, 패널을 클릭하면 다시 조작할 수 있습니다. 글자 키는 영문 입력 상태에서만 됩니다.",
+      "above": "패널이 옆이 아니라 프롬프트 위에 열리면 <code>/tui fullscreen</code>을 실행하고 터미널 폭을 110칸 이상으로 넓힌 뒤 다시 여세요."
+    },
     "privacy": {
       "q": "대화 내용이 밖으로 나가나요?",
       "a": "아니요. Agentree는 Claude Code가 이 컴퓨터에 남기는 <code>~/.claude</code> 아래 기록을 읽기만 하고, 바꾸거나 어디로 보내지 않습니다. 인터넷에는 GitHub에서 새 버전을 확인하고 내려받을 때, 그리고 상세 패널에 보이는 PR의 제목을 읽을 때만 접속합니다. PR 제목은 이 컴퓨터에 로그인된 GitHub CLI(<code>gh</code>)로 읽으며, 이때 보내는 것은 PR 주소뿐입니다."
