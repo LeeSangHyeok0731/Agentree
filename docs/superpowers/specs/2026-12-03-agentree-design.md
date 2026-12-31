@@ -111,6 +111,7 @@ enum Event { NodeAdded{parent, node}, NodeUpdated{node}, ParseWarning{count} }
 | 서브에이전트 | 부모의 `tool_use`가 있고 그에 대한 `tool_result`가 아직 없다 | Running |
 | 서브에이전트 | `tool_result`가 있거나 meta의 `finished: true` | Done |
 | 세션 | `~/.claude/sessions/<pid>.json`에 적힌 프로세스가 살아 있음 (생성 시각까지 일치) | Running (활성) |
+| 세션 | 프로세스가 살아 있어도 기록이 `continued-in`(다른 세션으로 넘김)으로 끝남. 그 뒤에 새 지시나 응답이 있으면 해당하지 않는다 | Ended |
 | 세션 | (`sessions` 폴더가 없는 예전 Claude Code) 마지막 기록이 최근 5분 이내 | Running (활성) |
 | 세션 | 그 외 | Ended |
 | 공통 | 판단할 근거가 없다 | Unknown |
