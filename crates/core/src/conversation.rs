@@ -202,146 +202,142 @@ impl Reader {
     }
 }
 
+/// 기록 한 줄을 화면에 보일 항목으로 바꿔 붙인다.
 fn parse(v: &Value, tool_names: &mut HashMap<String, String>, out: &mut Vec<Entry>) {
-    let at = v
-        .get("timestamp")
-        .and_then(Value::as_str)
+    let at = str_at(v, "timestamp")
         .and_then(|s| DateTime::parse_from_rfc3339(s).ok())
         .map(|d| d.with_timezone(&Utc));
-    let entry = |kind, label: &str, text: &str, max: usize, error| {
-        let (text, truncated) = clip(text.trim(), max);
-        Entry {
-            at,
-            kind,
-            label: label.to_owned(),
-            text,
-            error,
-            truncated,
-        }
-    };
-    match v.get("type").and_then(Value::as_str) {
-        Some("user") => {
-            // isMeta는 Claude Code가 끼워 넣은 안내문, isCompactSummary는 압축하며 만든 요약문이다
-            if ["isMeta", "isCompactSummary"]
-                .iter()
-                .any(|k| v.get(*k).and_then(Value::as_bool) == Some(true))
-            {
-                return;
-            }
-            let user_text = |t: &str, out: &mut Vec<Entry>| {
-                let t = t.trim();
-                if t.starts_with(INTERRUPT_PREFIX) {
-                    out.push(entry(
-                        EntryKind::Interrupt,
-                        "",
-                        text("conv.interrupted"),
-                        MAX_TEXT,
-                        false,
-                    ));
-                } else if let Some(t) = prompt::shown(t) {
-                    out.push(entry(EntryKind::User, "", &t, MAX_TEXT, false));
-                }
-            };
-            match v.pointer("/message/content") {
-                Some(Value::String(s)) => user_text(s, out),
-                Some(Value::Array(blocks)) => {
-                    for b in blocks {
-                        match b.get("type").and_then(Value::as_str) {
-                            Some("text") => {
-                                user_text(b.get("text").and_then(Value::as_str).unwrap_or(""), out);
-                            }
-                            Some("tool_result") => {
-                                let id = b.get("tool_use_id").and_then(Value::as_str).unwrap_or("");
-                                let name = tool_names.get(id).map_or("", String::as_str);
-                                let error =
-                                    b.get("is_error").and_then(Value::as_bool) == Some(true);
-                                let text = result_text(b.get("content"));
-                                out.push(entry(
-                                    EntryKind::ToolResult,
-                                    name,
-                                    &text,
-                                    MAX_RESULT,
-                                    error,
-                                ));
-                            }
-                            _ => {}
-                        }
-                    }
-                }
-                _ => {}
-            }
-        }
-        Some("assistant") => {
-            let Some(blocks) = v.pointer("/message/content").and_then(Value::as_array) else {
-                return;
-            };
+    let first = out.len();
+    match str_at(v, "type") {
+        Some("user") => parse_user(v, tool_names, out),
+        Some("assistant") => parse_assistant(v, tool_names, out),
+        Some("system") => out.extend(parse_compact(v)),
+        Some("attachment") => out.extend(parse_hook(v)),
+        _ => {}
+    }
+    for e in &mut out[first..] {
+        e.at = at;
+    }
+}
+
+fn str_at<'a>(v: &'a Value, key: &str) -> Option<&'a str> {
+    v.get(key).and_then(Value::as_str)
+}
+
+fn is_true(v: &Value, key: &str) -> bool {
+    v.get(key).and_then(Value::as_bool) == Some(true)
+}
+
+/// 시각은 `parse`가 채운다.
+fn entry(kind: EntryKind, label: &str, text: &str, max: usize, error: bool) -> Entry {
+    let (text, truncated) = clip(text.trim(), max);
+    Entry {
+        at: None,
+        kind,
+        label: label.to_owned(),
+        text,
+        error,
+        truncated,
+    }
+}
+
+/// 사용자가 친 글과 도구의 결과.
+fn parse_user(v: &Value, tool_names: &HashMap<String, String>, out: &mut Vec<Entry>) {
+    // isMeta는 Claude Code가 끼워 넣은 안내문, isCompactSummary는 압축하며 만든 요약문이다
+    if is_true(v, "isMeta") || is_true(v, "isCompactSummary") {
+        return;
+    }
+    match v.pointer("/message/content") {
+        Some(Value::String(s)) => out.extend(user_text(s)),
+        Some(Value::Array(blocks)) => {
             for b in blocks {
-                match b.get("type").and_then(Value::as_str) {
-                    Some("text") => {
-                        let t = b.get("text").and_then(Value::as_str).unwrap_or("");
-                        if !t.trim().is_empty() {
-                            out.push(entry(EntryKind::Assistant, "", t, MAX_TEXT, false));
-                        }
-                    }
-                    Some("tool_use") => {
-                        let name = b.get("name").and_then(Value::as_str).unwrap_or("?");
-                        if let Some(id) = b.get("id").and_then(Value::as_str) {
-                            tool_names.insert(id.to_owned(), name.to_owned());
-                        }
-                        let input = input_summary(b.get("input"));
-                        out.push(entry(EntryKind::ToolCall, name, &input, MAX_INPUT, false));
+                match str_at(b, "type") {
+                    Some("text") => out.extend(user_text(str_at(b, "text").unwrap_or(""))),
+                    Some("tool_result") => {
+                        let id = str_at(b, "tool_use_id").unwrap_or("");
+                        let name = tool_names.get(id).map_or("", String::as_str);
+                        let text = result_text(b.get("content"));
+                        let error = is_true(b, "is_error");
+                        out.push(entry(EntryKind::ToolResult, name, &text, MAX_RESULT, error));
                     }
                     _ => {}
                 }
             }
         }
-        Some("system") => {
-            if v.get("subtype").and_then(Value::as_str) != Some("compact_boundary") {
-                return;
-            }
-            let size = |k: &str| {
-                v.pointer(&format!("/compactMetadata/{k}"))
-                    .and_then(Value::as_u64)
-                    .map(format_tokens)
-            };
-            let notice = match (size("preTokens"), size("postTokens")) {
-                (Some(pre), Some(post)) => {
-                    fill("conv.compact_sizes", &[("pre", &pre), ("post", &post)])
-                }
-                _ => text("conv.compact").to_owned(),
-            };
-            out.push(entry(EntryKind::Compact, "", &notice, MAX_TEXT, false));
-        }
-        Some("attachment") => {
-            let Some(a) = v.get("attachment") else { return };
-            let kind = a.get("type").and_then(Value::as_str).unwrap_or("");
-            let what = match kind {
-                "hook_non_blocking_error" => text("conv.hook_failed"),
-                "hook_cancelled" => text("conv.hook_timeout"),
-                "hook_blocking_error" => text("conv.hook_blocked"),
-                _ => return,
-            };
-            let name = a
-                .get("hookName")
-                .and_then(Value::as_str)
-                .unwrap_or_else(|| text("conv.hook"));
-            let detail = ["stderr", "blockingError"]
-                .iter()
-                .find_map(|k| {
-                    a.get(*k)
-                        .and_then(Value::as_str)
-                        .filter(|s| !s.trim().is_empty())
-                })
-                .unwrap_or("");
-            let notice = if detail.is_empty() {
-                what.to_owned()
-            } else {
-                fill("conv.hook_detail", &[("what", &what), ("detail", &detail)])
-            };
-            out.push(entry(EntryKind::Hook, name, &notice, MAX_RESULT, true));
-        }
         _ => {}
     }
+}
+
+fn user_text(t: &str) -> Option<Entry> {
+    let t = t.trim();
+    if t.starts_with(INTERRUPT_PREFIX) {
+        let notice = text("conv.interrupted");
+        return Some(entry(EntryKind::Interrupt, "", notice, MAX_TEXT, false));
+    }
+    prompt::shown(t).map(|t| entry(EntryKind::User, "", &t, MAX_TEXT, false))
+}
+
+/// 답과 도구 호출. 결과에 이름을 붙일 수 있게 호출한 도구를 기억한다.
+fn parse_assistant(v: &Value, tool_names: &mut HashMap<String, String>, out: &mut Vec<Entry>) {
+    let Some(blocks) = v.pointer("/message/content").and_then(Value::as_array) else {
+        return;
+    };
+    for b in blocks {
+        match str_at(b, "type") {
+            Some("text") => {
+                let t = str_at(b, "text").unwrap_or("");
+                if !t.trim().is_empty() {
+                    out.push(entry(EntryKind::Assistant, "", t, MAX_TEXT, false));
+                }
+            }
+            Some("tool_use") => {
+                let name = str_at(b, "name").unwrap_or("?");
+                if let Some(id) = str_at(b, "id") {
+                    tool_names.insert(id.to_owned(), name.to_owned());
+                }
+                let input = input_summary(b.get("input"));
+                out.push(entry(EntryKind::ToolCall, name, &input, MAX_INPUT, false));
+            }
+            _ => {}
+        }
+    }
+}
+
+/// 대화를 압축했다는 표시.
+fn parse_compact(v: &Value) -> Option<Entry> {
+    if str_at(v, "subtype") != Some("compact_boundary") {
+        return None;
+    }
+    let size = |k: &str| {
+        v.pointer(&format!("/compactMetadata/{k}"))
+            .and_then(Value::as_u64)
+            .map(format_tokens)
+    };
+    let notice = match (size("preTokens"), size("postTokens")) {
+        (Some(pre), Some(post)) => fill("conv.compact_sizes", &[("pre", &pre), ("post", &post)]),
+        _ => text("conv.compact").to_owned(),
+    };
+    Some(entry(EntryKind::Compact, "", &notice, MAX_TEXT, false))
+}
+
+/// 실패했거나 막은 훅. 잘 끝난 훅은 보여주지 않는다.
+fn parse_hook(v: &Value) -> Option<Entry> {
+    let a = v.get("attachment")?;
+    let what = match str_at(a, "type")? {
+        "hook_non_blocking_error" => text("conv.hook_failed"),
+        "hook_cancelled" => text("conv.hook_timeout"),
+        "hook_blocking_error" => text("conv.hook_blocked"),
+        _ => return None,
+    };
+    let name = str_at(a, "hookName").unwrap_or_else(|| text("conv.hook"));
+    let detail = ["stderr", "blockingError"]
+        .iter()
+        .find_map(|k| str_at(a, k).filter(|s| !s.trim().is_empty()));
+    let notice = match detail {
+        Some(detail) => fill("conv.hook_detail", &[("what", &what), ("detail", &detail)]),
+        None => what.to_owned(),
+    };
+    Some(entry(EntryKind::Hook, name, &notice, MAX_RESULT, true))
 }
 
 /// 도구 입력에서 사람이 알아보기 쉬운 값 하나를 고른다. 없으면 JSON 그대로.
