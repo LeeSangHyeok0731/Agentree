@@ -323,6 +323,8 @@ const HELP: [Key, [string, Key][]][] = [
       ["t", "help.pip"],
       ["n", "help.notify"],
       ["g", "help.language"],
+      ["c", "help.check_update"],
+      ["u", "help.update"],
       ["q", "help.quit"],
     ],
   ],
@@ -424,13 +426,13 @@ export function updateBarHtml(u: UpdateState): string {
     case "none":
       return "";
     case "available":
-      return `<span>${tr("update.available", { version: u.version })}</span><button id="btn-update">${tr("update.button")}</button>`;
+      return `<span>${tr("update.available", { version: u.version })}</span><button id="btn-update">${tr("update.button")} (u)</button>`;
     case "downloading":
       return `<span>${u.percent === null ? tr("update.downloading") : tr("update.downloading_percent", { percent: Math.floor(u.percent) })}</span>`;
     case "installing":
       return `<span>${tr("update.installing_app")}</span>`;
     case "error":
-      return `<span class="error" title="${esc(u.message)}">${tr("update.failed", { reason: u.message })}</span><button id="btn-update">${tr("update.retry")}</button>`;
+      return `<span class="error" title="${esc(u.message)}">${tr("update.failed", { reason: u.message })}</span><button id="btn-update">${tr("update.retry")} (u)</button>`;
     case "checking":
       return `<span>${tr("update.checking")}</span>`;
     case "latest":
@@ -438,6 +440,6 @@ export function updateBarHtml(u: UpdateState): string {
     case "disabled":
       return `<span>${tr("update.disabled")}</span>`;
     case "check-error":
-      return `<span class="error" title="${esc(u.message)}">${tr("update.check_failed", { reason: u.message })}</span><button id="btn-recheck">${tr("update.check_again")}</button>`;
+      return `<span class="error" title="${esc(u.message)}">${tr("update.check_failed", { reason: u.message })}</span><button id="btn-recheck">${tr("update.check_again")} (c)</button>`;
   }
 }

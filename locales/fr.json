@@ -36,7 +36,7 @@
   "tip.pip_exit": "Restaurer (t, Esc, double-clic)",
   "tip.notify": "Alerte en cas d’attente de saisie (n)",
   "tip.language": "Choisir la langue (g)",
-  "tip.check_update": "Rechercher des mises à jour",
+  "tip.check_update": "Rechercher des mises à jour (c)",
   "tip.prs_open": "Replier la liste des PR (r)",
   "tip.prs_closed": "Déplier la liste des PR (r)",
   "tip.copy_link": "Copier le lien",

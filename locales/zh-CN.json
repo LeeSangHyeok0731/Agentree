@@ -36,7 +36,7 @@
   "tip.pip_exit": "还原 (t、Esc、双击)",
   "tip.notify": "等待输入通知 (n)",
   "tip.language": "选择语言 (g)",
-  "tip.check_update": "检查更新",
+  "tip.check_update": "检查更新 (c)",
   "tip.prs_open": "收起 PR 列表 (r)",
   "tip.prs_closed": "展开 PR 列表 (r)",
   "tip.copy_link": "复制链接",

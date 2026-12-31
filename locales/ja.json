@@ -36,7 +36,7 @@
   "tip.pip_exit": "元に戻す (t, Esc, ダブルクリック)",
   "tip.notify": "入力待ちの通知 (n)",
   "tip.language": "言語を選ぶ (g)",
-  "tip.check_update": "更新を確認",
+  "tip.check_update": "更新を確認 (c)",
   "tip.prs_open": "PR 一覧を閉じる (r)",
   "tip.prs_closed": "PR 一覧を開く (r)",
   "tip.copy_link": "リンクをコピー",

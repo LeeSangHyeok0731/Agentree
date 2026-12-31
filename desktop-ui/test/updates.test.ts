@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { CHECK_EVERY_MS, CHECK_RETRY_MS, afterCheck, nextCheck } from "../src/updates";
+import { updateBarHtml } from "../src/render";
+import type { UpdateState } from "../src/types";
+import { CHECK_EVERY_MS, CHECK_RETRY_MS, afterCheck, canInstall, nextCheck } from "../src/updates";
 
 describe("켜 둔 동안의 업데이트 확인", () => {
   it("TUI처럼 6시간마다 확인한다", () => {
@@ -24,5 +26,22 @@ describe("켜 둔 동안의 업데이트 확인", () => {
   it("내려받거나 설치하는 중이면 진행 표시를 덮지 않는다", () => {
     expect(afterCheck({ kind: "downloading", percent: 40 }, "1.2.0")).toBeNull();
     expect(afterCheck({ kind: "installing" }, "1.2.0")).toBeNull();
+  });
+});
+
+describe("u 키", () => {
+  it("업데이트 버튼이 보일 때만 설치한다", () => {
+    const states: UpdateState[] = [
+      { kind: "none" },
+      { kind: "available", version: "1.2.0" },
+      { kind: "downloading", percent: 40 },
+      { kind: "installing" },
+      { kind: "error", message: "x" },
+      { kind: "checking" },
+      { kind: "latest", version: "1.2.0" },
+      { kind: "check-error", message: "x" },
+      { kind: "disabled" },
+    ];
+    for (const s of states) expect(canInstall(s), s.kind).toBe(updateBarHtml(s).includes("btn-update"));
   });
 });
