@@ -53,6 +53,11 @@ pub fn tool_result(cwd: &str, min: i64, tool_use_id: &str) -> String {
     .to_string()
 }
 
+/// 세션을 백그라운드로 넘길 때 원래 기록에 남는 줄
+pub fn continued_in(min: i64, next: &str) -> String {
+    json!({"type":"continued-in","timestamp":ts(min),"continuedInSessionId":next}).to_string()
+}
+
 pub fn ai_title(title: &str) -> String {
     json!({"type":"ai-title","aiTitle":title}).to_string()
 }
