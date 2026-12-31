@@ -18,7 +18,6 @@
   "empty.folder": "Aucune session Claude Code n’a encore été lancée dans ce dossier. Elles s’afficheront ici dès leur démarrage.",
   "empty.all": "Claude Code n’est pas lancé. Les sessions s’afficheront ici dès son démarrage.",
   "empty.active": "Aucune session en cours. Appuyez sur a pour afficher toutes les sessions.",
-  "empty.folder_none": "Aucune session Claude Code n’a été lancée dans ce dossier.",
   "empty.pip": "Aucune session en cours",
   "pick.hint": "Choisissez le dossier à afficher. Les sessions d’un dossier où vous avez lancé Claude Code s’afficheront ici.",
   "pick.button": "Choisir un dossier",

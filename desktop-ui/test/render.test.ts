@@ -76,6 +76,10 @@ describe("모든 프로젝트 보기", () => {
     expect(treeHtml(v, 0)).toContain("&#60;api&#62; · 회의");
   });
 
+  it("폴더 하나를 볼 때 세션이 없으면 TUI와 같은 안내를 보여준다", () => {
+    expect(treeHtml(empty(), 0)).toContain("세션이 시작되면 표시됩니다");
+  });
+
   it("헤더와 빈 화면에 모든 프로젝트임을 알린다", () => {
     expect(headerHtml("*", empty())).toContain("모든 프로젝트");
     expect(headerHtml("*", empty())).toContain('id="btn-all" class="on"');

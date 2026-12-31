@@ -18,7 +18,6 @@
   "empty.folder": "In diesem Ordner lief noch keine Claude-Code-Sitzung. Neue Sitzungen erscheinen hier.",
   "empty.all": "Claude Code läuft nicht. Sitzungen erscheinen hier nach dem Start.",
   "empty.active": "Keine Sitzung läuft. Mit a werden alle Sitzungen angezeigt.",
-  "empty.folder_none": "In diesem Ordner lief noch keine Claude-Code-Sitzung.",
   "empty.pip": "Keine Sitzung läuft",
   "pick.hint": "Ordner auswählen. Wurde dort Claude Code ausgeführt, erscheinen hier seine Sitzungen.",
   "pick.button": "Ordner wählen",

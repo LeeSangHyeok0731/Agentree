@@ -18,7 +18,6 @@
   "empty.folder": "このフォルダーで実行された Claude Code のセッションはまだありません。開始すると表示されます。",
   "empty.all": "起動中の Claude Code はありません。起動すると表示されます。",
   "empty.active": "実行中のセッションはありません。a キーですべてのセッションを表示します。",
-  "empty.folder_none": "このフォルダーで実行された Claude Code のセッションはありません。",
   "empty.pip": "実行中のセッションなし",
   "pick.hint": "表示するフォルダーを選んでください。Claude Code を実行したフォルダーを選ぶと、そのセッションが表示されます。",
   "pick.button": "フォルダーを選択",

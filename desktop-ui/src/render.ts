@@ -103,7 +103,7 @@ export function treeHtml(v: View, now: number, all = false): string {
   if (list.length === 0) {
     const msg =
       v.snapshot.sessions.length === 0
-        ? all ? "empty.all" : "empty.folder_none"
+        ? all ? "empty.all" : "empty.folder"
         : "empty.active";
     return `<div class="empty">${tr(msg)}</div>`;
   }
