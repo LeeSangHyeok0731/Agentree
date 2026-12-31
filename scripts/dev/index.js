@@ -25,7 +25,6 @@ const USAGE = `사용법: ./dev [--website] [--app] [--tui | --plugin-tui | --pl
 /** 터미널 전체를 쓰므로 한 번에 하나만 띄운다 */
 const FOREGROUND = ["tui", "plugin-tui", "plugin-light"];
 
-// npm을 거치지 않고 node로 바로 띄운다. Windows에서 Ctrl+C 때 배치 파일이 되묻지 않게 하려는 것이다.
 /** 빌드한 agentree의 복사본. Windows는 실행 중인 파일을 바꾸지 못해, 패널을 켜 둔 채로도 다시 빌드할 수 있게 한다. */
 function copyBuilt() {
   const exe = windows ? "agentree.exe" : "agentree";
@@ -51,6 +50,7 @@ const plugin = (dir) => ({
   command: (args) => ["claude", ["--plugin-dir", path.join(root, dir), ...args]],
 });
 
+// npm을 거치지 않고 node로 바로 띄운다. Windows에서 Ctrl+C 때 배치 파일이 되묻지 않게 하려는 것이다.
 const TARGETS = {
   website: {
     install: "site",
