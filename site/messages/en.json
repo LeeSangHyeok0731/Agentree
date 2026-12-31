@@ -182,7 +182,7 @@
       "quit": "Quit (starts over in this demo)",
       "language": "Choose language",
       "desktop": "Choose folder / PiP (desktop)",
-      "update": "Check for / install updates (TUI)"
+      "update": "Check for / install updates"
     }
   },
   "faq": {

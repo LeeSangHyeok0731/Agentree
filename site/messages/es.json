@@ -182,7 +182,7 @@
       "quit": "Salir (aquí, volver al inicio)",
       "language": "Elegir idioma",
       "desktop": "Elegir carpeta / PiP (escritorio)",
-      "update": "Buscar / instalar actualización (TUI)"
+      "update": "Buscar / instalar actualización"
     }
   },
   "faq": {
