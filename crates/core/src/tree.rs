@@ -29,6 +29,8 @@ pub fn build(store: &Store, now: DateTime<Utc>) -> Snapshot {
 
 /// `live`가 있으면 세션의 실행 중 여부를 그 목록(살아 있는 프로세스)으로 판단한다.
 pub fn build_with_live(store: &Store, now: DateTime<Utc>, live: Option<&Live>) -> Snapshot {
+    let live = live.map(|l| without_continued(store, l));
+    let live = live.as_ref();
     // Agent 도구 호출 id → 그 호출을 한 노드 id, 그리고 결과가 돌아온 호출 id 모음
     let mut call_owner: HashMap<&str, &str> = HashMap::new();
     let mut results: HashSet<&str> = HashSet::new();
@@ -114,6 +116,20 @@ pub fn build_with_live(store: &Store, now: DateTime<Utc>, live: Option<&Live>) -
         sessions,
         warnings: store.warnings,
     }
+}
+
+/// 다른 세션으로 넘긴 세션을 뺀다. 넘긴 뒤에도 원래 프로세스는 살아 있고 상태도 넘길 때의
+/// 값에 멈춰 있어, 그대로 두면 같은 대화가 둘로 보인다.
+fn without_continued(store: &Store, live: &Live) -> Live {
+    live.iter()
+        .filter(|(id, _)| {
+            !store
+                .sessions
+                .get(*id)
+                .is_some_and(|s| s.transcript.continued)
+        })
+        .map(|(id, turn)| (id.clone(), *turn))
+        .collect()
 }
 
 fn any_running(nodes: &[Node]) -> bool {
@@ -523,6 +539,42 @@ mod tests {
         assert_eq!(look(Turn::Idle), (Status::Running, false));
         // 허락을 기다리는 것은 서브에이전트가 돌고 있어도 사람이 필요하다
         assert_eq!(look(Turn::Asking), (Status::Running, true));
+    }
+
+    #[test]
+    fn session_moved_to_background_runs_only_in_its_new_record() {
+        let fx = Fixture::new();
+        let cwd = fx.cwd();
+        let talk = [
+            user_text(&cwd, 0, "질문"),
+            assistant(&cwd, 1, "claude-opus-5-5", "m1", None),
+        ];
+        fx.append_session("old", &talk);
+        fx.append_session("new", &talk);
+        fx.append_session("old", &[continued_in(2, "new")]);
+        // 원래 프로세스는 넘긴 뒤에도 살아 있고, 상태는 넘길 때의 busy로 멈춰 있다
+        let live = Live::from([
+            ("old".to_owned(), Turn::Busy),
+            ("new".to_owned(), Turn::Idle),
+        ]);
+        let look = |id: &str| {
+            let snap = build_with_live(&fx.store(), at(3), Some(&live));
+            let n = snap.sessions.iter().find(|n| n.id == id).unwrap();
+            (n.status, n.waiting)
+        };
+        assert_eq!(look("old"), (Status::Ended, false));
+        assert_eq!(look("new"), (Status::Running, true));
+
+        // 넘기면서 남는 중단 표시는 돌아온 것이 아니다
+        fx.append_session(
+            "old",
+            &[user_text(&cwd, 2, "[Request interrupted by user]")],
+        );
+        assert_eq!(look("old"), (Status::Ended, false));
+
+        // 원래 세션으로 돌아와 새로 지시하면 다시 실행 중이다
+        fx.append_session("old", &[user_text(&cwd, 4, "이어서")]);
+        assert_eq!(look("old"), (Status::Running, false));
     }
 
     #[test]

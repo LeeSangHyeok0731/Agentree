@@ -34,6 +34,8 @@ pub struct Transcript {
     pub activity: Activity,
     /// 마지막 대화가 사용자 중단으로 끝났다. 이후 응답이나 새 질문이 오면 풀린다.
     pub interrupted: bool,
+    /// 대화를 다른 세션으로 넘겼다(백그라운드로 보내기 등). 이후 응답이나 새 질문이 오면 풀린다.
+    pub continued: bool,
     counted_messages: HashSet<String>,
 }
 
@@ -43,6 +45,11 @@ impl Transcript {
             self.interrupted = text.trim_start().starts_with(INTERRUPT_PREFIX);
         } else if f.model.is_some() {
             self.interrupted = false;
+        }
+        if f.continued {
+            self.continued = true;
+        } else if f.model.is_some() || (f.user_text.is_some() && !self.interrupted) {
+            self.continued = false;
         }
         if self.cwd.is_none() {
             self.cwd = f.cwd;

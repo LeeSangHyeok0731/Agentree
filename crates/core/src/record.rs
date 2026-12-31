@@ -43,6 +43,8 @@ pub struct LineFacts {
     pub skills: Vec<String>,
     /// (훅 이벤트, 결과)
     pub hook: Option<(String, HookOutcome)>,
+    /// 대화를 다른 세션으로 넘겼다는 표시
+    pub continued: bool,
 }
 
 /// jsonl 한 줄에서 지금 읽는 자리. 기록의 대부분은 도구 결과와 파일 내용이라, 쓰는 값만
@@ -209,6 +211,7 @@ fn facts(v: &Value) -> Option<LineFacts> {
                 });
         }
         Some("pr-link") => f.pr_url = str_field(v, "prUrl").filter(|u| is_web_url(u)),
+        Some("continued-in") => f.continued = true,
         Some("system") => {
             f.compacted_to = v
                 .pointer("/compactMetadata/postTokens")
