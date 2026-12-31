@@ -182,7 +182,7 @@
       "quit": "Beenden (hier: von vorn)",
       "language": "Sprache wählen",
       "desktop": "Ordner wählen / PiP (Desktop)",
-      "update": "Updates suchen / installieren (TUI)"
+      "update": "Updates suchen / installieren"
     }
   },
   "faq": {

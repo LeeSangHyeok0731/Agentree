@@ -46,9 +46,9 @@ If `agentree` is still blocked after you have opened the app, run `xattr -dr com
 
 ### Updates
 
-The app and the TUI check for a new version when they start and every 6 hours while they are open. To check right away, use the ⟳ button in the app or press `c` in the TUI.
+The app and the TUI check for a new version when they start and every 6 hours while they are open. To check right away, press `c`. The app also has a ⟳ button.
 
-In the app, click **Update** at the top of the window and it installs the new version and restarts. Unless you use the AppImage, the `agentree` command is updated too.
+In the app, click **Update** at the top of the window or press `u` and it installs the new version and restarts. Unless you use the AppImage, the `agentree` command is updated too.
 
 In the TUI, press `u` when the notice appears on the bottom line. It verifies the signature, switches to the new version and starts again. If you used the Windows installer, the app is updated along with it. A TUI installed from the `.deb` only shows the notice, so update from the app or install the new `.deb`. Updating the `.deb` from the app asks for an administrator password and has not been tested for real yet.
 
@@ -95,6 +95,10 @@ On Windows you do not need to install Agentree first. Click the **Install** butt
 
 Start the Agentree app, then use the 📁 button at the top left of the window or the `o` key to choose the folder where you ran Claude Code. The app remembers the last folder you opened and opens it again next time. Press `t` (📌) to switch to a small window (PiP) without a title bar that shows only what is running and always stays on top of other windows. Drag it to move it, and double-click it or press `t` or `Esc` to go back.
 
+Instead of choosing a folder, you can use the 🗂️ button or the `p` key to see every folder where Claude Code is open. The first time you start the app, you can also click **All open projects** in the middle of the window.
+
+Like the terminal command, the app accepts `<folder>`, `--projects`, `--all`, `--notify` and `--lang`. On Windows, add for example ` --projects` to the end of **Properties → Target** of a shortcut to always start that way.
+
 ### Controls
 
 | Key | Action |
@@ -112,8 +116,8 @@ Start the Agentree app, then use the 📁 button at the top left of the window o
 | `r` | Expand / collapse the PR list |
 | `n` | Turn alerts for sessions waiting for input on / off |
 | `g` | Choose the display language (🌐 button in the desktop app) |
-| `c` | Check for updates now (TUI; ⟳ button in the desktop app) |
-| `u` | Update to the new version (TUI, when the notice is shown) |
+| `c` | Check for updates now (also the ⟳ button in the desktop app) |
+| `u` | Update to the new version (when the notice is shown) |
 | `q` | Quit |
 | `?` | Help: all keyboard shortcuts (in the desktop app you can also click **? Help** at the bottom left) |
 
