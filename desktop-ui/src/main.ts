@@ -11,7 +11,7 @@ import { detailHtml, fillTimes, headerHtml, helpHtml, langMenuHtml, pickHtml, st
 import { SAMPLE_PROJECT, fakeTick, sampleSnapshot } from "./sample";
 import { receiver } from "./sync";
 import { inside } from "./topdown";
-import { ALL_PROJECTS, type Message, type Update } from "./types";
+import { ALL_PROJECTS, type Message, type StartOptions, type Update } from "./types";
 import { checkUpdate, checkWhenDue, installUpdate, onUpdateChange, updateState } from "./updater";
 import { applyUpdate, handleKey, langMenuKey, newView, openLangMenu, selectedNode, selectedSession, shortcut, showProject, shownPrs, startedWaiting, toggleCollapse, togglePrs, type Key, type View } from "./view";
 
@@ -487,6 +487,15 @@ async function appLanguage(): Promise<string> {
   }
 }
 
+/** 앱을 켤 때 준 인자(--all, --notify)를 따른다. 알림은 이번 실행만 켜고 저장하지 않는다. */
+async function applyStartOptions(): Promise<void> {
+  const o = await invoke<StartOptions>("start_options");
+  view.activeOnly = !o.all;
+  notify ||= o.notify;
+  const reason = o.error;
+  if (reason !== null) error = () => reason;
+}
+
 /** 1초마다 하는 일. */
 function tick(): void {
   draw();
@@ -499,6 +508,7 @@ async function start(): Promise<void> {
   if (tauri) {
     const code = await appLanguage();
     setLang(isLang(code) ? code : "en");
+    await applyStartOptions();
   }
   fillText();
   ready = true;
