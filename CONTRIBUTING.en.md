@@ -19,6 +19,9 @@ You need Rust (rustup installs the version in `rust-toolchain.toml` by itself) a
 | `plugin-light` | A lighter version of the plugin that shows just the tree |
 | `scripts/dev` | The development command (`./dev`) |
 | `scripts/clean-target` | A script that deletes old build output left in `target` when a version changes. When the app version changes it deletes only our crates; when the Rust version changes it deletes everything except the installers (`release/bundle`) and the development logs. It runs automatically when Claude Code starts (`.claude/settings.json`), and you can run it yourself with `node scripts/clean-target` |
+| `scripts/guard` | A hook that checks commands before Claude Code runs them. It blocks things like committing or pushing directly to `main`, force pushes and deleting the whole repository, and asks first about commands that can't be undone or that lead to a release |
+| `scripts/format-rust` | A hook that runs `rustfmt` on Rust files Claude Code edits |
+| `.claude/skills` | Skills for Claude Code: `/check` (tests and lints), `/commit`, `/pr`, `/release`, `/run-app` |
 
 Run the development command from the repository root. You can start just the parts you need together, and `Ctrl+C` stops them all.
 

@@ -19,6 +19,9 @@ Rust(rustup이 `rust-toolchain.toml`의 버전을 알아서 설치합니다)와 
 | `plugin-light` | 같은 플러그인의 가벼운 버전. 트리만 간단히 보여줍니다 |
 | `scripts/dev` | 개발 실행 명령(`./dev`) |
 | `scripts/clean-target` | 버전이 바뀌면 `target`에 남은 이전 빌드 결과물을 지우는 스크립트. 앱 버전이 바뀌면 우리 크레이트만, Rust 버전이 바뀌면 설치 파일(`release/bundle`)과 개발 로그를 뺀 전부를 지웁니다. Claude Code를 시작할 때 자동으로 돌고(`.claude/settings.json`), `node scripts/clean-target`으로 직접 돌릴 수도 있습니다 |
+| `scripts/guard` | Claude Code가 실행하려는 명령을 먼저 확인하는 훅. `main`에 직접 커밋하거나 push하기, 강제 push, 저장소를 통째로 지우기 등을 막고, 되돌릴 수 없는 명령과 릴리스로 이어지는 명령은 물어봅니다 |
+| `scripts/format-rust` | Claude Code가 고친 Rust 파일을 `rustfmt`로 정리하는 훅 |
+| `.claude/skills` | Claude Code에서 쓰는 스킬: `/check`(확인), `/commit`(커밋), `/pr`(PR), `/release`(릴리스), `/run-app`(실행) |
 
 개발 실행은 저장소 루트에서 합니다. 필요한 것만 골라 함께 띄울 수 있고, `Ctrl+C`로 모두 끝냅니다.
 
