@@ -263,7 +263,8 @@ export function pickHtml(loading: boolean): string {
   if (loading) return `<div class="empty">${tr("conv.loading")}</div>`;
   return (
     `<div class="empty">${tr("pick.hint")}` +
-    `<br><br><button id="btn-pick">${tr("pick.button")}</button></div>`
+    `<br><br><button id="btn-pick">${tr("pick.button")}</button> ` +
+    `<button id="btn-pick-all">${tr("header.all_projects")}</button></div>`
   );
 }
 
