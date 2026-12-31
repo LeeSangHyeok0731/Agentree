@@ -5,18 +5,14 @@ const LAST_FILE: &str = "last_project.txt";
 /// 이 파일이 있으면 켜져 있는 모든 프로젝트를 보던 중에 끝났다.
 const ALL_FILE: &str = "all_projects.txt";
 
-/// 시작할 때 열 폴더: 인자 → 환경변수 `AGENTREE_DIR` → 마지막에 연 폴더.
+/// 시작할 때 열 폴더: 인자로 받은 폴더 → 환경변수 `AGENTREE_DIR` → 마지막에 연 폴더.
 /// 셋 다 없으면 None이고, 화면에서 폴더를 고르게 한다.
 pub fn pick_initial(
-    args: &[String],
+    arg: Option<PathBuf>,
     env: Option<PathBuf>,
     last: Option<PathBuf>,
 ) -> Option<PathBuf> {
-    args.iter()
-        .find(|a| !a.starts_with("--"))
-        .map(PathBuf::from)
-        .or(env)
-        .or(last)
+    arg.or(env).or(last)
 }
 
 /// 마지막에 연 폴더. 파일이 없거나 비어 있으면 None.
@@ -54,24 +50,21 @@ pub fn save_all(config_dir: &Path, all: bool) -> std::io::Result<()> {
 mod tests {
     use super::*;
 
-    fn s(v: &[&str]) -> Vec<String> {
-        v.iter().map(ToString::to_string).collect()
-    }
-
     #[test]
     fn initial_folder_prefers_arg_then_env_then_last() {
+        let arg = Some(PathBuf::from("A"));
         let env = Some(PathBuf::from("E"));
         let last = Some(PathBuf::from("L"));
         assert_eq!(
-            pick_initial(&s(&["--x", "A"]), env.clone(), last.clone()),
+            pick_initial(arg, env.clone(), last.clone()),
             Some(PathBuf::from("A"))
         );
         assert_eq!(
-            pick_initial(&s(&["--x"]), env, last.clone()),
+            pick_initial(None, env, last.clone()),
             Some(PathBuf::from("E"))
         );
-        assert_eq!(pick_initial(&[], None, last), Some(PathBuf::from("L")));
-        assert_eq!(pick_initial(&[], None, None), None);
+        assert_eq!(pick_initial(None, None, last), Some(PathBuf::from("L")));
+        assert_eq!(pick_initial(None, None, None), None);
     }
 
     #[test]

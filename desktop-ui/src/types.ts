@@ -92,6 +92,14 @@ export type Message =
   | { kind: "full"; seq: number; project: string; snapshot: Snapshot; loading: boolean }
   | { kind: "patch"; seq: number; project: string; events: TreeEvent[]; added: string[] };
 
+/** 앱을 켤 때 준 인자 중 화면이 알아야 하는 것 (desktop StartOptions). */
+export interface StartOptions {
+  all: boolean;
+  notify: boolean;
+  /** 인자를 잘못 준 이유 */
+  error: string | null;
+}
+
 /** 자동 업데이트 진행 상태. */
 export type UpdateState =
   | { kind: "none" }

@@ -1,6 +1,7 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod bridge;
+mod options;
 mod settings;
 
 use std::collections::HashMap;
@@ -13,6 +14,7 @@ use agentree_core::conversation::{self, Change, Entry, Reader};
 use agentree_core::i18n::{self, Lang};
 use agentree_core::{Snapshot, Watcher, browser, github};
 use bridge::Message;
+use options::Options;
 use tauri::{AppHandle, Emitter, Manager, State};
 
 /// 켜져 있는 모든 폴더를 볼 때 화면에 보내는 프로젝트 이름 (UI의 `ALL_PROJECTS`와 같다).
@@ -125,6 +127,20 @@ fn show_all(app: AppHandle, on: bool) -> Result<bool, String> {
         Some(path) => open(&app, Some(&path)).map(|()| true),
         None => Ok(false),
     }
+}
+
+/// 앱을 켤 때 준 인자 중 화면이 알아야 하는 것.
+#[derive(Clone, serde::Serialize)]
+struct StartOptions {
+    all: bool,
+    notify: bool,
+    /// 인자를 잘못 준 이유. 콘솔이 없으므로 화면에 보여준다
+    error: Option<String>,
+}
+
+#[tauri::command]
+fn start_options(options: State<'_, StartOptions>) -> StartOptions {
+    options.inner().clone()
 }
 
 /// `AGENTREE_NO_UPDATE`로 업데이트 확인을 껐는지.
@@ -280,27 +296,39 @@ fn open(app: &AppHandle, path: Option<&Path>) -> Result<(), String> {
 }
 
 /// 앱을 켰을 때 보여줄 폴더를 연다.
-fn open_initial(app: &AppHandle, args: &[String], env: Option<PathBuf>) {
+fn open_initial(app: &AppHandle, options: Options, env: Option<PathBuf>) {
     let dir = app.path().app_config_dir().ok();
-    // 폴더를 직접 지정하지 않았으면, 모든 폴더를 보던 중에 끝났을 때 그대로 이어 간다
-    if settings::pick_initial(args, env.clone(), None).is_none()
-        && dir.as_deref().is_some_and(settings::load_all)
-        && open(app, None).is_ok()
+    if options.projects
+        && let (Some(dir), Some(folder)) = (&dir, &options.folder)
     {
+        // 모든 폴더 보기를 끄면 이 폴더로 돌아간다
+        let _ = settings::save_last(dir, folder);
+    }
+    // 폴더를 직접 지정하지 않았으면, 모든 폴더를 보던 중에 끝났을 때 그대로 이어 간다
+    let resumed =
+        options.folder.is_none() && env.is_none() && dir.as_deref().is_some_and(settings::load_all);
+    if (options.projects || resumed) && open(app, None).is_ok() {
         return;
     }
     let last = dir.and_then(|d| settings::load_last(&d));
     // 시작 폴더를 열지 못하면(폴더가 사라짐 등) 빈 상태로 두고 화면에서 고르게 한다
-    if let Some(path) = settings::pick_initial(args, env, last) {
+    if let Some(path) = settings::pick_initial(options.folder, env, last) {
         let _ = open(app, Some(&path));
     }
 }
 
 #[expect(clippy::expect_used, reason = "창을 띄우지 못하면 더 할 일이 없다")]
 fn main() {
+    let parsed = options::parse(std::env::args().skip(1).collect());
+    let wrong = parsed.is_none();
+    let options = parsed.unwrap_or_default();
     // 창을 띄우기 전에 정해야 화면이 처음부터 그 언어로 묻고 받는다
-    i18n::set_current(i18n::detect());
-    let args: Vec<String> = std::env::args().skip(1).collect();
+    i18n::set_current(options.lang.unwrap_or_else(i18n::detect));
+    let start = StartOptions {
+        all: options.all,
+        notify: options.notify,
+        error: wrong.then(i18n::lang_error),
+    };
     let env = std::env::var_os("AGENTREE_DIR").map(PathBuf::from);
 
     tauri::Builder::default()
@@ -310,8 +338,10 @@ fn main() {
         .manage::<Shared>(Mutex::default())
         .manage::<Conversation>(Mutex::new(None))
         .manage(OpenRequests::default())
+        .manage(start)
         .invoke_handler(tauri::generate_handler![
             get_state,
+            start_options,
             open_project,
             show_all,
             update_disabled,
@@ -327,7 +357,7 @@ fn main() {
             // 기록이 많으면 읽는 데 걸린다. 메인 스레드에서 읽으면 그동안 창이 빈 채로 멈춘다
             let app = app.handle().clone();
             std::thread::spawn(move || {
-                open_initial(&app, &args, env);
+                open_initial(&app, options, env);
                 let state = app.state::<Shared>();
                 let mut cur = lock(&state);
                 if let Some(msg) = cur.stop_loading() {
