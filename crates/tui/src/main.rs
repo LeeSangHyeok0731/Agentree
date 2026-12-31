@@ -14,7 +14,7 @@ use std::path::PathBuf;
 use std::process::ExitCode;
 use std::sync::mpsc::Receiver;
 
-use agentree_core::i18n::{self, Lang};
+use agentree_core::i18n;
 use agentree_core::{Event, Snapshot, Watcher};
 use chrono::Utc;
 
@@ -38,10 +38,9 @@ fn main() -> ExitCode {
         return ExitCode::SUCCESS;
     }
     // 다시 시작할 때 원래 인자를 넘기므로 args는 두고 나머지만 해석한다
-    let Some((lang, options)) = take_lang(args.clone()) else {
+    let Some((lang, options)) = i18n::take_lang(args.clone()) else {
         i18n::set_current(i18n::system());
-        let codes = Lang::ALL.map(Lang::code).join(", ");
-        eprintln!("{}", i18n::fill("error.lang", &[("codes", &codes)]));
+        eprintln!("{}", i18n::lang_error());
         return ExitCode::from(1);
     };
     i18n::set_current(lang.unwrap_or_else(i18n::detect));
@@ -181,29 +180,13 @@ fn dump(snapshot: &Snapshot, projects: bool, events: Option<&Receiver<Event>>) {
     }
 }
 
-/// `--lang <코드>`나 `--lang=<코드>`를 빼내고 나머지 인자를 돌려준다. 코드가 없거나 모르는 값이면 None.
-fn take_lang(mut args: Vec<String>) -> Option<(Option<Lang>, Vec<String>)> {
-    let mut lang = None;
-    let is_lang = |a: &String| a == "--lang" || a.starts_with("--lang=");
-    while let Some(at) = args.iter().position(is_lang) {
-        let option = args.remove(at);
-        let code = match option.strip_prefix("--lang=") {
-            Some(code) => code.to_owned(),
-            None if at < args.len() => args.remove(at),
-            None => return None,
-        };
-        lang = Some(Lang::from_code(&code)?);
-    }
-    Some((lang, args))
-}
-
 /// 다시 시작할 때 넘길 인자. 목록에서 언어를 골랐으면 --lang을 빼서 저장한 선택을 따르게 한다.
 fn restart_args(args: &[String], language_chosen: bool) -> Vec<String> {
     let args = args.to_vec();
     if !language_chosen {
         return args;
     }
-    take_lang(args.clone()).map_or(args, |(_, rest)| rest)
+    i18n::take_lang(args.clone()).map_or(args, |(_, rest)| rest)
 }
 
 /// 새 exe로 이 인자를 주고 다시 실행한다.
@@ -237,35 +220,6 @@ fn restart(exe: std::io::Result<PathBuf>, args: &[String]) -> ExitCode {
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn lang_is_taken_out_with_its_value() {
-        let take = |args: &[&str]| take_lang(args.iter().map(|a| (*a).to_owned()).collect());
-        let rest = |args: &[&str]| args.iter().map(|a| (*a).to_owned()).collect::<Vec<_>>();
-        // en을 폴더로 읽지 않는다
-        assert_eq!(
-            take(&["--lang", "en", "C:\\work"]),
-            Some((Some(Lang::En), rest(&["C:\\work"])))
-        );
-        assert_eq!(
-            take(&["--all", "work", "--lang", "zh-CN"]),
-            Some((Some(Lang::ZhCn), rest(&["--all", "work"])))
-        );
-        assert_eq!(
-            take(&["--lang=ja", "work"]),
-            Some((Some(Lang::Ja), rest(&["work"])))
-        );
-        assert_eq!(take(&["en"]), Some((None, rest(&["en"]))));
-        for wrong in [
-            &["--lang"][..],
-            &["--lang", "xx"],
-            &["--lang", "--dump", "en"],
-            &["--lang="],
-            &["--lang=xx", "en"],
-        ] {
-            assert_eq!(take(wrong), None, "{wrong:?}");
-        }
-    }
 
     #[test]
     fn restart_drops_lang_only_after_a_choice() {

@@ -105,6 +105,28 @@ pub fn system() -> Lang {
     resolve(None, sys_locale::get_locale().as_deref())
 }
 
+/// `--lang <코드>`나 `--lang=<코드>`를 빼내고 나머지 인자를 돌려준다. 코드가 없거나 모르는 값이면 None.
+pub fn take_lang(mut args: Vec<String>) -> Option<(Option<Lang>, Vec<String>)> {
+    let mut lang = None;
+    let is_lang = |a: &String| a == "--lang" || a.starts_with("--lang=");
+    while let Some(at) = args.iter().position(is_lang) {
+        let option = args.remove(at);
+        let code = match option.strip_prefix("--lang=") {
+            Some(code) => code.to_owned(),
+            None if at < args.len() => args.remove(at),
+            None => return None,
+        };
+        lang = Some(Lang::from_code(&code)?);
+    }
+    Some((lang, args))
+}
+
+/// `--lang`에 코드가 없거나 모르는 값일 때의 안내.
+pub fn lang_error() -> String {
+    let codes = Lang::ALL.map(Lang::code).join(", ");
+    fill("error.lang", &[("codes", &codes)])
+}
+
 /// `Lang::ALL`에서의 위치. 처음 값 0은 한국어다.
 static CURRENT: AtomicU8 = AtomicU8::new(0);
 
@@ -407,5 +429,34 @@ mod tests {
             }
         }
         assert!(seen > 0);
+    }
+
+    #[test]
+    fn lang_is_taken_out_with_its_value() {
+        let take = |args: &[&str]| take_lang(args.iter().map(|a| (*a).to_owned()).collect());
+        let rest = |args: &[&str]| args.iter().map(|a| (*a).to_owned()).collect::<Vec<_>>();
+        // en을 폴더로 읽지 않는다
+        assert_eq!(
+            take(&["--lang", "en", "C:\\work"]),
+            Some((Some(Lang::En), rest(&["C:\\work"])))
+        );
+        assert_eq!(
+            take(&["--all", "work", "--lang", "zh-CN"]),
+            Some((Some(Lang::ZhCn), rest(&["--all", "work"])))
+        );
+        assert_eq!(
+            take(&["--lang=ja", "work"]),
+            Some((Some(Lang::Ja), rest(&["work"])))
+        );
+        assert_eq!(take(&["en"]), Some((None, rest(&["en"]))));
+        for wrong in [
+            &["--lang"][..],
+            &["--lang", "xx"],
+            &["--lang", "--dump", "en"],
+            &["--lang="],
+            &["--lang=xx", "en"],
+        ] {
+            assert_eq!(take(wrong), None, "{wrong:?}");
+        }
     }
 }
