@@ -1,6 +1,6 @@
 use std::io::{self, Write};
 use std::path::Path;
-use std::sync::mpsc::{self, Receiver};
+use std::sync::mpsc::{self, Receiver, Sender};
 use std::time::{Duration, Instant};
 
 use agentree_core::conversation::{self, Reader};
@@ -10,7 +10,7 @@ use chrono::Utc;
 use ratatui::DefaultTerminal;
 use ratatui::crossterm::event::{self, Event as TermEvent, KeyEvent};
 
-use crate::app::{App, UpdateState};
+use crate::app::{App, PrAnswer, UpdateState};
 use crate::keyboard::{HangulInput, ask_hangul, check_caps_lock, map_key, map_typing};
 use crate::ui;
 use crate::update::Updater;
@@ -79,10 +79,9 @@ pub fn event_loop(
     mut source: (Watcher, Receiver<Event>),
     updater: Option<&Updater>,
 ) -> io::Result<()> {
-    let mut reader: Option<Reader> = None;
-    let mut last_read = Instant::now();
+    let mut conversation = OpenConversation::default();
     let mut hangul = HangulInput::default();
-    let (titles_tx, titles_rx) = mpsc::channel();
+    let titles = Titles::default();
     while !app.quit {
         screen.draw(app)?;
         let pressed = match screen.read(POLL)? {
@@ -92,51 +91,14 @@ pub fn event_loop(
         };
         check_caps_lock(app, pressed);
         app.hangul = hangul.update(ask_hangul(), pressed);
-        if let Some(k) = pressed
-            && let Some(key) = if app.typing() {
-                map_typing(k)
-            } else {
-                map_key(k)
-            }
-        {
+        let map = if app.typing() { map_typing } else { map_key };
+        if let Some(key) = pressed.and_then(map) {
             app.handle_key(key);
         }
-        let ask = app.titles_to_ask(Instant::now());
-        if !ask.is_empty() {
-            let tx = titles_tx.clone();
-            std::thread::spawn(move || {
-                let answer = github::pr_titles(&ask);
-                tx.send((ask, answer))
-            });
-        }
-        while let Ok((asked, answer)) = titles_rx.try_recv() {
-            app.apply_titles(asked, answer);
-        }
-        if let Some(id) = app.open_request.take() {
-            reader = open_conversation(app, &id);
-            last_read = Instant::now();
-        }
-        if app.conversation.is_none() {
-            reader = None;
-        }
-        // 읽다가 실패하면(잠깐 잠김 등) 보던 내용을 그대로 두고 다음에 다시 읽는다
-        if let Some(r) = &mut reader
-            && last_read.elapsed() >= CONVERSATION_POLL
-        {
-            if let Ok(change) = r.poll() {
-                app.update_conversation(change);
-            }
-            last_read = Instant::now();
-        }
+        titles.sync(app);
+        conversation.sync(app);
         if std::mem::take(&mut app.projects_request) {
-            let all = !app.all_projects;
-            match start(all, Path::new(&app.project)) {
-                Ok((watcher, snapshot, rx)) => {
-                    source = (watcher, rx);
-                    app.switch(all, snapshot);
-                }
-                Err(e) => app.error = Some(e.to_string()),
-            }
+            switch_projects(app, &mut source);
         }
         // 감시 스레드가 보낸 변경을 모두 반영한다
         while let Ok(ev) = source.1.try_recv() {
@@ -145,26 +107,96 @@ pub fn event_loop(
         if std::mem::take(&mut app.bell_request) {
             screen.bell()?;
         }
-        match updater {
-            Some(u) => {
-                if std::mem::take(&mut app.check_request) {
-                    u.check_now();
-                }
-                if let Some(rel) = app.install_request.take() {
-                    u.install(rel);
-                }
-                while let Ok(msg) = u.rx.try_recv() {
-                    app.apply_update(msg, u.kind);
-                }
-            }
-            None => {
-                if std::mem::take(&mut app.check_request) {
-                    app.update = UpdateState::Disabled(Instant::now());
-                }
-            }
-        }
+        sync_update(app, updater);
     }
     Ok(())
+}
+
+/// 보이는 PR의 제목을 다른 스레드에서 GitHub에 묻는다.
+struct Titles {
+    tx: Sender<(Vec<String>, PrAnswer)>,
+    rx: Receiver<(Vec<String>, PrAnswer)>,
+}
+
+impl Default for Titles {
+    fn default() -> Self {
+        let (tx, rx) = mpsc::channel();
+        Titles { tx, rx }
+    }
+}
+
+impl Titles {
+    /// 모르는 제목을 묻고, 그동안 온 답을 반영한다.
+    fn sync(&self, app: &mut App) {
+        let ask = app.titles_to_ask(Instant::now());
+        if !ask.is_empty() {
+            let tx = self.tx.clone();
+            std::thread::spawn(move || {
+                let answer = github::pr_titles(&ask);
+                tx.send((ask, answer))
+            });
+        }
+        while let Ok((asked, answer)) = self.rx.try_recv() {
+            app.apply_titles(asked, answer);
+        }
+    }
+}
+
+/// 열어 둔 대화의 기록 파일과 마지막으로 읽은 시각.
+#[derive(Default)]
+struct OpenConversation(Option<(Reader, Instant)>);
+
+impl OpenConversation {
+    /// 열어 달라는 대화를 열고, 열려 있으면 새 내용을 주기마다 읽는다.
+    fn sync(&mut self, app: &mut App) {
+        if let Some(id) = app.open_request.take() {
+            self.0 = open_conversation(app, &id).map(|r| (r, Instant::now()));
+        }
+        if app.conversation.is_none() {
+            self.0 = None;
+        }
+        // 읽다가 실패하면(잠깐 잠김 등) 보던 내용을 그대로 두고 다음에 다시 읽는다
+        if let Some((reader, last_read)) = &mut self.0
+            && last_read.elapsed() >= CONVERSATION_POLL
+        {
+            if let Ok(change) = reader.poll() {
+                app.update_conversation(change);
+            }
+            *last_read = Instant::now();
+        }
+    }
+}
+
+/// 이 폴더 보기와 켜져 있는 모든 폴더 보기를 오간다. 실패하면 보던 것을 그대로 둔다.
+fn switch_projects(app: &mut App, source: &mut (Watcher, Receiver<Event>)) {
+    let all = !app.all_projects;
+    match start(all, Path::new(&app.project)) {
+        Ok((watcher, snapshot, rx)) => {
+            *source = (watcher, rx);
+            app.switch(all, snapshot);
+        }
+        Err(e) => app.error = Some(e.to_string()),
+    }
+}
+
+/// 확인과 설치 요청을 업데이트 스레드에 넘기고, 그 소식을 반영한다.
+fn sync_update(app: &mut App, updater: Option<&Updater>) {
+    let check = std::mem::take(&mut app.check_request);
+    let Some(u) = updater else {
+        if check {
+            app.update = UpdateState::Disabled(Instant::now());
+        }
+        return;
+    };
+    if check {
+        u.check_now();
+    }
+    if let Some(rel) = app.install_request.take() {
+        u.install(rel);
+    }
+    while let Ok(msg) = u.rx.try_recv() {
+        app.apply_update(msg, u.kind);
+    }
 }
 
 /// `all`이면 켜져 있는 모든 폴더를, 아니면 `folder` 하나를 감시한다.
