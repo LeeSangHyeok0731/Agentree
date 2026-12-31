@@ -85,7 +85,7 @@ On Windows you do not need to install Agentree first. Click the **Install** butt
 
 - Enter `/agentree` again to close the pane. `/agentree full` takes the whole window.
 - In the fullscreen layout (`/tui fullscreen`) with a terminal at least 110 columns wide it opens beside the chat; otherwise above the prompt.
-- Click the arrow at the top left to fold the pane. Only `◂ Agentree` or `▴ Agentree` stays above the prompt; click it to unfold the pane as you left it.
+- Click the arrow at the top left to fold the pane. Only one line, `▾ Agentree · folder`, stays above the prompt; click it to unfold the pane as you left it.
 - The shortcuts are the same as in the TUI. `q` closes the pane and `Esc` returns to the prompt; click the pane to control it again. To leave a search in a conversation, press `Enter` and then `q`.
 - From 0.19.0 you can also update with `u` in the pane. With 0.18.0, use the app or `agentree` in a terminal.
 - When a new version of the plugin is out, a line appears at the bottom of the pane. Click it or run `/agentree update` to update and reload the plugin. To update without being asked, turn on auto-update for agentree in the **Marketplaces** tab of `/plugin`.
