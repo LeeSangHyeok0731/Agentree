@@ -186,7 +186,7 @@ test('다른 곳에 있는 파일은 받지 않고, 한국어가 아니면 영�
 })
 
 /** 여는 데 시간이 걸리는 agentree. 켠 수와 끈 수를 센다. */
-function slowStart(on: On) {
+function slowStart(on: On, screens: ReturnType<typeof sent>[] = []) {
   const seen = { opened: 0, closed: 0, isPlaced: false, release: () => {} }
   const gate = new Promise<void>(resolve => {
     seen.release = resolve
@@ -203,7 +203,7 @@ function slowStart(on: On) {
     seen.closed++
     return { value: undefined }
   })
-  on('process.read', silence)
+  on('process.read', () => screens.shift() ?? silence())
   return seen
 }
 
@@ -228,7 +228,9 @@ test('여는 중에 닫으면 agentree를 남기지 않는다', async ($, on) =>
 })
 
 test('화살표로 접으면 agentree를 켜 둔 채 한 줄만 남기고, 누르면 그대로 펼친다', async ($, on) => {
-  const seen = slowStart(on)
+  // 오른쪽의 한/영 알림은 제목이 아니다
+  const header = [{ t: ' Agentree · C:\\work\\한글   ', b: true }, { t: ' 한글 ', c: 'yellow' }]
+  const seen = slowStart(on, [sent({ lines: [header, [{ t: '트리' }]] })])
   seen.release()
   const band = {
     plugin: 'agentree',
@@ -237,14 +239,15 @@ test('화살표로 접으면 agentree를 켜 둔 채 한 줄만 남기고, 누�
     props: { hasSurvey: false, isCollapsed: false, isWorking: false, maxRows: 10, bodyColumns: 80, scroll: { offset: 0, bodyRows: 10 }, view: {} },
   } as const
   await $.command.run(COMMAND)
-  for (const [placement, arrow] of [['dock', '◂'], ['inline', '▴']] as const) {
+  for (const placement of ['dock', 'inline'] as const) {
     const pane = await $.ui.mount({ ...PANE, props: { ...PANE.props, placement } })
     await pane.press({ key: 'fold' })
     await pane.unmount()
     expect(seen.closed).toBe(0)
 
     const row = await $.ui.mount(band)
-    expect((await row.find({ key: 'unfold' }))?.text).toBe(`${arrow} Agentree`)
+    const title = await waitFor(row, () => row.find({ key: 'unfold', text: /·/ }))
+    expect(title?.text.trim()).toBe('▾ Agentree · C:\\work\\한글')
     await row.press({ key: 'unfold' })
     await row.redraw()
     expect(await row.find({ key: 'unfold' })).toBe(undefined)

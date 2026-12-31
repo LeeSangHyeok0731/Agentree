@@ -21,9 +21,6 @@ export type View = {
   button?: string
 }
 
-/** 접기 전에 패널이 있던 곳. 접지 않았으면 null. */
-export type Folded = 'dock' | 'inline' | null
-
 /** 플러그인 자신의 업데이트. 없으면 null. */
 export type PluginUpdate = {
   /** 이 상태를 적은 버전(커밋) */
@@ -49,6 +46,6 @@ export type Post = Size & { id: string; keys: Key[] }
 
 declare module 'claude-code' {
   interface PluginState {
-    agentree: { view: Shaped<View>; folded: Folded; update: PluginUpdate }
+    agentree: { view: Shaped<View>; folded: boolean; update: PluginUpdate }
   }
 }
