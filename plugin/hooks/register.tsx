@@ -5,6 +5,7 @@ import { unsent } from './input'
 import { PANE, closed, currentView, fold, foldedFrom, open, resume, setUp } from './pane'
 import { isRunning, send } from './process'
 import { texts } from './texts'
+import { pluginUpdate, updatePlugin } from './update'
 
 /** 창 전체로 열려 있다 */
 let isFull = false
@@ -22,7 +23,14 @@ export const register: Register = on => {
 
   on('command.run', { command: 'agentree' }, async ($, e) => {
     const isWhole = e.args.trim() === 'full'
+    const isUpdate = e.args.trim() === 'update'
     const panes = await $.ui.panes()
+    if (isUpdate) {
+      if (!panes.some(p => p.id === PANE && p.isPlaced)) await open($, false)
+      // 다시 불러오기는 이 명령이 끝나야 할 수 있어 기다리지 않는다
+      $.clock.after(0, () => void updatePlugin($))
+      return {}
+    }
     if (!isWhole && panes.some(p => p.id === PANE && p.isPlaced)) {
       await $.ui.close({ id: PANE })
       return {}
@@ -73,13 +81,22 @@ export const register: Register = on => {
   })
 
   on('ui.render', { component: 'Pane', requestId: PANE }, async ($, e) => {
-    const { lines, notice, button } = await currentView($)
+    // 차례로 기다리며 읽으면 그 사이에 온 화면을 놓치므로 함께 읽는다
+    const [{ lines, notice, button }, news] = await Promise.all([currentView($), pluginUpdate($)])
     if (e.surface !== 'terminal' && e.surface !== 'desktop') {
       const { Text } = $.ui.resolve(e)
       return <Text>{(await texts($)).terminalOnly}</Text>
     }
     isFull = e.props.placement === 'full'
     const { Box, Button, Client, Text } = $.ui.resolve(e)
+    const line =
+      news?.step === 'available' || news?.step === 'failed' ? (
+        <Button key="update" plain onPress={() => updatePlugin($)}>
+          {news.text}
+        </Button>
+      ) : (
+        news && <Text dimColor>{news.text}</Text>
+      )
     if (notice) {
       return (
         <Box flexDirection="column" gap={1}>
@@ -89,29 +106,38 @@ export const register: Register = on => {
               {button}
             </Button>
           )}
+          {line}
         </Box>
       )
     }
     const from = e.props.placement === 'inline' ? 'inline' : 'dock'
+    const { bodyRows } = e.props.scroll
     return (
-      <Box width={e.props.bodyColumns} height={e.props.scroll.bodyRows}>
-        {!isFull && (
-          <Box width={2} flexShrink={0}>
-            <Button key="fold" plain onPress={() => fold($, from)}>
-              {from === 'dock' ? '▸' : '▾'}
-            </Button>
+      <Box flexDirection="column" width={e.props.bodyColumns} height={bodyRows}>
+        <Box width="100%" height={line ? bodyRows - 1 : bodyRows}>
+          {!isFull && (
+            <Box width={2} flexShrink={0}>
+              <Button key="fold" plain onPress={() => fold($, from)}>
+                {from === 'dock' ? '▸' : '▾'}
+              </Button>
+            </Box>
+          )}
+          <Box flexGrow={1} height="100%">
+            <Client
+              key="screen"
+              module="./screen.tsx"
+              props={{ lines }}
+              width="100%"
+              height="100%"
+              autoFocus
+            />
+          </Box>
+        </Box>
+        {line && (
+          <Box height={1} flexShrink={0} overflow="hidden">
+            {line}
           </Box>
         )}
-        <Box flexGrow={1} height="100%">
-          <Client
-            key="screen"
-            module="./screen.tsx"
-            props={{ lines }}
-            width="100%"
-            height="100%"
-            autoFocus
-          />
-        </Box>
       </Box>
     )
   })

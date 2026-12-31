@@ -3,7 +3,7 @@ import type { EngineInterface } from 'claude-code'
 const RELEASES = 'https://github.com/LeeSangHyeok0731/Agentree/releases'
 
 const ko = {
-  command: '세션과 서브에이전트 트리를 옆에 띄우거나 닫습니다 (full: 전체 화면)',
+  command: '세션과 서브에이전트 트리를 옆에 띄우거나 닫습니다 (full: 전체 화면, update: 플러그인 업데이트)',
   waiting: '입력을 기다리는 세션이 있습니다',
   terminalOnly: '터미널에서 열어 주세요.',
   stopped: (reason: string) => `agentree가 멈췄습니다. ${reason}`,
@@ -15,10 +15,15 @@ const ko = {
   installing: '설치하는 중… 끝나면 여기에 바로 열립니다.',
   failed: (reason: string) => `설치하지 못했습니다: ${reason}\n직접 설치하려면: ${RELEASES}`,
   retry: '다시 시도',
+  available: '플러그인 새 버전 · 눌러서 업데이트 (/agentree update)',
+  updating: '플러그인을 업데이트하는 중…',
+  reload: '플러그인 업데이트됨 · /reload-plugins를 입력하면 바뀝니다',
+  updateFailed: (reason: string) => `플러그인 업데이트 실패 · 눌러서 다시 시도: ${reason}`,
+  latest: '플러그인은 이미 최신 버전입니다.',
 }
 
 const en: typeof ko = {
-  command: 'Open or close the session and subagent tree beside the chat (full: whole window)',
+  command: 'Open or close the session and subagent tree beside the chat (full: whole window, update: update the plugin)',
   waiting: 'A session is waiting for your input',
   terminalOnly: 'Open this in a terminal.',
   stopped: reason => `agentree stopped. ${reason}`,
@@ -30,6 +35,11 @@ const en: typeof ko = {
   installing: 'Installing… It will open here when done.',
   failed: reason => `Could not install: ${reason}\nTo install it yourself: ${RELEASES}`,
   retry: 'Try again',
+  available: 'New plugin version · click to update (/agentree update)',
+  updating: 'Updating the plugin…',
+  reload: 'Plugin updated · run /reload-plugins to switch to it',
+  updateFailed: reason => `Plugin update failed · click to retry: ${reason}`,
+  latest: 'The plugin is already up to date.',
 }
 
 const DISPLAY_LANGUAGE = [

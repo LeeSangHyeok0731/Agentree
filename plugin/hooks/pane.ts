@@ -7,6 +7,7 @@ import { install } from './install'
 import { locate } from './locate'
 import { isCurrent, isRunning, launch, receive, send, stop } from './process'
 import { texts } from './texts'
+import { watchUpdate } from './update'
 
 export const PANE = 'agentree'
 const EMPTY: View = { lines: [] }
@@ -117,6 +118,7 @@ async function start($: EngineInterface) {
 /** 패널을 연다. 접혀 있었으면 켜 둔 agentree를 그대로 이어서 보여준다. */
 export async function open($: EngineInterface, isWhole: boolean) {
   isOpen = true
+  watchUpdate($)
   await update($, folded, () => null)
   await $.ui.open({
     id: PANE,
@@ -136,6 +138,7 @@ export async function open($: EngineInterface, isWhole: boolean) {
 export async function resume($: EngineInterface) {
   if (isOpen || !(await $.ui.panes()).some(p => p.id === PANE)) return
   isOpen = true
+  watchUpdate($)
   await start($)
 }
 
