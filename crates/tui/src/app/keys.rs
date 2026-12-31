@@ -54,6 +54,30 @@ pub enum Key {
     Backspace,
 }
 
+/// 도움말에서 PageUp, PageDown으로 움직이는 줄 수.
+const HELP_PAGE: usize = 10;
+
+/// 트리에서 키 하나가 하는 일. 값은 노드 id다.
+enum Step {
+    Select(String),
+    Collapse(String),
+    Expand(String),
+}
+
+/// 스크롤 키를 누른 뒤의 위치. 넘친 값은 그릴 때 줄 수에 맞춘다. 스크롤 키가 아니면 None.
+fn scrolled(key: Key, at: usize, page: usize) -> Option<usize> {
+    let page = page.max(1);
+    Some(match key {
+        Key::Up => at.saturating_sub(1),
+        Key::Down => at + 1,
+        Key::PageUp => at.saturating_sub(page),
+        Key::PageDown => at + page,
+        Key::Home => 0,
+        Key::End => usize::MAX,
+        _ => return None,
+    })
+}
+
 impl App {
     fn conversation_key(&mut self, key: Key) {
         let Some(c) = &mut self.conversation else {
@@ -100,61 +124,36 @@ impl App {
             }
             _ => {}
         }
-        let (s, page) = (c.scroll.get(), c.page.get().max(1));
-        let next = match key {
-            Key::Up => s.saturating_sub(1),
-            Key::Down => s + 1,
-            Key::PageUp => s.saturating_sub(page),
-            Key::PageDown => s + page,
-            Key::Home => 0,
-            Key::End => usize::MAX,
-            Key::Quit | Key::Open | Key::Left => {
-                self.conversation = None;
-                return;
-            }
-            _ => s,
-        };
-        c.scroll.set(next);
+        if matches!(key, Key::Quit | Key::Open | Key::Left) {
+            self.conversation = None;
+        } else if let Some(to) = scrolled(key, c.scroll.get(), c.page.get()) {
+            c.scroll.set(to);
+        }
     }
 
     /// 상세로 옮겨 온 동안의 이동 키. 처리했으면 true, 나머지 단축키는 그대로 먹는다.
     fn detail_key(&mut self, key: Key) -> bool {
-        let (s, page) = (self.detail.scroll.get(), self.detail.page.get().max(1));
-        self.detail.scroll.set(match key {
-            Key::Up => s.saturating_sub(1),
-            Key::Down => s + 1,
-            Key::PageUp => s.saturating_sub(page),
-            Key::PageDown => s + page,
-            Key::Home => 0,
-            // 그릴 때 줄 수에 맞춘다
-            Key::End => usize::MAX,
-            Key::Quit => {
-                self.detail.focused = false;
-                return true;
-            }
+        match key {
+            Key::Quit => self.detail.focused = false,
             // 보이지 않는 트리의 선택이 움직이지 않게 한다
-            Key::Left | Key::Right | Key::Fold => s,
-            _ => return false,
-        });
+            Key::Left | Key::Right | Key::Fold => {}
+            _ => {
+                let pane = &self.detail;
+                let Some(to) = scrolled(key, pane.scroll.get(), pane.page.get()) else {
+                    return false;
+                };
+                pane.scroll.set(to);
+            }
+        }
         true
     }
 
     fn help_key(&mut self, key: Key) {
-        let s = self.help_scroll.get();
-        self.help_scroll.set(match key {
-            Key::Up => s.saturating_sub(1),
-            Key::Down => s + 1,
-            Key::PageUp => s.saturating_sub(10),
-            Key::PageDown => s + 10,
-            Key::Home => 0,
-            // 그릴 때 줄 수에 맞춘다
-            Key::End => usize::MAX,
-            Key::Help | Key::Quit | Key::Open => {
-                self.help = false;
-                return;
-            }
-            _ => s,
-        });
+        if matches!(key, Key::Help | Key::Quit | Key::Open) {
+            self.help = false;
+        } else if let Some(to) = scrolled(key, self.help_scroll.get(), HELP_PAGE) {
+            self.help_scroll.set(to);
+        }
     }
 
     fn language_key(&mut self, at: usize, key: Key) {
@@ -209,120 +208,93 @@ impl App {
             self.conversation_key(key);
             return;
         }
-        if key == Key::Language {
-            self.language_menu = Lang::ALL.iter().position(|l| *l == i18n::current());
-            return;
-        }
-        if key == Key::Open {
-            self.open_request = self.selected.clone();
-            return;
-        }
-        if key == Key::SwitchPane {
-            self.detail.focused = !self.detail.focused;
-            return;
-        }
+        self.main_key(key);
+    }
+
+    /// 위에 덮은 화면이 없을 때의 키.
+    fn main_key(&mut self, key: Key) {
         if self.detail.focused && self.detail_key(key) {
             return;
         }
-        if key == Key::Quit {
-            self.quit = true;
-            return;
-        }
-        if key == Key::CheckUpdate {
-            if !matches!(self.update, UpdateState::Installing(_)) {
-                self.check_request = true;
-                self.update = UpdateState::Checking;
+        match key {
+            Key::Quit => self.quit = true,
+            Key::Open => self.open_request = self.selected.clone(),
+            Key::SwitchPane => self.detail.focused = !self.detail.focused,
+            Key::Language => {
+                self.language_menu = Lang::ALL.iter().position(|l| *l == i18n::current());
             }
-            return;
-        }
-        if key == Key::Update {
-            if let UpdateState::Available(rel) | UpdateState::Failed(rel, _) = &self.update {
-                let rel = rel.clone();
-                self.install_request = Some(rel.clone());
-                self.update = UpdateState::Installing(rel);
+            Key::CheckUpdate => self.check_update(),
+            Key::Update => self.install_update(),
+            Key::CycleView => self.view = self.view.next(),
+            // Unix 터미널은 Caps Lock을 켠 n을 Shift+n으로 알린다
+            Key::ToggleNotify | Key::SearchPrev => self.notify = !self.notify,
+            Key::ToggleProjects => self.projects_request = true,
+            Key::TogglePrs => self.toggle_prs(),
+            Key::ToggleActive => {
+                self.active_only = !self.active_only;
+                self.fix_selection();
             }
-            return;
+            _ => match self.tree_step(key) {
+                Some(Step::Select(id)) => self.selected = Some(id),
+                Some(Step::Collapse(id)) => {
+                    self.collapsed.insert(id);
+                }
+                Some(Step::Expand(id)) => {
+                    self.collapsed.remove(&id);
+                }
+                None => {}
+            },
         }
-        if key == Key::CycleView {
-            self.view = self.view.next();
-            return;
+    }
+
+    fn check_update(&mut self) {
+        if !matches!(self.update, UpdateState::Installing(_)) {
+            self.check_request = true;
+            self.update = UpdateState::Checking;
         }
-        if matches!(key, Key::ToggleNotify | Key::SearchPrev) {
-            self.notify = !self.notify;
-            return;
+    }
+
+    fn install_update(&mut self) {
+        if let UpdateState::Available(rel) | UpdateState::Failed(rel, _) = &self.update {
+            let rel = rel.clone();
+            self.install_request = Some(rel.clone());
+            self.update = UpdateState::Installing(rel);
         }
-        if key == Key::ToggleProjects {
-            self.projects_request = true;
-            return;
-        }
-        if key == Key::TogglePrs {
-            self.toggle_prs();
-            return;
-        }
-        if key == Key::ToggleActive {
-            self.active_only = !self.active_only;
-            self.fix_selection();
-            return;
-        }
+    }
+
+    /// 트리에서 이 키가 하는 일. 옮길 곳이 없으면 None.
+    fn tree_step(&self, key: Key) -> Option<Step> {
         let rows = self.rows();
-        if rows.is_empty() {
-            return;
-        }
         let idx = self.selected_index(&rows);
-        let row = &rows[idx];
+        let row = rows.get(idx)?;
+        let id = |r: &Row| r.node.id.clone();
+        let parent = || row.parent.map(str::to_owned);
         // 필터를 통과해 화면에 보이는 첫 자식 (펼쳐져 있으면 바로 다음 행)
         let first_child = rows
             .get(idx + 1)
             .filter(|r| r.parent == Some(row.node.id.as_str()))
-            .map(|r| r.node.id.clone());
-        if self.view == View::TopDown {
-            let next = match key {
-                Key::Up => row.parent.map(str::to_owned),
+            .map(id);
+        let next = if self.view == View::TopDown {
+            match key {
+                Key::Up => parent(),
                 Key::Down => first_child,
                 Key::Left | Key::Right => beside(&rows, idx, key == Key::Right),
-                Key::Fold => {
-                    let (id, open) = (row.node.id.clone(), first_child.is_some());
-                    drop(rows);
-                    if open {
-                        self.collapsed.insert(id);
-                    } else {
-                        self.collapsed.remove(&id);
-                    }
-                    return;
-                }
+                Key::Fold if first_child.is_some() => return Some(Step::Collapse(id(row))),
+                Key::Fold => return Some(Step::Expand(id(row))),
                 _ => None,
-            };
-            if next.is_some() {
-                self.selected = next;
             }
-            return;
-        }
-        let next = match key {
-            Key::Up => idx.checked_sub(1).map(|i| rows[i].node.id.clone()),
-            Key::Down => rows.get(idx + 1).map(|r| r.node.id.clone()),
-            Key::Left => {
-                if first_child.is_some() {
-                    let id = row.node.id.clone();
-                    drop(rows);
-                    self.collapsed.insert(id);
-                    return;
-                }
-                row.parent.map(str::to_owned)
+        } else {
+            match key {
+                Key::Up => idx.checked_sub(1).map(|i| id(&rows[i])),
+                Key::Down => rows.get(idx + 1).map(id),
+                Key::Left if first_child.is_some() => return Some(Step::Collapse(id(row))),
+                Key::Left => parent(),
+                Key::Right if row.collapsed => return Some(Step::Expand(id(row))),
+                Key::Right => first_child,
+                _ => None,
             }
-            Key::Right => {
-                if row.collapsed {
-                    let id = row.node.id.clone();
-                    drop(rows);
-                    self.collapsed.remove(&id);
-                    return;
-                }
-                first_child
-            }
-            _ => None,
         };
-        if let Some(id) = next {
-            self.selected = Some(id);
-        }
+        next.map(Step::Select)
     }
 
     /// 선택한 노드의 PR 목록을 펼치거나 접는다. 접을 만큼 많지 않으면 그대로 둔다.
