@@ -1,7 +1,7 @@
 import { atom, read, update } from 'claude-code'
 import type { Child, EngineInterface } from 'claude-code'
 
-import type { Folded, View } from '../types'
+import type { View } from '../types'
 import { lastSize } from './input'
 import { install } from './install'
 import { locate } from './locate'
@@ -14,7 +14,7 @@ const EMPTY: View = { lines: [] }
 
 const view = atom({ plugin: 'agentree', key: 'view' } as const, EMPTY, { shape: 'view-1' })
 
-const folded = atom({ plugin: 'agentree', key: 'folded' } as const, null)
+const folded = atom({ plugin: 'agentree', key: 'folded' } as const, false)
 
 /** 패널이 열려 있거나 접혀 있다. 띄우는 사이에 닫혔으면 agentree를 켜지 않는다. */
 let isOpen = false
@@ -30,9 +30,15 @@ export function currentView($: EngineInterface): Promise<View> {
   return read($, view)
 }
 
-/** 접기 전에 패널이 있던 곳. 접지 않았으면 null. */
-export function foldedFrom($: EngineInterface): Promise<Folded> {
+export function isFolded($: EngineInterface): Promise<boolean> {
   return read($, folded)
+}
+
+/** 접힌 줄에 남길 제목. agentree가 그린 첫 줄(`Agentree · 폴더`)에서 굵은 글자만 읽어 오른쪽의 한/영 알림은 뺀다. */
+export async function title($: EngineInterface): Promise<string> {
+  const [header = []] = (await read($, view)).lines
+  const text = header.filter(run => run.b).map(run => run.t).join('').trim()
+  return text || 'Agentree'
 }
 
 async function show($: EngineInterface, next: View) {
@@ -119,7 +125,7 @@ async function start($: EngineInterface) {
 export async function open($: EngineInterface, isWhole: boolean) {
   isOpen = true
   watchUpdate($)
-  await update($, folded, () => null)
+  await update($, folded, () => false)
   await $.ui.open({
     id: PANE,
     title: 'Agentree',
@@ -143,11 +149,11 @@ export async function resume($: EngineInterface) {
 }
 
 /** 패널을 접어 프롬프트 위의 한 줄만 남긴다. */
-export async function fold($: EngineInterface, from: Folded) {
+export async function fold($: EngineInterface) {
   isFolding = true
   try {
     await $.ui.close({ id: PANE })
-    await update($, folded, () => from)
+    await update($, folded, () => true)
   } finally {
     isFolding = false
   }
@@ -155,7 +161,7 @@ export async function fold($: EngineInterface, from: Folded) {
 
 async function quit($: EngineInterface) {
   isOpen = false
-  await update($, folded, () => null)
+  await update($, folded, () => false)
   await $.ui.close({ id: PANE })
 }
 

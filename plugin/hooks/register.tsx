@@ -2,7 +2,7 @@ import type { Register } from 'claude-code'
 
 import type { Post } from '../types'
 import { unsent } from './input'
-import { PANE, closed, currentView, fold, foldedFrom, open, resume, setUp } from './pane'
+import { PANE, closed, currentView, fold, isFolded, open, resume, setUp, title } from './pane'
 import { isRunning, send } from './process'
 import { texts } from './texts'
 import { pluginUpdate, updatePlugin } from './update'
@@ -66,15 +66,16 @@ export const register: Register = on => {
     return { deny: 'Tab은 agentree가 쓴다' }
   })
 
-  // 접힌 패널. 화살표는 펼쳐질 쪽을 가리킨다.
+  // 접힌 패널. 패널의 제목 줄만 남기고, 눈에 띄게 줄 전체에 배경을 깐다.
   on('ui.render', { component: 'AbovePrompt' }, async ($, e, next) => {
-    const from = await foldedFrom($)
-    if (!from || e.props.hasSurvey) return next(e)
-    const { Box, Button } = $.ui.resolve(e)
+    if (!(await isFolded($)) || e.props.hasSurvey) return next(e)
+    const { Box, Button, Text } = $.ui.resolve(e)
     return (
-      <Box justifyContent="flex-end">
+      <Box width={e.props.bodyColumns} height={1} overflow="hidden" backgroundColor="claude">
         <Button key="unfold" plain onPress={() => open($, false)}>
-          {from === 'dock' ? '◂ Agentree' : '▴ Agentree'}
+          <Text bold color="inverseText" backgroundColor="claude">
+            {` ▾ ${await title($)} `}
+          </Text>
         </Button>
       </Box>
     )
@@ -110,15 +111,14 @@ export const register: Register = on => {
         </Box>
       )
     }
-    const from = e.props.placement === 'inline' ? 'inline' : 'dock'
     const { bodyRows } = e.props.scroll
     return (
       <Box flexDirection="column" width={e.props.bodyColumns} height={bodyRows}>
         <Box width="100%" height={line ? bodyRows - 1 : bodyRows}>
           {!isFull && (
             <Box width={2} flexShrink={0}>
-              <Button key="fold" plain onPress={() => fold($, from)}>
-                {from === 'dock' ? '▸' : '▾'}
+              <Button key="fold" plain onPress={() => fold($)}>
+                {e.props.placement === 'inline' ? '▾' : '▸'}
               </Button>
             </Box>
           )}
