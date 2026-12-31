@@ -1,5 +1,8 @@
 import { expect, test } from 'claude-code/testing'
 
+import { fakeClaude, ran, screen, sent, silence, waitFor, wrote } from './fakes'
+import type { On } from './fakes'
+
 const PANE = {
   plugin: 'agentree',
   component: 'Pane',
@@ -22,26 +25,19 @@ const COMMAND = {
   presentation: { isFullscreen: true, columns: 200 },
 } as const
 
+/** 시험하는 환경에는 있지만 타입에는 없다 */
+declare function setTimeout(run: () => void, ms: number): unknown
+
 test('agentree가 보낸 화면을 그리고 크기와 키를 돌려보낸다', async ($, on) => {
-  const sent: string[] = []
   const frame = JSON.stringify({ lines: [[{ t: '한글 트리', c: 'green', b: true }]] })
   // 줄 중간에서 끊겨 와도 이어 붙인다
   const pieces = [frame.slice(0, 12), `${frame.slice(12)}\n`]
-  on('ui.panes', () => ({ value: [] }))
-  on('ui.open', () => ({ value: { isPlaced: true } }))
-  on('env.get', () => ({ value: undefined }))
-  on('process.run', () => ({
-    value: { exitCode: 0, stdout: 'agentree 0.17.1 embed 1\n', stderr: '', isStdoutTruncated: false, isStderrTruncated: false },
-  }))
+  const received = fakeClaude(on)
+  on('process.run', () => ran('agentree 0.17.1 embed 1\n'))
   on('process.open', () => ({ value: {} }))
-  on('process.send', (_, e) => {
-    if ('text' in e) sent.push(e.text)
-    return { value: undefined }
-  })
   on('process.read', () => {
     const text = pieces.shift()
-    if (text === undefined) return new Promise<never>(() => {})
-    return { value: { stream: 'stdout' as const, text } }
+    return text === undefined ? silence() : wrote(text)
   })
 
   await $.command.run(COMMAND)
@@ -53,7 +49,7 @@ test('agentree가 보낸 화면을 그리고 크기와 키를 돌려보낸다', 
   await ui.key({ in: 'screen', key: 'N', shift: true })
   await ui.unmount()
 
-  const messages = sent.join('').trim().split('\n').map(line => JSON.parse(line))
+  const messages = received.join('').trim().split('\n').map(line => JSON.parse(line))
   expect(messages).toEqual([
     { cols: 60, rows: 10 },
     { key: 'down' },
@@ -61,14 +57,29 @@ test('agentree가 보낸 화면을 그리고 크기와 키를 돌려보낸다', 
   ])
 })
 
+test('새 화면이 오면 저절로 다시 그린다', async ($, on) => {
+  fakeClaude(on)
+  on('process.run', () => ran('agentree 0.18.0 embed 1\n'))
+  on('process.open', () => ({ value: {} }))
+  let arrive = (_: ReturnType<typeof screen>) => {}
+  const screens = [screen('처음'), new Promise<ReturnType<typeof screen>>(resolve => (arrive = resolve))]
+  on('process.read', () => screens.shift() ?? silence())
+
+  await $.command.run(COMMAND)
+  const ui = await $.ui.mount(PANE)
+  const find = (text: RegExp) => ui.find({ in: 'screen', type: 'Text', text })
+  await waitFor(ui, () => find(/처음/))
+  arrive(screen('다음'))
+  // redraw를 부르지 않는다
+  for (let i = 0; i < 100 && !(await find(/다음/)); i++) await new Promise<void>(resolve => setTimeout(resolve, 10))
+  expect((await find(/다음/))?.text).toBe('다음')
+  await ui.unmount()
+})
+
 test('--embed를 모르는 이전 버전은 실행하지 않고 안내한다', async ($, on) => {
   let opened = false
-  on('ui.panes', () => ({ value: [] }))
-  on('ui.open', () => ({ value: { isPlaced: true } }))
-  on('env.get', (_, e) => ({ value: e.name === 'LANG' ? 'ko_KR.UTF-8' : undefined }))
-  on('process.run', () => ({
-    value: { exitCode: 0, stdout: 'agentree 0.17.1\n', stderr: '', isStdoutTruncated: false, isStderrTruncated: false },
-  }))
+  fakeClaude(on, { env: { LANG: 'ko_KR.UTF-8' } })
+  on('process.run', () => ran('agentree 0.17.1\n'))
   on('process.open', () => {
     opened = true
     return { value: {} }
@@ -82,37 +93,27 @@ test('--embed를 모르는 이전 버전은 실행하지 않고 안내한다', a
 })
 
 test('업데이트하고 끝나면 패널을 닫지 않고 새 agentree를 띄운다', async ($, on) => {
-  const line = (m: object) => ({ value: { stream: 'stdout' as const, text: `${JSON.stringify(m)}\n` } })
   const runs = [
-    [line({ lines: [[{ t: '업데이트 중' }]] }), line({ restart: true }), { value: { exit: { code: 0, signal: null } } }],
-    [line({ lines: [[{ t: '새 버전 화면' }]] })],
+    [screen('업데이트 중'), sent({ restart: true }), { value: { exit: { code: 0, signal: null } } }],
+    [screen('새 버전 화면')],
   ]
   let opened = 0
   let closed = false
-  on('ui.panes', () => ({ value: [] }))
-  on('ui.open', () => ({ value: { isPlaced: true } }))
+  fakeClaude(on)
   on('ui.close', () => {
     closed = true
     return { value: undefined }
   })
-  on('env.get', () => ({ value: undefined }))
-  on('process.run', () => ({
-    value: { exitCode: 0, stdout: 'agentree 0.18.0 embed 1\n', stderr: '', isStdoutTruncated: false, isStderrTruncated: false },
-  }))
+  on('process.run', () => ran('agentree 0.18.0 embed 1\n'))
   on('process.open', () => {
     opened += 1
     return { value: {} }
   })
-  on('process.send', () => ({ value: undefined }))
-  on('process.read', () => runs[opened - 1]?.shift() ?? new Promise<never>(() => {}))
+  on('process.read', () => runs[opened - 1]?.shift() ?? silence())
 
   await $.command.run(COMMAND)
   const ui = await $.ui.mount(PANE)
-  let found
-  for (let i = 0; i < 50 && !found; i++) {
-    await ui.redraw()
-    found = await ui.find({ in: 'screen', type: 'Text', text: /새 버전 화면/ })
-  }
+  const found = await waitFor(ui, () => ui.find({ in: 'screen', type: 'Text', text: /새 버전 화면/ }))
   expect(found?.text).toBe('새 버전 화면')
   expect(opened).toBe(2)
   expect(closed).toBe(false)
@@ -130,15 +131,9 @@ const SHA = 'ab'.repeat(32)
 const SETUP = 'https://github.com/LeeSangHyeok0731/Agentree/releases/download/v9.9.9/Agentree_9.9.9_x64-setup.exe'
 
 /** agentree가 없는 Windows. 설치 스크립트를 실행하면 설치 폴더에 생긴다. */
-type On = Parameters<Extract<Parameters<typeof test>[1], (...args: never[]) => unknown>>[1]
 function emptyWindows(on: On, { language, url }: { language: string; url: string }) {
   const seen = { scripts: [] as (Record<string, string> | undefined)[], opened: [] as string[] }
-  const ran = (stdout: string) => ({
-    value: { exitCode: 0, stdout, stderr: '', isStdoutTruncated: false, isStderrTruncated: false },
-  })
-  on('ui.panes', () => ({ value: [] }))
-  on('ui.open', () => ({ value: { isPlaced: true } }))
-  on('env.get', (_, e) => ({ value: WINDOWS[e.name] }))
+  fakeClaude(on, { env: WINDOWS })
   on('fs.read', () => ({ value: `${language}\n` }))
   on('http.fetch', () => {
     const assets = [{ name: 'Agentree_9.9.9_x64-setup.exe', digest: `sha256:${SHA}`, browser_download_url: url }]
@@ -157,13 +152,8 @@ function emptyWindows(on: On, { language, url }: { language: string; url: string
     seen.opened.push(e.argv[0] ?? '')
     return { value: {} }
   })
-  on('process.send', () => ({ value: undefined }))
-  let isDrawn = false
-  on('process.read', () => {
-    if (isDrawn) return new Promise<never>(() => {})
-    isDrawn = true
-    return { value: { stream: 'stdout' as const, text: `${JSON.stringify({ lines: [[{ t: 'tree' }]] })}\n` } }
-  })
+  const screens = [screen('tree')]
+  on('process.read', () => screens.shift() ?? silence())
   return seen
 }
 
@@ -176,11 +166,7 @@ test('agentree가 없으면 묻고, 단추를 누르면 설치한 뒤 그 자리
   expect(seen.scripts).toEqual([])
 
   await ui.press({ key: 'install' })
-  let found
-  for (let i = 0; i < 50 && !found; i++) {
-    await ui.redraw()
-    found = await ui.find({ in: 'screen', type: 'Text', text: /tree/ })
-  }
+  const found = await waitFor(ui, () => ui.find({ in: 'screen', type: 'Text', text: /tree/ }))
   expect(found?.text).toBe('tree')
   expect(seen.scripts).toEqual([{ AGENTREE_SETUP_URL: SETUP, AGENTREE_SETUP_SHA256: SHA }])
   expect(seen.opened).toEqual([INSTALLED])
@@ -192,19 +178,12 @@ test('다른 곳에 있는 파일은 받지 않고, 한국어가 아니면 영�
   await $.command.run(COMMAND)
   const ui = await $.ui.mount(PANE)
   await ui.press({ key: 'install' })
-  let found
-  for (let i = 0; i < 50 && !found; i++) {
-    await ui.redraw()
-    found = await ui.find({ type: 'Text', text: /Could not install/ })
-  }
+  const found = await waitFor(ui, () => ui.find({ type: 'Text', text: /Could not install/ }))
   expect(found?.text).toMatch(/no setup file/)
   expect(seen.scripts).toEqual([])
   expect(seen.opened).toEqual([])
   await ui.unmount()
 })
-
-/** 시험하는 환경에는 있지만 타입에는 없다 */
-declare function setTimeout(run: () => void, ms: number): unknown
 
 /** 여는 데 시간이 걸리는 agentree. 켠 수와 끈 수를 센다. */
 function slowStart(on: On) {
@@ -212,15 +191,9 @@ function slowStart(on: On) {
   const gate = new Promise<void>(resolve => {
     seen.release = resolve
   })
-  on('ui.panes', () => ({
-    value: seen.isPlaced ? [{ id: 'agentree', title: 'Agentree', isPlaced: true, isShown: true, isFocused: true }] : [],
-  }))
-  on('ui.open', () => ({ value: { isPlaced: true } }))
+  fakeClaude(on, { isPlaced: () => seen.isPlaced })
   on('ui.close', () => ({ value: undefined }))
-  on('env.get', () => ({ value: undefined }))
-  on('process.run', () => ({
-    value: { exitCode: 0, stdout: 'agentree 0.18.0 embed 1\n', stderr: '', isStdoutTruncated: false, isStderrTruncated: false },
-  }))
+  on('process.run', () => ran('agentree 0.18.0 embed 1\n'))
   on('process.open', async () => {
     seen.opened++
     await gate
@@ -230,8 +203,7 @@ function slowStart(on: On) {
     seen.closed++
     return { value: undefined }
   })
-  on('process.send', () => ({ value: undefined }))
-  on('process.read', () => new Promise<never>(() => {}))
+  on('process.read', silence)
   return seen
 }
 
