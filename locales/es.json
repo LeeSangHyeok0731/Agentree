@@ -18,7 +18,6 @@
   "empty.folder": "Aún no se ha ejecutado ninguna sesión de Claude Code en esta carpeta. Aparecerán aquí cuando empiecen.",
   "empty.all": "Claude Code no se está ejecutando. Las sesiones aparecerán aquí cuando se inicie.",
   "empty.active": "No hay sesiones en curso. Pulsa a para ver todas las sesiones.",
-  "empty.folder_none": "No se ha ejecutado ninguna sesión de Claude Code en esta carpeta.",
   "empty.pip": "No hay sesiones en curso",
   "pick.hint": "Elige la carpeta que quieres ver. Si eliges una donde ejecutaste Claude Code, aparecerán sus sesiones.",
   "pick.button": "Elegir carpeta",

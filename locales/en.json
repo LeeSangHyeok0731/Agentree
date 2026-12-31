@@ -18,7 +18,6 @@
   "empty.folder": "No Claude Code sessions have run in this folder yet. They will appear here once started.",
   "empty.all": "Claude Code is not running. Sessions will appear here once it starts.",
   "empty.active": "No sessions are running. Press a to show all sessions.",
-  "empty.folder_none": "No Claude Code sessions have run in this folder.",
   "empty.pip": "No sessions running",
   "pick.hint": "Choose a folder to show. Pick one where you ran Claude Code and its sessions will appear.",
   "pick.button": "Choose folder",

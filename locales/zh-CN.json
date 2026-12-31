@@ -18,7 +18,6 @@
   "empty.folder": "此文件夹中还没有运行过 Claude Code 会话。会话开始后会显示在这里。",
   "empty.all": "没有正在运行的 Claude Code。启动后会显示在这里。",
   "empty.active": "没有正在运行的会话。按 a 键可查看全部会话。",
-  "empty.folder_none": "此文件夹中没有运行过 Claude Code 会话。",
   "empty.pip": "没有运行中的会话",
   "pick.hint": "请选择要显示的文件夹。选择运行过 Claude Code 的文件夹后，会显示其中的会话。",
   "pick.button": "选择文件夹",
