@@ -88,7 +88,8 @@ Windows에서는 Agentree를 미리 설치하지 않아도 됩니다. 패널에 
 - 왼쪽 위의 화살표를 클릭하면 접히고 프롬프트 위에 `◂ Agentree`나 `▴ Agentree`만 남습니다. 그걸 클릭하면 접기 전 상태로 펼쳐집니다.
 - 단축키는 TUI와 같습니다. `q`로 닫고 `Esc`로 프롬프트로 돌아가며, 패널을 클릭하면 다시 조작할 수 있습니다. 대화에서 찾기를 끝낼 때는 `Enter`를 누른 뒤 `q`를 누르세요.
 - 0.19.0부터는 패널에서도 `u`로 업데이트합니다. 0.18.0이라면 앱이나 터미널의 `agentree`에서 하세요.
-- 플러그인 자체는 `claude plugin update agentree@agentree`로 업데이트한 뒤 Claude Code에서 `/reload-plugins`를 실행합니다.
+- 플러그인의 새 버전이 나오면 패널 아래에 알림이 뜹니다. 클릭하거나 `/agentree update`를 입력하면 업데이트하고 다시 불러옵니다. 알림 없이 자동으로 업데이트하려면 `/plugin`의 **Marketplaces** 탭에서 agentree의 자동 업데이트를 켜세요.
+- 알림이 없던 이전 버전의 플러그인은 터미널에서 `claude plugin marketplace update agentree`와 `claude plugin update agentree@agentree`를 차례로 실행한 뒤 Claude Code에서 `/reload-plugins`를 실행하세요.
 
 ### 데스크톱 창
 
