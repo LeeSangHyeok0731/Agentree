@@ -66,14 +66,14 @@ export const register: Register = on => {
     return { deny: 'Tab은 agentree가 쓴다' }
   })
 
-  // 접힌 패널. 패널의 제목 줄만 남기고, 눈에 띄게 줄 전체에 배경을 깐다.
+  // 접힌 패널. 패널의 제목 줄만 남긴다. 마우스를 올리면 Claude Code가 색을 뒤집어 주황색 배경이 된다.
   on('ui.render', { component: 'AbovePrompt' }, async ($, e, next) => {
     if (!(await isFolded($)) || e.props.hasSurvey) return next(e)
     const { Box, Button, Text } = $.ui.resolve(e)
     return (
-      <Box width={e.props.bodyColumns} height={1} overflow="hidden" backgroundColor="claude">
+      <Box width={e.props.bodyColumns} height={1} overflow="hidden">
         <Button key="unfold" plain onPress={() => open($, false)}>
-          <Text bold color="inverseText" backgroundColor="claude">
+          <Text bold color="claude">
             {` ▾ ${await title($)} `}
           </Text>
         </Button>
