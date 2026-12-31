@@ -383,6 +383,10 @@ treeEl.addEventListener("click", (e) => {
     void pickFolder();
     return;
   }
+  if ((e.target as Element).closest("#btn-pick-all")) {
+    void toggleAll();
+    return;
+  }
   const id = nodeId(e);
   if (id === null) return;
   view.selected = id;

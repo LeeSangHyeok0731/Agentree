@@ -18,6 +18,10 @@ describe("폴더 선택 표시", () => {
     expect(pickHtml(false)).toContain('id="btn-pick"');
   });
 
+  it("안내 화면에서 폴더를 고르지 않고 모든 프로젝트를 볼 수 있다", () => {
+    expect(pickHtml(false)).toContain('<button id="btn-pick-all">켜져 있는 모든 프로젝트</button>');
+  });
+
   it("오류가 있으면 경고 수 대신 오류를 보여준다", () => {
     expect(statusHtml(empty())).toContain("경고 2");
     const s = statusHtml(empty(), "폴더를 열지 못했습니다: <x>");

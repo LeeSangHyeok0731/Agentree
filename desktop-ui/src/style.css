@@ -106,7 +106,7 @@ body, #lang-menu [lang] { font-family: ui-monospace, "Cascadia Mono", Consolas, 
 #header button.folder { border-color: transparent; color: var(--fg); font-weight: bold; flex: 1 1 56px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: left; padding-left: 0; }
 #header button.folder:hover { border-color: var(--border); padding-left: 8px; }
 #status .error { color: #e06c75; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
-.empty button { font: inherit; color: var(--fg); background: transparent; border: 1px solid var(--line); border-radius: 4px; padding: 4px 14px; cursor: pointer; }
+.empty button { font: inherit; color: var(--fg); background: transparent; border: 1px solid var(--line); border-radius: 4px; padding: 4px 14px; margin: 0 4px 6px 0; cursor: pointer; }
 .empty button:hover { border-color: var(--fg); }
 
 #detail button.conv { margin-top: 4px; font: inherit; color: var(--fg); background: transparent; border: 1px solid var(--line); border-radius: 4px; padding: 1px 10px; cursor: pointer; }
