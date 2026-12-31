@@ -10,6 +10,9 @@ export type Run = {
   r?: true
 }
 
+/** `agentree --embed`가 보내는 한 줄. 화면, 알림음, 업데이트한 뒤 다시 띄워 달라는 요청 중 하나다. */
+export type Message = { lines?: Run[][]; bell?: true; restart?: true }
+
 export type View = {
   lines: Run[][]
   /** 화면 대신 보여줄 안내 */
@@ -30,8 +33,10 @@ export type Key = {
   meta?: true
 }
 
+export type Size = { cols: number; rows: number }
+
 /** 화면(screen.tsx)이 보내는 크기와 최근 키 */
-export type Post = { id: string; cols: number; rows: number; keys: Key[] }
+export type Post = Size & { id: string; keys: Key[] }
 
 declare module 'claude-code' {
   interface PluginState {
