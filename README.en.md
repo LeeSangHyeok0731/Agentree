@@ -151,7 +151,7 @@ Press `Enter` to read a node's conversation: the prompt, the answers, and the to
 
 `●` running, `◐` waiting for input, `✓` done, `○` ended, `?` unknown
 
-A session's status depends on whether its Claude Code process is alive. It shows `◐` while waiting for your next instruction or permission, but if it is only waiting for instructions and a background subagent is still running, it stays `●`. Older versions of Claude Code do not record the process, so there a session counts as `●` if its last log entry is less than 5 minutes old.
+A session's status depends on whether its Claude Code process is alive. It shows `◐` while waiting for your next instruction or permission, but if it is only waiting for instructions and a background subagent is still running, it stays `●`. When you move a conversation to the background, only the session that takes over counts as running, and the original becomes `○`. Older versions of Claude Code do not record the process, so there a session counts as `●` if its last log entry is less than 5 minutes old.
 
 A subagent becomes `○` when it is stopped with Esc or its session ends. It shows `?` if nothing has been logged for over 30 minutes or its parent cannot be found.
 
