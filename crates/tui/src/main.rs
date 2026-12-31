@@ -1,6 +1,7 @@
 mod app;
 mod dump;
 mod embed;
+mod keyboard;
 mod rows;
 mod run;
 mod search;
