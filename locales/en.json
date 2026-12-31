@@ -36,7 +36,7 @@
   "tip.pip_exit": "Restore (t, Esc, double-click)",
   "tip.notify": "Alert when waiting for input (n)",
   "tip.language": "Choose language (g)",
-  "tip.check_update": "Check for updates",
+  "tip.check_update": "Check for updates (c)",
   "tip.prs_open": "Collapse PR list (r)",
   "tip.prs_closed": "Expand PR list (r)",
   "tip.copy_link": "Copy link",

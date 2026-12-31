@@ -14,3 +14,8 @@ export function nextCheck(now: number, checked: boolean): number {
 export function afterCheck(state: UpdateState, version: string): UpdateState | null {
   return state.kind === "downloading" || state.kind === "installing" ? null : { kind: "available", version };
 }
+
+/** u 키로 설치할 수 있는지. 막대에 업데이트 버튼이 보일 때와 같다. */
+export function canInstall(state: UpdateState): boolean {
+  return state.kind === "available" || state.kind === "error";
+}

@@ -36,7 +36,7 @@
   "tip.pip_exit": "Wiederherstellen (t, Esc, Doppelklick)",
   "tip.notify": "Hinweis bei Warten auf Eingabe (n)",
   "tip.language": "Sprache wählen (g)",
-  "tip.check_update": "Nach Updates suchen",
+  "tip.check_update": "Nach Updates suchen (c)",
   "tip.prs_open": "PR-Liste einklappen (r)",
   "tip.prs_closed": "PR-Liste ausklappen (r)",
   "tip.copy_link": "Link kopieren",

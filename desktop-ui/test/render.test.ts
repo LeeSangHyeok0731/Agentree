@@ -38,6 +38,11 @@ describe("폴더 선택 표시", () => {
     expect(helpHtml()).toContain("<dt>Space</dt><dd>선택한 상자의 서브에이전트를 접거나 펼칩니다.</dd>");
   });
 
+  it("업데이트 키도 TUI와 같게 안내한다", () => {
+    expect(helpHtml()).toContain("<dt>c</dt><dd>업데이트된 버전이 있는지 확인합니다.</dd>");
+    expect(helpHtml()).toContain("<dt>u</dt><dd>새 버전 알림이 떴을 때 업데이트합니다.</dd>");
+  });
+
   it("고정 대신 PiP 버튼과 키를 안내한다", () => {
     expect(headerHtml("C:/p", empty())).toContain('id="btn-pip"');
     expect(helpHtml()).toContain("작은 창(PiP)으로 바꿉니다.");

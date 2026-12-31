@@ -13,6 +13,7 @@ import { receiver } from "./sync";
 import { inside } from "./topdown";
 import { ALL_PROJECTS, type Message, type StartOptions, type Update } from "./types";
 import { checkUpdate, checkWhenDue, installUpdate, onUpdateChange, updateState } from "./updater";
+import { canInstall } from "./updates";
 import { applyUpdate, handleKey, langMenuKey, newView, openLangMenu, selectedNode, selectedSession, shortcut, showProject, shownPrs, startedWaiting, toggleCollapse, togglePrs, type Key, type View } from "./view";
 
 const headerEl = el("header");
@@ -364,6 +365,10 @@ function mainKey(e: KeyboardEvent): void {
     toggleNotify();
   } else if (pressed === "g") {
     if (!e.repeat) showLangMenu(document.activeElement?.id ?? "");
+  } else if (pressed === "c") {
+    if (!e.repeat) void checkUpdate(true);
+  } else if (pressed === "u") {
+    if (!e.repeat && canInstall(updateState())) void installUpdate();
   } else if (pressed === "q") {
     // 대화 보기를 닫으려고 길게 누른 q가 이어져 앱이 닫히면 안 된다
     if (!tauri || e.repeat) return;
