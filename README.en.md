@@ -46,7 +46,7 @@ If `agentree` is still blocked after you have opened the app, run `xattr -dr com
 
 ### Updates
 
-The app and the TUI check for a new version when they start and every 6 hours while they are open. To check right away, press `c`. The app also has a ⟳ button.
+The app and the TUI check for a new version when they start and every 6 hours while they are open. To check right away, press `c`. In the app you can also do this from ⚙ Settings.
 
 In the app, click **Update** at the top of the window or press `u` and it installs the new version and restarts. Unless you use the AppImage, the `agentree` command is updated too.
 
@@ -93,11 +93,11 @@ On Windows you do not need to install Agentree first. Click the **Install** butt
 
 ### Desktop window
 
-Start the Agentree app, then use the 📁 button at the top left of the window or the `o` key to choose the folder where you ran Claude Code. The app remembers the last folder you opened and opens it again next time. Press `t` (📌) to switch to a small window (PiP) without a title bar that shows only what is running and always stays on top of other windows. Drag it to move it, and double-click it or press `t` or `Esc` to go back.
+Start the Agentree app, then use the 📁 button at the top left of the window or the `o` key to choose the folder where you ran Claude Code. The app remembers the last folder you opened and opens it again next time. Press `t` to switch to a small window (PiP) without a title bar that shows only what is running and always stays on top of other windows. Drag it to move it, and double-click it or press `t` or `Esc` to go back.
 
-Instead of choosing a folder, you can use the 🗂️ button or the `p` key to see every folder where Claude Code is open. The first time you start the app, you can also click **All open projects** in the middle of the window.
+Instead of choosing a folder, you can press `p` to see every folder where Claude Code is open. The first time you start the app, you can also click **All open projects** in the middle of the window.
 
-Showing all projects (`p`), showing all sessions (`a`), input alerts (`n`) and the display language (`g`) stay the way you set them in the app the next time you start it. You can also start the app with `<folder>`, `--projects`, `--all`, `--notify` and `--lang`, like the terminal command.
+Click the ⚙ button at the top right, or press `s`, to open Settings. There you choose the view (`v`), whether to include past sessions (`a`), whether to show all projects (`p`), input alerts (`n`) and the display language (`g`), and your choices are kept the next time you start the app. Switching to the small window (`t`) and checking for updates (`c`) are there too. The keys in parentheses also work without opening Settings. You can also start the app with `<folder>`, `--projects`, `--all`, `--notify` and `--lang`, like the terminal command.
 
 ### Controls
 
@@ -110,13 +110,14 @@ Showing all projects (`p`), showing all sessions (`a`), input alerts (`n`) and t
 | `v` | Change view: Tree → Diagram → Timeline → Summary |
 | `Enter` | Open the conversation of the selected session or subagent (close with `q` or `Esc`) |
 | `Tab` | Go to the details panel and scroll it with `↑` `↓`; press again to return to the list (TUI) |
-| `p` | This folder / all folders where Claude Code is open (🗂 button in the desktop app) |
+| `p` | This folder / all folders where Claude Code is open |
 | `o` | Choose a folder (desktop) |
 | `t` | PiP: status only in a small window (desktop) |
 | `r` | Expand / collapse the PR list |
 | `n` | Turn alerts for sessions waiting for input on / off |
-| `g` | Choose the display language (🌐 button in the desktop app) |
-| `c` | Check for updates now (also the ⟳ button in the desktop app) |
+| `g` | Choose the display language |
+| `s` | Open / close Settings (desktop, ⚙ button) |
+| `c` | Check for updates now |
 | `u` | Update to the new version (when the notice is shown) |
 | `q` | Quit |
 | `?` | Help: all keyboard shortcuts (in the desktop app you can also click **? Help** at the bottom left) |
@@ -157,11 +158,11 @@ A subagent becomes `○` when it is stopped with Esc or its session ends. It sho
 
 ### Alerts for sessions waiting for input
 
-Press `n` (🔔 button in the desktop app) to be alerted when a session that was working starts waiting for input. The TUI rings the terminal bell, and the desktop app flashes its taskbar icon (on macOS the Dock icon bounces). Alerts are off by default. The desktop app remembers whether you turned them on, and the TUI can start with them on with `--notify`.
+Press `n` (or use ⚙ Settings in the desktop app) to be alerted when a session that was working starts waiting for input. The TUI rings the terminal bell, and the desktop app flashes its taskbar icon (on macOS the Dock icon bounces). Alerts are off by default. The desktop app remembers whether you turned them on, and the TUI can start with them on with `--notify`.
 
 ### Display language
 
-Press `g`, or use the 🌐 button in the desktop app. The app and the TUI share the setting; if the other one is already open, it changes the next time you start it. Until you choose a language, Agentree follows your computer's display language, or uses English if that is not supported.
+Press `g`, or use ⚙ Settings in the desktop app. The app and the TUI share the setting; if the other one is already open, it changes the next time you start it. Until you choose a language, Agentree follows your computer's display language, or uses English if that is not supported.
 
 To use another language just once, run something like `agentree --lang en`. The codes are `ko`, `en`, `ja`, `zh-CN`, `es`, `fr` and `de`.
 
