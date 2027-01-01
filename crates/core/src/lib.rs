@@ -9,6 +9,7 @@ pub mod locate;
 pub mod meta;
 pub mod model;
 pub mod multi;
+pub mod process;
 mod prompt;
 pub mod record;
 pub mod stats;

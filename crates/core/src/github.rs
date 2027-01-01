@@ -1,11 +1,12 @@
 //! GitHub CLI(`gh`)로 PR 제목 읽기. 사용자의 로그인을 그대로 써서 비공개 저장소도 읽는다.
 
 use std::collections::HashMap;
-use std::io::Read;
-use std::process::{Command, Stdio};
-use std::time::{Duration, Instant};
+use std::process::Command;
+use std::time::Duration;
 
 use serde_json::Value;
+
+use crate::process::output_within;
 
 /// `gh`가 답할 때까지 기다리는 최대 시간.
 const TIMEOUT: Duration = Duration::from_secs(10);
@@ -71,33 +72,8 @@ fn run_gh(query: &str) -> Option<String> {
     command
         .args(["api", "graphql", "-f"])
         .arg(format!("query={query}"))
-        .env("GH_PROMPT_DISABLED", "1")
-        .stdin(Stdio::null())
-        .stdout(Stdio::piped())
-        .stderr(Stdio::null());
-    #[cfg(windows)]
-    {
-        use std::os::windows::process::CommandExt;
-        // CREATE_NO_WINDOW: 데스크톱 앱에서 콘솔 창이 깜빡이지 않게 한다
-        command.creation_flags(0x0800_0000);
-    }
-    let mut child = command.spawn().ok()?;
-    let mut stdout = child.stdout.take()?;
-    // 파이프가 가득 차 멈추지 않도록 기다리는 동안 따로 읽는다
-    let reader = std::thread::spawn(move || {
-        let mut out = String::new();
-        stdout.read_to_string(&mut out).map(|_| out)
-    });
-    let deadline = Instant::now() + TIMEOUT;
-    while matches!(child.try_wait(), Ok(None)) {
-        if Instant::now() >= deadline {
-            let _ = child.kill();
-            let _ = child.wait();
-            return None;
-        }
-        std::thread::sleep(Duration::from_millis(20));
-    }
-    reader.join().ok()?.ok()
+        .env("GH_PROMPT_DISABLED", "1");
+    output_within(&mut command, TIMEOUT)
 }
 
 #[cfg(test)]
