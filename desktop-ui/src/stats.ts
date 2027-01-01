@@ -1,20 +1,15 @@
 // 타임라인과 요약 보기 계산. core의 stats.rs와 같은 규칙.
-import { shortModel, statusSymbol } from "./format";
+import { elapsedMs, shortModel, statusSymbol } from "./format";
 import type { Node, TokenUsage } from "./types";
 
 export type Span = [number, number]; // [시작ms, 끝ms]
 
 /** 노드가 활동한 구간. 끝은 실행 중이면 now, 아니면 마지막 활동 시각. */
 export function interval(n: Node, now: number): Span | null {
-  if (n.started_at === null) return null;
-  const start = Date.parse(n.started_at);
-  if (Number.isNaN(start)) return null;
-  let end = now;
-  if (n.status !== "Running") {
-    const last = n.last_active_at === null ? NaN : Date.parse(n.last_active_at);
-    end = Number.isNaN(last) ? start : last;
-  }
-  return [start, Math.max(start, end)];
+  const ms = elapsedMs(n, now);
+  if (ms === null) return null;
+  const start = Date.parse(n.started_at!);
+  return [start, start + ms];
 }
 
 function walk(nodes: Node[], depth: number, f: (n: Node, depth: number) => void): void {

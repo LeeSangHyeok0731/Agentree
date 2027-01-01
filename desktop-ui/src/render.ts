@@ -47,9 +47,7 @@ export function fillTimes(root: ParentNode, now: number): void {
 function trackHtml(r: Row, range: Span | null, now: number): string {
   if (!range) return `<span class="track"></span>`;
   if (r.prefix === "") {
-    const d = new Date(range[0]);
-    const start = [d.getHours(), d.getMinutes(), d.getSeconds()].map((x) => String(x).padStart(2, "0")).join(":");
-    return `<span class="track axis">${start} · ${formatDuration(range[1] - range[0])}</span>`;
+    return `<span class="track axis">${hhmmss(range[0])} · ${formatDuration(range[1] - range[0])}</span>`;
   }
   const iv = interval(r.v.node, now);
   const f = iv && barFraction(range, iv);
@@ -357,9 +355,10 @@ export function helpHtml(): string {
 /** 도구 결과는 이 줄 수까지만 보여준다 (TUI와 같음). */
 export const RESULT_LINES = 8;
 
-function hhmmss(iso: string | null): string {
-  if (!iso) return "";
-  const d = new Date(iso);
+/** 이 컴퓨터의 시간대로 적은 시각. 모르면 빈 문자열. */
+function hhmmss(at: string | number | null): string {
+  if (at === null || at === "") return "";
+  const d = new Date(at);
   const p = (n: number) => String(n).padStart(2, "0");
   return `${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}`;
 }
