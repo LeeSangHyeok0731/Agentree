@@ -97,7 +97,7 @@ Start the Agentree app, then use the 📁 button at the top left of the window o
 
 Instead of choosing a folder, you can use the 🗂️ button or the `p` key to see every folder where Claude Code is open. The first time you start the app, you can also click **All open projects** in the middle of the window.
 
-Like the terminal command, the app accepts `<folder>`, `--projects`, `--all`, `--notify` and `--lang`. On Windows, add for example ` --projects` to the end of **Properties → Target** of a shortcut to always start that way.
+Showing all projects (`p`), showing all sessions (`a`), input alerts (`n`) and the display language (`g`) stay the way you set them in the app the next time you start it. You can also start the app with `<folder>`, `--projects`, `--all`, `--notify` and `--lang`, like the terminal command.
 
 ### Controls
 
