@@ -30,6 +30,7 @@
   "tip.pick": "Elegir la carpeta que vigilar (o)",
   "tip.folder": "{path} (o: otra carpeta)",
   "tip.view": "Cambiar de vista (v)",
+  "tip.active": "Mostrar solo activas / todas (a)",
   "tip.show_all": "Ver todos los proyectos abiertos (p)",
   "tip.pip": "PiP: solo el estado en una ventana pequeña (t)",
   "tip.pip_exit": "Restaurar (t, Esc, doble clic)",

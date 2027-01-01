@@ -9,6 +9,7 @@ import { pipHtml } from "./pip";
 import { askTitles, prTitles } from "./prTitles";
 import { detailHtml, fillTimes, headerHtml, helpHtml, langMenuHtml, pickHtml, statusHtml, treeHtml, updateBarHtml } from "./render";
 import { SAMPLE_PROJECT, fakeTick, sampleSnapshot } from "./sample";
+import { ALL_KEY, NOTIFY_KEY, isOn, remember } from "./remembered";
 import { receiver } from "./sync";
 import { inside } from "./topdown";
 import { ALL_PROJECTS, type Message, type StartOptions, type Update } from "./types";
@@ -27,7 +28,7 @@ const helpBodyEl = el("help-body");
 const capsEl = el("caps");
 const pipEl = el("pip");
 const pipBodyEl = el("pip-body");
-let view: View = newView({ sessions: [], warnings: 0 }, !new URLSearchParams(location.search).has("all"));
+let view: View = newView({ sessions: [], warnings: 0 }, !isOn(ALL_KEY) && !new URLSearchParams(location.search).has("all"));
 let project = "";
 /** 아래 줄에 보일 오류. 언어를 바꾸면 다시 쓰도록 문구 대신 만드는 함수를 둔다. */
 let error: (() => string) | null = null;
@@ -38,9 +39,8 @@ let loading = true;
 let pip = false;
 /** 창을 바꾸는 중. 그동안 다시 누른 것은 무시한다. */
 let pipBusy = false;
-const NOTIFY_KEY = "notify";
 /** 입력 대기 알림. 켜고 끈 것을 기억한다. */
-let notify = localStorage.getItem(NOTIFY_KEY) === "1";
+let notify = isOn(NOTIFY_KEY);
 /** 방금 링크를 복사한 PR의 주소. 복사했다는 표시를 잠깐 보여준다. */
 let copiedPr: string | null = null;
 let copiedTimer: ReturnType<typeof setTimeout> | undefined;
@@ -178,7 +178,14 @@ async function togglePip(): Promise<void> {
 
 function toggleNotify(): void {
   notify = !notify;
-  localStorage.setItem(NOTIFY_KEY, notify ? "1" : "0");
+  remember(NOTIFY_KEY, notify);
+  draw();
+}
+
+/** 실행 중인 것만 / 전체. 고른 것을 기억한다. */
+function toggleActive(): void {
+  handleKey(view, "toggleActive");
+  remember(ALL_KEY, !view.activeOnly);
   draw();
 }
 
@@ -229,7 +236,6 @@ const KEYS: Record<string, Key> = {
   ArrowDown: "down", j: "down",
   ArrowLeft: "left", h: "left",
   ArrowRight: "right", l: "right",
-  a: "toggleActive",
   v: "cycleView",
   " ": "fold",
 };
@@ -352,6 +358,8 @@ function mainKey(e: KeyboardEvent): void {
   if (key) {
     handleKey(view, key);
     draw();
+  } else if (pressed === "a") {
+    toggleActive();
   } else if (pressed === "o") {
     void pickFolder();
   } else if (pressed === "p") {
@@ -430,8 +438,7 @@ headerEl.addEventListener("click", (e) => {
     handleKey(view, "cycleView");
     draw();
   } else if (id === "btn-active") {
-    handleKey(view, "toggleActive");
-    draw();
+    toggleActive();
   } else if (id === "btn-folder") {
     void pickFolder();
   } else if (id === "btn-all") {
@@ -496,10 +503,10 @@ async function appLanguage(): Promise<string> {
   }
 }
 
-/** 앱을 켤 때 준 인자(--all, --notify)를 따른다. 알림은 이번 실행만 켜고 저장하지 않는다. */
+/** 앱을 켤 때 준 인자(--all, --notify)를 따른다. 이번 실행만 켜고 저장하지 않는다. */
 async function applyStartOptions(): Promise<void> {
   const o = await invoke<StartOptions>("start_options");
-  view.activeOnly = !o.all;
+  if (o.all) view.activeOnly = false;
   notify ||= o.notify;
   const reason = o.error;
   if (reason !== null) error = () => reason;

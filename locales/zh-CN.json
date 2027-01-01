@@ -30,6 +30,7 @@
   "tip.pick": "选择要监视的文件夹 (o)",
   "tip.folder": "{path} (o: 其他文件夹)",
   "tip.view": "切换视图 (v)",
+  "tip.active": "仅显示活动 / 显示全部 (a)",
   "tip.show_all": "显示所有已打开的项目 (p)",
   "tip.pip": "PiP：在小窗口中仅显示状态 (t)",
   "tip.pip_exit": "还原 (t、Esc、双击)",

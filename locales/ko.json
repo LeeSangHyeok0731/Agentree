@@ -30,6 +30,7 @@
   "tip.pick": "감시할 폴더 고르기 (o)",
   "tip.folder": "{path} (o: 다른 폴더)",
   "tip.view": "보기 바꾸기 (v)",
+  "tip.active": "실행 중인 것만 / 전체 보기 (a)",
   "tip.show_all": "켜져 있는 모든 프로젝트 보기 (p)",
   "tip.pip": "PiP: 작은 창에 상황만 보기 (t)",
   "tip.pip_exit": "원래대로 (t, Esc, 더블클릭)",

@@ -30,6 +30,7 @@
   "tip.pick": "監視するフォルダーを選ぶ (o)",
   "tip.folder": "{path} (o: 別のフォルダー)",
   "tip.view": "表示を切り替える (v)",
+  "tip.active": "実行中のみ / すべて表示 (a)",
   "tip.show_all": "起動中のすべてのプロジェクトを表示 (p)",
   "tip.pip": "PiP: 小さなウィンドウで状況だけを表示 (t)",
   "tip.pip_exit": "元に戻す (t, Esc, ダブルクリック)",
