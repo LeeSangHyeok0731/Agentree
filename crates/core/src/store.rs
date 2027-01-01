@@ -214,8 +214,9 @@ impl Store {
     }
 
     /// 파일 하나가 바뀌었을 때 호출한다. 관련 파일이면 true.
+    /// 지워진 파일은 읽을 것이 없다. 읽은 적 없는 파일이면 빈 세션이 생기지 않게 건너뛴다.
     pub fn touch(&mut self, path: &Path) -> bool {
-        self.apply(path, None)
+        !matches!(path.try_exists(), Ok(false)) && self.apply(path, None)
     }
 
     /// `read`는 미리 읽어 둔 결과. 이미 있는 기록이면 쓰지 않고 이어서 읽는다.
@@ -329,6 +330,21 @@ fn list_files(log_dir: &Path) -> Vec<PathBuf> {
 mod tests {
     use super::*;
     use crate::testutil::*;
+
+    #[test]
+    fn a_removed_file_never_read_adds_nothing() {
+        let fx = Fixture::new();
+        let mut s = fx.store();
+        let subagents = fx.log_dir.join("s").join("subagents");
+        for gone in [
+            fx.log_dir.join("gone.jsonl"),
+            subagents.join("agent-gone.jsonl"),
+            subagents.join("agent-gone.meta.json"),
+        ] {
+            assert!(!s.touch(&gone));
+        }
+        assert!(s.sessions.is_empty() && s.subagents.is_empty());
+    }
 
     #[test]
     fn classify_paths() {
