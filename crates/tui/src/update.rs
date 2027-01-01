@@ -11,13 +11,14 @@
 use std::fs;
 use std::io::{self, Read};
 use std::path::{Path, PathBuf};
-use std::process::{Command, Stdio};
+use std::process::Command;
 use std::sync::Arc;
 use std::sync::mpsc::{self, Receiver, Sender};
 use std::thread;
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 use agentree_core::i18n;
+use agentree_core::process::output_within;
 use base64::Engine;
 use base64::engine::general_purpose::STANDARD;
 use flate2::read::GzDecoder;
@@ -193,24 +194,10 @@ fn parse_version(output: &str) -> Option<String> {
 /// 데스크톱 앱이나 다른 TUI가 업데이트하면 켜져 있던 TUI만 옛 버전으로 남는다.
 fn newer_on_disk(exe: &Path, current: &str) -> Option<String> {
     // --version을 모르는 예전 버전이 화면을 열지 않고 끝나도록 --dump를 같이 준다
-    let mut child = Command::new(exe)
-        .args(["--version", "--dump"])
-        .stdin(Stdio::null())
-        .stdout(Stdio::piped())
-        .stderr(Stdio::null())
-        .spawn()
-        .ok()?;
-    let deadline = Instant::now() + VERSION_TIMEOUT;
-    while !matches!(child.try_wait(), Ok(Some(_))) {
-        if Instant::now() >= deadline {
-            let _ = child.kill();
-            let _ = child.wait();
-            return None;
-        }
-        thread::sleep(Duration::from_millis(20));
-    }
-    let mut output = String::new();
-    child.stdout.take()?.read_to_string(&mut output).ok()?;
+    let output = output_within(
+        Command::new(exe).args(["--version", "--dump"]),
+        VERSION_TIMEOUT,
+    )?;
     parse_version(&output).filter(|v| is_newer(v, current))
 }
 
