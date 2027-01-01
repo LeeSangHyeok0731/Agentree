@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { headerHtml, treeHtml } from "../src/render";
+import { settingsHtml, treeHtml } from "../src/render";
 import { BOX_W, inside, layout, type Layout } from "../src/topdown";
 import type { Node } from "../src/types";
 import { applyUpdate, handleKey, newView, selectedNode, visibleForest, type Key, type View } from "../src/view";
@@ -132,11 +132,11 @@ describe("나무 그리기", () => {
     expect(text(html)).not.toContain("Explore");
   });
 
-  it("새 노드를 강조하고, 헤더와 아래 줄이 이 보기에 맞게 바뀐다", () => {
+  it("새 노드를 강조하고, 설정 창이 이 보기에 맞게 바뀐다", () => {
     const v = topdown([s("s")]);
     applyUpdate(v, { project: "p", snapshot: { sessions: [s("s", [n("a")])], warnings: 0 }, added: ["a"] }, 1000);
     expect(treeHtml(v, 1000).match(/class="flash"/g)).toHaveLength(1);
     expect(treeHtml(v, 9000)).not.toContain('class="flash"');
-    expect(headerHtml("C:/p", v, false)).toContain(">나무<");
+    expect(settingsHtml("C:/p", v, false, "")).toContain('aria-pressed="true">나무<');
   });
 });

@@ -7,17 +7,18 @@ import { LANGS, changeLang, isLang, lang, setLang, t, type Key as TextKey, type 
 import { applyEvents } from "./patch";
 import { pipHtml } from "./pip";
 import { askTitles, prTitles } from "./prTitles";
-import { detailHtml, fillTimes, headerHtml, helpHtml, langMenuHtml, pickHtml, statusHtml, treeHtml, updateBarHtml } from "./render";
-import { SAMPLE_PROJECT, fakeTick, sampleSnapshot } from "./sample";
-import { ALL_KEY, NOTIFY_KEY, isOn, remember } from "./remembered";
+import { detailHtml, fillTimes, headerHtml, helpHtml, langMenuHtml, pickHtml, settingsHtml, statusHtml, treeHtml, updateBarHtml } from "./render";
+import { SAMPLE_PROJECT, SAMPLE_VERSION, fakeTick, sampleSnapshot } from "./sample";
+import { ALL_KEY, NOTIFY_KEY, isOn, remember, rememberMode, savedMode } from "./remembered";
 import { receiver } from "./sync";
 import { inside } from "./topdown";
 import { ALL_PROJECTS, type Message, type StartOptions, type Update } from "./types";
 import { checkUpdate, checkWhenDue, installUpdate, onUpdateChange, updateState } from "./updater";
 import { canInstall } from "./updates";
-import { applyUpdate, handleKey, langMenuKey, newView, openLangMenu, selectedNode, selectedSession, shortcut, showProject, shownPrs, startedWaiting, toggleCollapse, togglePrs, type Key, type View } from "./view";
+import { MODES, applyUpdate, handleKey, langMenuKey, newView, openLangMenu, selectedNode, selectedSession, shortcut, showProject, shownPrs, startedWaiting, toggleCollapse, togglePrs, type Key, type Mode, type View } from "./view";
 
 const headerEl = el("header");
+const settingsEl = el("settings");
 const langEl = el("lang-menu");
 const updateEl = el("updatebar");
 const treeEl = el("tree");
@@ -29,6 +30,7 @@ const capsEl = el("caps");
 const pipEl = el("pip");
 const pipBodyEl = el("pip-body");
 let view: View = newView({ sessions: [], warnings: 0 }, !isOn(ALL_KEY) && !new URLSearchParams(location.search).has("all"));
+view.mode = savedMode();
 let project = "";
 /** 아래 줄에 보일 오류. 언어를 바꾸면 다시 쓰도록 문구 대신 만드는 함수를 둔다. */
 let error: (() => string) | null = null;
@@ -41,6 +43,10 @@ let pip = false;
 let pipBusy = false;
 /** 입력 대기 알림. 켜고 끈 것을 기억한다. */
 let notify = isOn(NOTIFY_KEY);
+/** 설정 창이 열려 있는지. */
+let settingsOpen = false;
+/** 설정 창에 보일 앱의 버전. 알기 전에는 비어 있다. */
+let version = tauri ? "" : SAMPLE_VERSION;
 /** 방금 링크를 복사한 PR의 주소. 복사했다는 표시를 잠깐 보여준다. */
 let copiedPr: string | null = null;
 let copiedTimer: ReturnType<typeof setTimeout> | undefined;
@@ -67,6 +73,7 @@ function draw(): void {
   if (!ready) return;
   const now = Date.now();
   pipEl.hidden = !pip;
+  drawSettings();
   if (pip) {
     setHtml(pipBodyEl, pipHtml(view.snapshot, now));
     fillTimes(pipBodyEl, now);
@@ -86,13 +93,22 @@ function draw(): void {
   lastSelected = view.selected;
   lastMode = view.mode;
   if (reveal) revealSelected();
-  setHtml(headerEl, headerHtml(project, view, notify));
+  setHtml(headerEl, headerHtml(project, settingsOpen));
   drawLangMenu();
   setHtml(updateEl, updateBarHtml(updateState()));
   setHtml(detailEl, detailHtml(view, now, prTitles, copiedPr));
   fillTimes(detailEl, now);
   setHtml(statusEl, statusHtml(view, error?.()));
   void askTitles(shownPrs(view), now).then((isNew) => isNew && draw());
+}
+
+function drawSettings(): void {
+  settingsEl.hidden = !settingsOpen;
+  if (!settingsOpen) return;
+  // 값을 바꾸면 단추를 새로 그리므로, 키보드로 옮겨 다니던 자리를 되찾아 준다
+  const focused = settingsEl.contains(document.activeElement) ? document.activeElement!.id : "";
+  setHtml(settingsEl, settingsHtml(project, view, notify, version));
+  if (focused && document.activeElement?.id !== focused) document.getElementById(focused)?.focus();
 }
 
 function drawLangMenu(): void {
@@ -131,11 +147,11 @@ async function pickFolder(): Promise<void> {
   draw();
 }
 
-/** 폴더 하나 보기와 켜져 있는 모든 프로젝트 보기를 오간다. */
-async function toggleAll(): Promise<void> {
+/** 켜져 있는 모든 프로젝트(on)나 마지막에 연 폴더를 보여준다. */
+async function showAll(on: boolean): Promise<void> {
   if (!tauri) return;
   try {
-    const shown = await invoke<boolean>("show_all", { on: project !== ALL_PROJECTS });
+    const shown = await invoke<boolean>("show_all", { on });
     error = null;
     // 돌아갈 폴더가 없으면 고르게 한다
     if (!shown) await pickFolder();
@@ -143,6 +159,11 @@ async function toggleAll(): Promise<void> {
     error = () => t("error.open_projects", { reason: String(e) });
   }
   draw();
+}
+
+/** 폴더 하나 보기와 켜져 있는 모든 프로젝트 보기를 오간다. */
+function toggleAll(): Promise<void> {
+  return showAll(project !== ALL_PROJECTS);
 }
 
 /** 선택한 노드의 대화를 연다. */
@@ -155,6 +176,7 @@ async function openSelected(): Promise<void> {
 async function togglePip(): Promise<void> {
   if (pipBusy) return;
   pipBusy = true;
+  settingsOpen = false;
   try {
     if (pip) {
       if (tauri) await (await import("./pipWindow")).leavePip();
@@ -186,6 +208,13 @@ function toggleNotify(): void {
 function toggleActive(): void {
   handleKey(view, "toggleActive");
   remember(ALL_KEY, !view.activeOnly);
+  draw();
+}
+
+/** 보기 방식을 바꾼다. 고른 것을 기억한다. */
+function showMode(mode: Mode): void {
+  view.mode = mode;
+  rememberMode(mode);
   draw();
 }
 
@@ -236,7 +265,6 @@ const KEYS: Record<string, Key> = {
   ArrowDown: "down", j: "down",
   ArrowLeft: "left", h: "left",
   ArrowRight: "right", l: "right",
-  v: "cycleView",
   " ": "fold",
 };
 
@@ -248,6 +276,33 @@ function fillText(): void {
   for (const e of document.querySelectorAll<HTMLElement>("[data-t-label]")) e.ariaLabel = t(e.dataset.tLabel as TextKey);
   for (const e of document.querySelectorAll<HTMLInputElement>("[data-t-placeholder]")) e.placeholder = t(e.dataset.tPlaceholder as TextKey);
   helpBodyEl.innerHTML = helpHtml();
+}
+
+/** 설정 창을 닫으면 포커스를 돌려줄 요소의 id. 창을 열 때 정한다. */
+let settingsBack = "";
+
+function openSettings(back: string): void {
+  settingsBack = back;
+  settingsOpen = true;
+  draw();
+  settingsEl.focus();
+  if (tauri && version === "") {
+    void import("@tauri-apps/api/app")
+      .then(async ({ getVersion }) => {
+        version = await getVersion();
+        draw();
+      })
+      // 버전을 읽지 못하면 비워 둔다
+      .catch(() => {});
+  }
+}
+
+/** 설정 창을 키로 닫고, 키보드로 열었으면 보던 자리로 돌아간다. */
+function closeSettings(): void {
+  settingsOpen = false;
+  draw();
+  if (settingsBack) document.getElementById(settingsBack)?.focus();
+  else settingsEl.blur();
 }
 
 /** 언어 목록을 닫으면 포커스를 돌려줄 요소의 id. 목록을 열 때 정한다. */
@@ -289,6 +344,8 @@ function langKey(e: KeyboardEvent): void {
 }
 
 function openHelp(): void {
+  settingsOpen = false;
+  draw();
   helpEl.hidden = false;
   helpBodyEl.scrollTop = 0;
   helpBodyEl.focus();
@@ -320,6 +377,7 @@ window.addEventListener("keydown", (e) => {
     openHelp();
     e.preventDefault();
   } else if (isConversationOpen()) conversationKey(e);
+  else if (settingsOpen) settingsKey(e);
   else mainKey(e);
 });
 
@@ -338,12 +396,28 @@ function helpKey(e: KeyboardEvent): void {
   e.preventDefault();
 }
 
+/** 설정 창의 키. 여기 적힌 단축키는 그대로 듣고, 뒤의 트리를 움직이는 키는 막는다. */
+function settingsKey(e: KeyboardEvent): void {
+  if (hasModifier(e)) return;
+  const pressed = shortcut(e);
+  if (["Escape", "s", "q"].includes(pressed)) {
+    if (!e.repeat) closeSettings();
+    e.preventDefault();
+  } else if ("vapngtcuo".includes(pressed)) {
+    mainKey(e);
+  } else if (e.repeat && e.key !== "Tab") {
+    // 언어를 고르느라 누르고 있던 Enter가 단추를 거듭 누르지 않게 한다
+    e.preventDefault();
+  }
+  // Tab, Enter, Space는 단추를 옮기고 누르도록 브라우저에 맡긴다
+}
+
 /** 위에 덮은 화면이 없을 때의 키. */
 function mainKey(e: KeyboardEvent): void {
   if (hasModifier(e)) return;
   const pressed = shortcut(e);
-  if ((e.key === "Enter" || e.key === " ") && document.activeElement?.id === "btn-lang") {
-    // 🌐 버튼은 키보드로도 눌러야 하므로 대화 열기와 접기 대신 브라우저에 맡긴다
+  if ((e.key === "Enter" || e.key === " ") && document.activeElement?.id === "btn-settings") {
+    // ⚙ 버튼은 키보드로도 눌러야 하므로 대화 열기와 접기 대신 브라우저에 맡긴다
     if (e.repeat) e.preventDefault();
     return;
   }
@@ -358,6 +432,11 @@ function mainKey(e: KeyboardEvent): void {
   if (key) {
     handleKey(view, key);
     draw();
+  } else if (pressed === "s") {
+    if (!e.repeat) openSettings(document.activeElement?.id ?? "");
+  } else if (pressed === "v") {
+    handleKey(view, "cycleView");
+    showMode(view.mode);
   } else if (pressed === "a") {
     toggleActive();
   } else if (pressed === "o") {
@@ -434,22 +513,28 @@ statusEl.addEventListener("click", (e) => {
 el("btn-help-close").addEventListener("click", closeHelp);
 headerEl.addEventListener("click", (e) => {
   const id = (e.target as Element).closest("button")?.id;
-  if (id === "btn-mode") {
-    handleKey(view, "cycleView");
-    draw();
-  } else if (id === "btn-active") {
-    toggleActive();
-  } else if (id === "btn-folder") {
-    void pickFolder();
-  } else if (id === "btn-all") {
-    void toggleAll();
-  } else if (id === "btn-pip") {
-    void togglePip();
+  if (id === "btn-folder") void pickFolder();
+  // 마우스로 열었으면(detail이 0이 아님) 닫은 뒤 Enter가 다시 대화를 열도록 포커스를 돌려주지 않는다
+  else if (id === "btn-settings") openSettings(e.detail === 0 ? id : "");
+});
+
+settingsEl.addEventListener("click", (e) => {
+  const id = (e.target as Element).closest("button")?.id;
+  const mode = MODES.find((m) => id === `mode-${m}`);
+  if (mode) {
+    showMode(mode);
+  } else if (id === "show-active" || id === "show-all") {
+    if (view.activeOnly !== (id === "show-active")) toggleActive();
+  } else if (id === "scope-folder") {
+    if (project === ALL_PROJECTS || project === "") void showAll(false);
+  } else if (id === "scope-all") {
+    if (project !== ALL_PROJECTS) void showAll(true);
   } else if (id === "btn-notify") {
     toggleNotify();
   } else if (id === "btn-lang") {
-    // 마우스로 열었으면(detail이 0이 아님) 닫은 뒤 Enter가 다시 대화를 열도록 포커스를 돌려주지 않는다
     showLangMenu(e.detail === 0 ? id : "");
+  } else if (id === "btn-pip") {
+    void togglePip();
   } else if (id === "btn-check") {
     void checkUpdate(true);
   }
@@ -463,12 +548,17 @@ langEl.addEventListener("click", (e) => {
 });
 // 바깥을 누르면 닫는다. 누른 버튼이 새로 그려지기 전에 먼저 처리한다
 window.addEventListener("click", (e) => {
-  const target = e.target as Element;
-  if (view.langMenu === null || target.closest("#lang-menu")) return;
-  view.langMenu = null;
+  const inside = (selector: string) => (e.target as Element).closest(selector) !== null;
+  const inLang = inside("#lang-menu");
+  const closeLang = view.langMenu !== null && !inLang;
+  const close = settingsOpen && !inLang && !inside("#settings");
+  if (!closeLang && !close) return;
+  // 연 단추를 다시 누른 것은 닫기만 한다
+  const again = (closeLang && inside("#btn-lang")) || (close && inside("#btn-settings"));
+  if (closeLang) view.langMenu = null;
+  if (close) settingsOpen = false;
   draw();
-  // 🌐를 다시 누른 것은 닫기만 한다
-  if (target.closest("#btn-lang")) e.stopPropagation();
+  if (again) e.stopPropagation();
 }, { capture: true });
 
 /** 누른 자리. 조금 움직인 뒤에 창을 끌어야 더블클릭이 산다. */
@@ -547,7 +637,7 @@ async function start(): Promise<void> {
     void checkUpdate();
   } else {
     const snap = sampleSnapshot();
-    view = newView(snap, view.activeOnly);
+    view = showProject(view, snap);
     project = SAMPLE_PROJECT;
     draw();
     let seq = 0;

@@ -16,20 +16,27 @@ body { font: 13px monospace; overflow: hidden; }
 body, #lang-menu [lang] { font-family: ui-monospace, "Cascadia Mono", Consolas, var(--cjk), monospace; }
 #app { display: flex; flex-direction: column; height: 100vh; }
 
-/* 긴 언어에서는 버튼이 다음 줄로 넘어간다 */
-#header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 0; padding: 6px 10px; border-bottom: 1px solid var(--border); }
-#header .buttons { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 4px 6px; margin-left: auto; }
+#header { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 6px 10px; border-bottom: 1px solid var(--border); }
 #header button { font: inherit; color: var(--dim); background: transparent; border: 1px solid var(--border); border-radius: 4px; padding: 2px 8px; cursor: pointer; }
-/* 처음 크기(400)에서는 어느 언어든 한 줄, 가장 좁은 창(320)에서도 두 줄을 넘지 않게 한다 */
-@media (max-width: 480px) {
-  #header .buttons { gap: 4px 3px; }
-  #header .buttons button { padding: 2px 3px; }
-}
 #header button:hover { color: var(--fg); border-color: var(--line); }
 #header button.on { color: #e5c07b; border-color: #e5c07b; }
 
-/* 언어 목록: 🌐 아래에 띄운다 */
-#lang-anchor { position: relative; z-index: 8; }
+/* 설정 창과 언어 목록: 헤더 아래에 띄운다. 업데이트 막대는 가리지 않는다 */
+#menu-anchor { position: relative; z-index: 8; }
+#settings { position: absolute; top: 2px; right: 10px; width: min(380px, calc(100vw - 20px)); max-height: calc(100vh - 110px); overflow: auto; padding: 6px 0; background: #22252a; border: 1px solid var(--line); border-radius: 5px; outline: none; box-shadow: 0 6px 18px #0008; }
+#settings[hidden] { display: none; }
+#settings .set { display: flex; align-items: center; gap: 4px 10px; width: 100%; padding: 4px 12px; }
+#settings .label { flex: 1 1 auto; min-width: min-content; color: var(--dim); text-align: left; }
+#settings .picks { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 4px; }
+#settings button { font: inherit; color: var(--dim); background: transparent; border: 1px solid var(--border); border-radius: 4px; padding: 1px 6px; cursor: pointer; }
+#settings button:hover { color: var(--fg); border-color: var(--line); }
+#settings button.on { color: #e5c07b; border-color: #e5c07b; }
+#settings button.act { padding: 5px 12px; border: 0; border-radius: 0; }
+#settings .act .label { color: var(--fg); }
+#settings .act:hover { background: #282b31; }
+#settings .note { color: var(--dim); font-size: 12px; white-space: nowrap; }
+#settings kbd { flex-shrink: 0; width: 1ch; font: inherit; color: var(--dim); }
+#settings hr { margin: 6px 0; border: 0; border-top: 1px solid var(--border); }
 #lang-menu { position: absolute; top: 2px; right: 10px; max-height: calc(100vh - 80px); overflow: auto; padding: 4px 0; background: #22252a; border: 1px solid var(--line); border-radius: 5px; outline: none; }
 #lang-menu[hidden] { display: none; }
 #lang-menu [data-lang] { padding: 0 14px 0 8px; line-height: 24px; white-space: nowrap; cursor: pointer; }

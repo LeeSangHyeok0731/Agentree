@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { detailHtml, headerHtml, helpHtml, pickHtml, statusHtml, treeHtml } from "../src/render";
+import { detailHtml, headerHtml, helpHtml, pickHtml, settingsHtml, statusHtml, treeHtml } from "../src/render";
 import type { Node } from "../src/types";
 import { handleKey, newView, toggleCollapse, togglePrs } from "../src/view";
 
@@ -7,9 +7,8 @@ const empty = () => newView({ sessions: [], warnings: 2 }, true);
 
 describe("폴더 선택 표시", () => {
   it("폴더가 없으면 헤더에 '폴더 선택', 있으면 마지막 두 단계를 보여준다", () => {
-    expect(headerHtml("", empty())).toContain("📁 폴더 선택");
-    expect(headerHtml("", empty())).toContain('id="btn-check"');
-    const h = headerHtml(["C:", "Users", "me", "work", "proj"].join(String.fromCharCode(92)), empty());
+    expect(headerHtml("")).toContain("📁 폴더 선택");
+    const h = headerHtml(["C:", "Users", "me", "work", "proj"].join(String.fromCharCode(92)));
     expect(h).toContain("📁 work/proj");
     expect(h).toContain('id="btn-folder"');
   });
@@ -44,7 +43,7 @@ describe("폴더 선택 표시", () => {
   });
 
   it("고정 대신 PiP 버튼과 키를 안내한다", () => {
-    expect(headerHtml("C:/p", empty())).toContain('id="btn-pip"');
+    expect(settingsHtml("C:/p", empty(), false, "")).toContain('id="btn-pip"');
     expect(helpHtml()).toContain("작은 창(PiP)으로 바꿉니다.");
   });
 });
@@ -81,9 +80,9 @@ describe("모든 프로젝트 보기", () => {
   });
 
   it("헤더와 빈 화면에 모든 프로젝트임을 알린다", () => {
-    expect(headerHtml("*", empty())).toContain("모든 프로젝트");
-    expect(headerHtml("*", empty())).toContain('id="btn-all" class="on"');
-    expect(headerHtml("C:/p", empty())).toContain('id="btn-all" class=""');
+    expect(headerHtml("*")).toContain("모든 프로젝트");
+    expect(settingsHtml("*", empty(), false, "")).toContain('id="scope-all" class="on"');
+    expect(settingsHtml("C:/p", empty(), false, "")).toContain('id="scope-all" class=""');
     expect(treeHtml(empty(), 0, true)).toContain("켜져 있는 Claude Code가 없습니다");
   });
 });
@@ -227,14 +226,14 @@ describe("타임라인과 요약 보기", () => {
     warnings: 0,
   });
 
-  it("v로 트리 → 나무 → 타임라인 → 요약 → 트리, 헤더 버튼에 이름", () => {
+  it("v로 트리 → 나무 → 타임라인 → 요약 → 트리, 설정 창에 지금 보기", () => {
     const v = newView(snap(), false);
-    expect(headerHtml("C:/p", v)).toContain(">트리<");
+    expect(settingsHtml("C:/p", v, false, "")).toContain('aria-pressed="true">트리<');
     handleKey(v, "cycleView");
-    expect(headerHtml("C:/p", v)).toContain(">나무<");
+    expect(settingsHtml("C:/p", v, false, "")).toContain('aria-pressed="true">나무<');
     handleKey(v, "cycleView");
     expect(v.mode).toBe("timeline");
-    expect(headerHtml("C:/p", v)).toContain(">타임라인<");
+    expect(settingsHtml("C:/p", v, false, "")).toContain('aria-pressed="true">타임라인<');
     handleKey(v, "cycleView");
     handleKey(v, "cycleView");
     expect(v.mode).toBe("tree");

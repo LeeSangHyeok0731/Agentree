@@ -1,7 +1,7 @@
-// 언어 목록(🌐, g)과 고른 언어를 앱에 알리는 일.
+// 언어 목록(설정 창, g)과 고른 언어를 앱에 알리는 일.
 import { afterEach, describe, expect, it } from "vitest";
 import { LANGS, changeLang, lang, setLang, t } from "../src/i18n";
-import { headerHtml, helpHtml, langMenuHtml, treeHtml } from "../src/render";
+import { helpHtml, langMenuHtml, treeHtml } from "../src/render";
 import { fakeTick, sampleSnapshot } from "../src/sample";
 import { applyUpdate, langMenuKey, newView, openLangMenu, showProject } from "../src/view";
 
@@ -75,13 +75,6 @@ describe("언어 목록", () => {
     const moved = showProject(v, { sessions: [], warnings: 0 });
     expect(langMenuHtml(moved)).toBe(menu);
     expect([moved.mode, moved.activeOnly, moved.selected]).toEqual(["summary", false, null]);
-  });
-
-  it("🌐 버튼은 이름이 있고 열린 상태를 알린다", () => {
-    const v = view();
-    expect(headerHtml("C:/p", v)).toMatch(/id="btn-lang"[^>]*aria-label="언어 고르기 \(g\)"[^>]*aria-expanded="false"/);
-    openLangMenu(v);
-    expect(headerHtml("C:/p", v)).toMatch(/id="btn-lang"[^>]*aria-expanded="true"/);
   });
 
   it("도움말에 언어 키가 있다", () => {

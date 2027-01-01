@@ -3,7 +3,7 @@ import { LANGS, lang, t, type Key } from "./i18n";
 import { ALL_PROJECTS, type Entry, type Node, type UpdateState } from "./types";
 import { barFraction, interval, sessionStats, timeRange, totalTokens, type SessionStats, type Span } from "./stats";
 import { BOX_H, BOX_W, layout, type Placed } from "./topdown";
-import { isFlashing, modeLabel, rows, selectedNode, selectedSession, visibleForest, type Row, type View, shownPrs } from "./view";
+import { MODES, isFlashing, modeLabel, rows, selectedNode, selectedSession, visibleForest, type Row, type View, shownPrs } from "./view";
 
 export function esc(s: string): string {
   return s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
@@ -268,22 +268,39 @@ export function pickHtml(loading: boolean): string {
   );
 }
 
-export function headerHtml(project: string, v: View, notify = false): string {
+export function headerHtml(project: string, settingsOpen = false): string {
   const all = project === ALL_PROJECTS;
   const short = project.split(/[\\/]/).filter(Boolean).slice(-2).join("/");
   const label = all ? t("header.all_short") : project === "" ? t("pick.button") : short;
   const tip = all ? t("tip.all") : project === "" ? t("tip.pick") : t("tip.folder", { path: project });
   return (
     `<button id="btn-folder" class="folder" title="${esc(tip)}">📁 ${esc(label)}</button>` +
-    `<span class="buttons">` +
-    `<button id="btn-mode" title="${tr("tip.view")}">${esc(modeLabel(v.mode))}</button>` +
-    `<button id="btn-active" title="${tr("tip.active")}">${tr(v.activeOnly ? "filter.active" : "filter.all")}</button>` +
-    `<button id="btn-all" class="${all ? "on" : ""}" title="${tr("tip.show_all")}">🗂️</button>` +
-    `<button id="btn-pip" title="${tr("tip.pip")}">📌</button>` +
-    `<button id="btn-notify" class="${notify ? "on" : ""}" title="${tr("tip.notify")}">🔔</button>` +
-    `<button id="btn-lang" title="${tr("tip.language")}" aria-label="${tr("tip.language")}" aria-haspopup="listbox" aria-expanded="${v.langMenu !== null}">🌐</button>` +
-    `<button id="btn-check" title="${tr("tip.check_update")}">⟳</button>` +
-    `</span>`
+    `<button id="btn-settings" class="${settingsOpen ? "on" : ""}" title="${tr("tip.settings")}" aria-label="${tr("tip.settings")}" aria-haspopup="dialog" aria-expanded="${settingsOpen}">⚙</button>`
+  );
+}
+
+/** 설정 창의 내용. version은 앱의 버전이고, 아직 모르면 빈 문자열. */
+export function settingsHtml(project: string, v: View, notify: boolean, version: string): string {
+  const all = project === ALL_PROJECTS;
+  const pick = (id: string, label: string, on: boolean) =>
+    `<button id="${id}" class="${on ? "on" : ""}" aria-pressed="${on}">${esc(label)}</button>`;
+  const row = (label: Key, key: string, control: string) =>
+    `<div class="set"><span class="label">${tr(label)}</span><span class="picks" role="group" aria-label="${tr(label)}">${control}</span><kbd>${key}</kbd></div>`;
+  const action = (id: string, label: Key, key: string, note = "") =>
+    `<button id="${id}" class="set act"><span class="label">${tr(label)}</span><span class="note">${esc(note)}</span><kbd>${key}</kbd></button>`;
+  return (
+    row("settings.view", "v", MODES.map((m) => pick(`mode-${m}`, modeLabel(m), v.mode === m)).join("")) +
+    row("list.title", "a", pick("show-active", t("filter.active"), v.activeOnly) + pick("show-all", t("filter.all"), !v.activeOnly)) +
+    row("settings.scope", "p", pick("scope-folder", t("settings.folder"), !all && project !== "") + pick("scope-all", t("header.all_short"), all)) +
+    row("settings.notify", "n", pick("btn-notify", t(notify ? "settings.on" : "settings.off"), notify)) +
+    row(
+      "lang.title",
+      "g",
+      `<button id="btn-lang" aria-haspopup="listbox" aria-expanded="${v.langMenu !== null}">${esc(LANGS.find((l) => l.code === lang())!.name)} ▾</button>`,
+    ) +
+    `<hr>` +
+    action("btn-pip", "settings.pip", "t") +
+    action("btn-check", "settings.check", "c", version && `v${version}`)
   );
 }
 
@@ -323,6 +340,7 @@ const HELP: [Key, [string, Key][]][] = [
       ["t", "help.pip"],
       ["n", "help.notify"],
       ["g", "help.language"],
+      ["s", "help.settings"],
       ["c", "help.check_update"],
       ["u", "help.update"],
       ["q", "help.quit"],

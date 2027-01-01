@@ -5,8 +5,7 @@ import page from "../index.html?raw";
 import { activitySections, formatCost, nodeTitle, statusLabel, tokenLine } from "../src/format";
 import { LANGS, isLang, lang, setLang, t, type Key } from "../src/i18n";
 import { pipHtml } from "../src/pip";
-import { conversationHtml, detailHtml, headerHtml, helpHtml, pickHtml, statusHtml, treeHtml, updateBarHtml } from "../src/render";
-import { sampleSnapshot } from "../src/sample";
+import { conversationHtml, detailHtml, headerHtml, helpHtml, pickHtml, settingsHtml, statusHtml, treeHtml, updateBarHtml } from "../src/render";
 import type { Node, UpdateState } from "../src/types";
 import { newView, type Mode } from "../src/view";
 
@@ -81,7 +80,7 @@ function screens(): string[] {
   for (const mode of ["tree", "topdown", "timeline", "summary"] as Mode[]) {
     const v = newView({ sessions: [session], warnings: 2 }, false);
     v.mode = mode;
-    out.push(treeHtml(v, 0), headerHtml("C:/p", v), detailHtml(v, 0));
+    out.push(treeHtml(v, 0), headerHtml("C:/p"), settingsHtml("C:/p", v, true, "1.2.3").replace(/한국어/, ""), detailHtml(v, 0));
     v.prsOpen.add("s");
     out.push(detailHtml(v, 0), detailHtml(v, 0, new Map(prs.map((u) => [u, null])), prs[0]));
     v.selected = "a";
@@ -92,7 +91,7 @@ function screens(): string[] {
   out.push(treeHtml(lone, 0));
   const ended = newView({ sessions: [node({ status: "Ended" })], warnings: 0 }, true);
   out.push(treeHtml(ended, 0), treeHtml(newView(empty, true), 0), treeHtml(newView(empty, true), 0, true));
-  out.push(headerHtml("", newView(empty, true)), headerHtml("*", newView(empty, true)), pickHtml(true), pickHtml(false), statusHtml(newView(empty, true)));
+  out.push(headerHtml(""), headerHtml("*"), pickHtml(true), pickHtml(false), statusHtml(newView(empty, true)));
   out.push(helpHtml(), pipHtml(empty, 0), pipHtml({ sessions: [session], warnings: 0 }, 0));
   const updates: UpdateState[] = [
     { kind: "available", version: "1.2.3" },
@@ -127,8 +126,7 @@ describe("모든 언어의 화면", () => {
 
   it("번역에 넣은 값도 이스케이프한다", () => {
     setLang("fr");
-    const v = newView(sampleSnapshot(), false);
-    expect(headerHtml('C:/<b>"', v)).not.toContain("<b>");
+    expect(headerHtml('C:/<b>"')).not.toContain("<b>");
     expect(updateBarHtml({ kind: "error", message: "<img>" })).not.toContain("<img>");
     expect(updateBarHtml({ kind: "available", version: "<img>" })).not.toContain("<img>");
     expect(updateBarHtml({ kind: "latest", version: "<img>" })).not.toContain("<img>");
