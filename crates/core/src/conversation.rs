@@ -101,6 +101,9 @@ pub struct Reader {
     entries: Vec<Entry>,
     dropped: usize,
     max: usize,
+    /// 마지막으로 돌려줬을 때의 (항목 수, 생략한 수). 전체를 다시 돌려줘야 하면 None.
+    /// 읽다가 실패해도 남아 있어서, 그때까지 읽은 항목을 다음에 돌려준다.
+    reported: Option<(usize, usize)>,
 }
 
 /// `Reader::poll`이 찾은 변화.
@@ -128,9 +131,11 @@ impl Reader {
             entries: Vec::new(),
             dropped: 0,
             max,
+            reported: None,
         };
         r.read_more()?;
         r.trim(max);
+        r.reported = Some((r.entries.len(), r.dropped));
         Ok(r)
     }
 
@@ -152,27 +157,29 @@ impl Reader {
 
     /// 마지막으로 읽은 뒤 바뀐 것을 읽는다.
     pub fn poll(&mut self) -> std::io::Result<Change> {
-        let before = (self.entries.len(), self.dropped);
-        let reset = self.read_more()?;
-        Ok(if reset || self.dropped != before.1 {
-            Change::Reset(self.entries())
-        } else if self.entries.len() > before.0 {
-            Change::Appended(self.entries[before.0..].to_vec())
-        } else {
-            Change::Same
+        self.read_more()?;
+        let now = (self.entries.len(), self.dropped);
+        Ok(match self.reported.replace(now) {
+            Some((_, dropped)) if dropped != self.dropped => Change::Reset(self.entries()),
+            Some((len, _)) if len == self.entries.len() => Change::Same,
+            Some((len, _)) => Change::Appended(self.entries[len..].to_vec()),
+            None => Change::Reset(self.entries()),
         })
     }
 
-    /// 새 줄을 모두 읽는다. 다른 파일로 바뀌어 처음부터 읽었으면 true.
-    fn read_more(&mut self) -> std::io::Result<bool> {
+    /// 새 줄을 모두 읽는다. 다른 파일로 바뀌었으면 처음부터 읽는다.
+    fn read_more(&mut self) -> std::io::Result<()> {
         let mut file = File::open(&self.path)?;
-        let reset = self.position.resume(&mut file)?;
-        if reset {
+        if self.position.resume(&mut file)? {
             self.tool_names.clear();
             self.entries.clear();
             self.dropped = 0;
+            self.reported = None;
         }
-        let mut reader = BufReader::new(file);
+        self.read_lines(BufReader::new(file))
+    }
+
+    fn read_lines(&mut self, mut reader: impl BufRead) -> std::io::Result<()> {
         let mut buf = Vec::new();
         loop {
             buf.clear();
@@ -192,7 +199,7 @@ impl Reader {
                 self.trim(self.max);
             }
         }
-        Ok(reset)
+        Ok(())
     }
 
     fn trim(&mut self, max: usize) {
@@ -544,6 +551,35 @@ not json
         // 다른 파일로 바뀌면 처음부터
         std::fs::write(&p, line("new")).unwrap();
         assert_eq!(texts(&r.poll().unwrap()), ('r', vec!["new".to_owned()]));
+    }
+
+    #[test]
+    fn poll_returns_what_was_read_before_a_failure() {
+        use std::io::Read;
+        struct Broken;
+        impl Read for Broken {
+            fn read(&mut self, _: &mut [u8]) -> std::io::Result<usize> {
+                Err(std::io::ErrorKind::PermissionDenied.into())
+            }
+        }
+        let tmp = tempfile::tempdir().unwrap();
+        let p = tmp.path().join("s.jsonl");
+        let line = |t: &str| format!("{{\"type\":\"user\",\"message\":{{\"content\":\"{t}\"}}}}\n");
+        std::fs::write(&p, line("m0")).unwrap();
+        let mut r = Reader::open(&p).unwrap();
+
+        // m1까지 읽고 실패한 뒤 m2가 더 붙었다
+        let m1 = line("m1");
+        assert!(
+            r.read_lines(BufReader::new(m1.as_bytes().chain(Broken)))
+                .is_err()
+        );
+        std::fs::write(&p, [line("m0"), m1, line("m2")].concat()).unwrap();
+        let Change::Appended(es) = r.poll().unwrap() else {
+            panic!("뒤에 붙은 것만 와야 한다");
+        };
+        let texts: Vec<&str> = es.iter().map(|e| e.text.as_str()).collect();
+        assert_eq!(texts, ["m1", "m2"]);
     }
 
     #[test]
