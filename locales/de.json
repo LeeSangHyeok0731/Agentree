@@ -30,6 +30,7 @@
   "tip.pick": "Zu beobachtenden Ordner wählen (o)",
   "tip.folder": "{path} (o: anderer Ordner)",
   "tip.view": "Ansicht wechseln (v)",
+  "tip.active": "Nur aktive / alle anzeigen (a)",
   "tip.show_all": "Alle geöffneten Projekte anzeigen (p)",
   "tip.pip": "PiP: nur den Status in einem kleinen Fenster (t)",
   "tip.pip_exit": "Wiederherstellen (t, Esc, Doppelklick)",

@@ -30,6 +30,7 @@
   "tip.pick": "Choose a folder to watch (o)",
   "tip.folder": "{path} (o: another folder)",
   "tip.view": "Change view (v)",
+  "tip.active": "Show active only / all (a)",
   "tip.show_all": "Show all open projects (p)",
   "tip.pip": "PiP: status only in a small window (t)",
   "tip.pip_exit": "Restore (t, Esc, double-click)",

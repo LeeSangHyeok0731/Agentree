@@ -277,7 +277,7 @@ export function headerHtml(project: string, v: View, notify = false): string {
     `<button id="btn-folder" class="folder" title="${esc(tip)}">📁 ${esc(label)}</button>` +
     `<span class="buttons">` +
     `<button id="btn-mode" title="${tr("tip.view")}">${esc(modeLabel(v.mode))}</button>` +
-    `<button id="btn-active">${tr(v.activeOnly ? "filter.active" : "filter.all")}</button>` +
+    `<button id="btn-active" title="${tr("tip.active")}">${tr(v.activeOnly ? "filter.active" : "filter.all")}</button>` +
     `<button id="btn-all" class="${all ? "on" : ""}" title="${tr("tip.show_all")}">🗂️</button>` +
     `<button id="btn-pip" title="${tr("tip.pip")}">📌</button>` +
     `<button id="btn-notify" class="${notify ? "on" : ""}" title="${tr("tip.notify")}">🔔</button>` +
