@@ -144,7 +144,7 @@ Select a node to see its model, status, time, tokens and context size, plus how 
 
 The cost is what the session's tokens would come to at API prices, subagents included. If you are on a subscription, you are not actually charged this. Claude Code writes the value down when a session ends, so it has a "+" while you continue the session and is missing if nothing was recorded.
 
-PRs created or worked on in the session are listed too. To see their titles, install the [GitHub CLI](https://cli.github.com) (`gh`) and sign in. Click a line marked `↗` to open it in your browser. In the terminal, hold `Ctrl` (`Cmd` on macOS) while clicking; the terminal has to support links (OSC 8). In the Claude Code plugin panel, a plain click is enough.
+PRs created in the session with `gh pr create` are listed too. PRs it only viewed or merged are not. To see their titles, install the [GitHub CLI](https://cli.github.com) (`gh`) and sign in. Click a line marked `↗` to open it in your browser. In the terminal, hold `Ctrl` (`Cmd` on macOS) while clicking; the terminal has to support links (OSC 8). In the Claude Code plugin panel, a plain click is enough.
 
 Press `Enter` to read a node's conversation: the prompt, the answers, and the tool calls with their results. New content keeps coming in while it is open. Long tool results are cut to the beginning. Search with `/` (or `Ctrl+F` in the desktop app), then use `n` and `Shift+n` for the next and previous match.
 
