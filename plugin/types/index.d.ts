@@ -8,6 +8,8 @@ export type Run = {
   i?: true
   u?: true
   r?: true
+  /** 누르면 열 주소 */
+  l?: string
 }
 
 /** `agentree --embed`가 보내는 한 줄. 화면, 알림음, 업데이트한 뒤 다시 띄워 달라는 요청 중 하나다. */

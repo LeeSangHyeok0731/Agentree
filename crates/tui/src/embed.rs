@@ -2,6 +2,7 @@
 //!
 //! 표준 입력으로 `{"cols":80,"rows":24}`(크기)나 `{"key":"up","shift":true}`(키)를 한 줄씩 받고,
 //! 화면이 바뀔 때마다 표준 출력에 `{"lines":[[{"t":"글자","c":"green","b":true}]]}`를 한 줄씩 쓴다.
+//! 누를 수 있는 글자에는 주소(`"l"`)가 붙는다.
 //! 업데이트한 뒤에는 `{"restart":true}`를 쓰고 끝난다. 받는 쪽이 새 실행 파일을 다시 띄운다.
 
 use std::io::{self, BufRead, BufReader, Read, Write};
@@ -172,9 +173,13 @@ fn line(buf: &Buffer, y: u16) -> Value {
     let mut runs: Vec<(Map<String, Value>, String)> = Vec::new();
     let mut x = 0;
     while let Some(cell) = buf.cell((x, y)) {
-        let look = look(cell);
+        let (symbol, url) = split_link(cell.symbol());
+        let mut look = look(cell);
+        if let Some(url) = url {
+            look.insert("l".into(), url.into());
+        }
         // 받는 쪽은 제어 문자가 든 화면을 통째로 거절한다
-        let symbol = match without_link(cell.symbol()) {
+        let symbol = match symbol {
             "" => " ",
             s if s.chars().any(char::is_control) => " ",
             s => s,
@@ -194,13 +199,17 @@ fn line(buf: &Buffer, y: u16) -> Value {
         .collect()
 }
 
-/// 칸을 감싼 하이퍼링크 명령(OSC 8)을 뗀 글자.
-fn without_link(symbol: &str) -> &str {
+/// 칸을 감싼 하이퍼링크 명령(OSC 8)을 글자와 주소로 나눈다. 링크가 아니면 글자만.
+fn split_link(symbol: &str) -> (&str, Option<&str>) {
     symbol
         .strip_prefix("\x1b]8;")
         .and_then(|s| s.split_once("\x1b\\"))
-        .and_then(|(_, s)| s.split_once('\x1b'))
-        .map_or(symbol, |(text, _)| text)
+        .and_then(|(open, s)| {
+            let (_, url) = open.split_once(';')?;
+            let (text, _) = s.split_once('\x1b')?;
+            Some((text, Some(url)))
+        })
+        .unwrap_or((symbol, None))
 }
 
 fn look(cell: &Cell) -> Map<String, Value> {
@@ -345,13 +354,16 @@ mod tests {
 
     /// 상세 패널의 PR 줄은 칸마다 하이퍼링크 명령을 담고 있다.
     #[test]
-    fn keeps_the_text_of_links() {
+    fn sends_links_apart_from_their_text() {
         let mut buf = Buffer::empty(Rect::new(0, 0, 8, 1));
         for (x, c) in [(0, "#"), (1, "한"), (3, "7")] {
             let linked = format!("\x1b]8;id=pr0;https://e.com/7\x1b\\{c}\x1b]8;;\x1b\\");
             buf[(x, 0)].set_symbol(&linked);
         }
         buf.set_string(7, 0, "│", Style::new());
-        assert_eq!(frame(&buf), json!({ "lines": [[{ "t": "#한7   │" }]] }));
+        assert_eq!(
+            frame(&buf),
+            json!({ "lines": [[{ "t": "#한7", "l": "https://e.com/7" }, { "t": "   │" }]] })
+        );
     }
 }
