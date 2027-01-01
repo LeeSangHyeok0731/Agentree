@@ -9,7 +9,7 @@ const KEPT_KEYS = 64
 
 /** `agentree --embed`가 보낸 화면을 그리고, 크기와 키를 돌려보낸다. */
 const Screen: ClientModule<{ lines: Run[][] }, State> = ({ lines }, surface) => {
-  const { Box, Text } = surface.elements
+  const { Box, Link, Text } = surface.elements
   let state = surface.state
   if (!state) {
     const fresh: State = { id: String(Math.random()), cols: 0, rows: 0, count: 0, keys: [] }
@@ -51,7 +51,7 @@ const Screen: ClientModule<{ lines: Run[][] }, State> = ({ lines }, surface) => 
               underline={run.u}
               inverse={run.r}
             >
-              {run.t}
+              {run.l ? <Link href={run.l} label={run.t} /> : run.t}
             </Text>
           ))}
         </Text>
