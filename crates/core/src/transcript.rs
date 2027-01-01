@@ -29,8 +29,11 @@ pub struct Transcript {
     /// 마지막 응답이나 압축 뒤의 컨텍스트 크기
     pub context: Option<u64>,
     pub cost: Option<Cost>,
-    /// PR 주소(중복 없음). 최근에 나온 것이 마지막.
+    /// 세션에서 만든 PR의 주소(중복 없음). 최근 것이 마지막.
+    /// Claude Code의 `pr-link`는 조회만 한 PR에도 남아서 쓰지 않는다.
     pub prs: Vec<String>,
+    /// 결과를 기다리는 `gh pr create` 호출
+    pr_creates: HashSet<String>,
     pub activity: Activity,
     /// 마지막 대화가 사용자 중단으로 끝났다. 이후 응답이나 새 질문이 오면 풀린다.
     pub interrupted: bool,
@@ -74,9 +77,12 @@ impl Transcript {
             // 비용은 세션을 끝낼 때만 적히므로, 이어서 쓴 만큼은 아직 빠져 있다
             cost.partial = true;
         }
-        if let Some(url) = f.pr_url {
-            self.prs.retain(|u| *u != url);
-            self.prs.push(url);
+        self.pr_creates.extend(f.pr_creates);
+        for (id, url) in f.result_prs {
+            if self.pr_creates.remove(&id) {
+                self.prs.retain(|u| *u != url);
+                self.prs.push(url);
+            }
         }
         // 오류 안내 같은 가짜 응답은 모델이 없고 사용량이 0이다
         if f.model.is_some()
@@ -313,14 +319,22 @@ mod tests {
     }
 
     #[test]
-    fn prs_are_unique_and_latest_last() {
+    fn only_prs_the_session_created_are_kept() {
         let mut t = Transcript::default();
-        for url in ["a", "b", "a", "a"] {
+        let mut run = |id: &str, creates: bool, url: &str| {
             t.apply(LineFacts {
-                pr_url: Some(url.into()),
+                pr_creates: if creates { vec![id.into()] } else { Vec::new() },
                 ..LineFacts::default()
             });
-        }
+            t.apply(LineFacts {
+                result_prs: vec![(id.into(), url.into())],
+                ..LineFacts::default()
+            });
+        };
+        run("t1", true, "a");
+        run("t2", true, "b");
+        run("t3", false, "other"); // 조회만 한 PR
+        run("t4", true, "a");
         assert_eq!(t.prs, ["b", "a"]);
     }
 
