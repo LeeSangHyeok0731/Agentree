@@ -152,6 +152,17 @@ impl Node {
     }
 }
 
+/// 트리에서 `id` 노드를 찾는다.
+pub fn find<'a>(nodes: &'a [Node], id: &str) -> Option<&'a Node> {
+    nodes.iter().find_map(|n| {
+        if n.id == id {
+            Some(n)
+        } else {
+            find(&n.children, id)
+        }
+    })
+}
+
 #[derive(Debug, Clone, Default, PartialEq, Serialize)]
 pub struct Snapshot {
     pub sessions: Vec<Node>,
