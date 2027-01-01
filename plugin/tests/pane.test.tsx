@@ -57,20 +57,24 @@ test('agentree가 보낸 화면을 그리고 크기와 키를 돌려보낸다', 
   ])
 })
 
-test('주소가 있는 글자는 누를 수 있는 링크로 그린다', async ($, on) => {
-  const url = 'https://github.com/o/r/pull/7'
-  const screens = [sent({ lines: [[{ t: 'PR ' }, { t: '#7 제목 ↗', c: 'blue', l: url }]] })]
-  fakeClaude(on)
+test('왼쪽 단추로 누른 칸만 돌려보낸다', async ($, on) => {
+  const received = fakeClaude(on)
+  const screens = [screen('#7 제목 ↗')]
   on('process.run', () => ran('agentree 0.21.0 embed 1\n'))
   on('process.open', () => ({ value: {} }))
   on('process.read', () => screens.shift() ?? silence())
 
   await $.command.run(COMMAND)
   const ui = await $.ui.mount(PANE)
-  const link = await waitFor(ui, () => ui.find({ in: 'screen', type: 'Link' }))
-  expect(link?.text).toBe('#7 제목 ↗')
-  expect(link?.props.href).toBe(url)
+  await ui.resize({ in: 'screen', columns: 60, rows: 10 })
+  await ui.pointer({ in: 'screen', type: 'move', x: 1, y: 0 })
+  await ui.pointer({ in: 'screen', type: 'down', x: 2, y: 0, button: 'right' })
+  await ui.pointer({ in: 'screen', type: 'down', x: 3, y: 0, button: 'left' })
+  await ui.pointer({ in: 'screen', type: 'up', x: 3, y: 0, button: 'left' })
   await ui.unmount()
+
+  const messages = received.join('').trim().split('\n').map(line => JSON.parse(line))
+  expect(messages).toEqual([{ cols: 60, rows: 10 }, { x: 3, y: 0 }])
 })
 
 test('새 화면이 오면 저절로 다시 그린다', async ($, on) => {

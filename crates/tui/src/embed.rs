@@ -1,10 +1,11 @@
 //! `--embed`: 터미널 대신 다른 프로그램(Claude Code 플러그인)이 화면을 그리게 한다.
 //!
-//! 표준 입력으로 `{"cols":80,"rows":24}`(크기)나 `{"key":"up","shift":true}`(키)를 한 줄씩 받고,
+//! 표준 입력으로 `{"cols":80,"rows":24}`(크기), `{"key":"up","shift":true}`(키),
+//! `{"x":3,"y":0}`(마우스로 누른 칸)를 한 줄씩 받고,
 //! 화면이 바뀔 때마다 표준 출력에 `{"lines":[[{"t":"글자","c":"green","b":true}]]}`를 한 줄씩 쓴다.
-//! 누를 수 있는 글자에는 주소(`"l"`)가 붙는다.
 //! 업데이트한 뒤에는 `{"restart":true}`를 쓰고 끝난다. 받는 쪽이 새 실행 파일을 다시 띄운다.
 
+use std::collections::HashMap;
 use std::io::{self, BufRead, BufReader, Read, Write};
 use std::sync::mpsc::{self, Receiver, RecvTimeoutError};
 use std::thread;
@@ -32,6 +33,7 @@ const MAX_SIDE: u64 = 500;
 enum Message {
     Size(u16, u16),
     Key(KeyEvent),
+    Click(u16, u16),
 }
 
 pub struct EmbedScreen<W> {
@@ -42,6 +44,8 @@ pub struct EmbedScreen<W> {
     sized: bool,
     /// 마지막으로 보낸 줄. 그대로면 다시 보내지 않는다.
     sent: String,
+    /// 마지막으로 그린 화면의 링크: 칸 → 주소
+    links: HashMap<(u16, u16), String>,
 }
 
 impl<W: Write> EmbedScreen<W> {
@@ -65,6 +69,7 @@ impl<W: Write> EmbedScreen<W> {
             out,
             sized: false,
             sent: String::new(),
+            links: HashMap::new(),
         }
     }
 
@@ -88,6 +93,7 @@ impl<W: Write> Screen for EmbedScreen<W> {
         let Ok(done) = self
             .terminal
             .draw(|f| ui::render(f, app, Utc::now(), Instant::now()));
+        self.links = links(done.buffer);
         let line = frame(done.buffer).to_string();
         if line != self.sent {
             self.send(&line)?;
@@ -99,6 +105,10 @@ impl<W: Write> Screen for EmbedScreen<W> {
     fn read(&mut self, wait: Duration) -> io::Result<Input> {
         Ok(match self.messages.recv_timeout(wait) {
             Ok(Message::Key(k)) => Input::Key(k),
+            Ok(Message::Click(x, y)) => match self.links.get(&(x, y)) {
+                Some(url) => Input::Open(url.clone()),
+                None => Input::Idle,
+            },
             Ok(Message::Size(cols, rows)) => {
                 self.terminal.backend_mut().resize(cols, rows);
                 self.sized = true;
@@ -122,6 +132,10 @@ fn parse(line: &str) -> Option<Message> {
     };
     if let (Some(cols), Some(rows)) = (side("cols"), side("rows")) {
         return Some(Message::Size(cols, rows));
+    }
+    let cell = |name: &str| u16::try_from(v.get(name)?.as_u64()?).ok();
+    if let (Some(x), Some(y)) = (cell("x"), cell("y")) {
+        return Some(Message::Click(x, y));
     }
     let code = key_code(v.get("key")?.as_str()?)?;
     let mut modifiers = KeyModifiers::NONE;
@@ -173,13 +187,9 @@ fn line(buf: &Buffer, y: u16) -> Value {
     let mut runs: Vec<(Map<String, Value>, String)> = Vec::new();
     let mut x = 0;
     while let Some(cell) = buf.cell((x, y)) {
-        let (symbol, url) = split_link(cell.symbol());
-        let mut look = look(cell);
-        if let Some(url) = url {
-            look.insert("l".into(), url.into());
-        }
+        let look = look(cell);
         // 받는 쪽은 제어 문자가 든 화면을 통째로 거절한다
-        let symbol = match symbol {
+        let symbol = match split_link(cell.symbol()).0 {
             "" => " ",
             s if s.chars().any(char::is_control) => " ",
             s => s,
@@ -197,6 +207,20 @@ fn line(buf: &Buffer, y: u16) -> Value {
             Value::Object(look)
         })
         .collect()
+}
+
+/// 화면의 링크. 두 칸을 차지하는 글자는 뒤 칸을 눌러도 열리게 한다.
+fn links(buf: &Buffer) -> HashMap<(u16, u16), String> {
+    let mut out = HashMap::new();
+    for (i, cell) in buf.content().iter().enumerate() {
+        if let (text, Some(url)) = split_link(cell.symbol()) {
+            let (x, y) = buf.pos_of(i);
+            for x in x..x + text.width().max(1) as u16 {
+                out.insert((x, y), url.to_owned());
+            }
+        }
+    }
+    out
 }
 
 /// 칸을 감싼 하이퍼링크 명령(OSC 8)을 글자와 주소로 나눈다. 링크가 아니면 글자만.
@@ -354,16 +378,29 @@ mod tests {
 
     /// 상세 패널의 PR 줄은 칸마다 하이퍼링크 명령을 담고 있다.
     #[test]
-    fn sends_links_apart_from_their_text() {
+    fn keeps_the_text_of_links_and_knows_where_they_are() {
         let mut buf = Buffer::empty(Rect::new(0, 0, 8, 1));
         for (x, c) in [(0, "#"), (1, "한"), (3, "7")] {
             let linked = format!("\x1b]8;id=pr0;https://e.com/7\x1b\\{c}\x1b]8;;\x1b\\");
             buf[(x, 0)].set_symbol(&linked);
         }
         buf.set_string(7, 0, "│", Style::new());
-        assert_eq!(
-            frame(&buf),
-            json!({ "lines": [[{ "t": "#한7", "l": "https://e.com/7" }, { "t": "   │" }]] })
-        );
+        assert_eq!(frame(&buf), json!({ "lines": [[{ "t": "#한7   │" }]] }));
+        let links = links(&buf);
+        let mut cells: Vec<u16> = links.keys().map(|(x, _)| *x).collect();
+        cells.sort_unstable();
+        assert_eq!(cells, [0, 1, 2, 3]);
+        assert_eq!(links[&(2, 0)], "https://e.com/7");
+    }
+
+    #[test]
+    fn clicking_a_link_opens_it() {
+        let input = &br#"{"x":2,"y":0}
+{"x":9,"y":0}"#[..];
+        let mut screen = EmbedScreen::new(input, io::sink());
+        screen.links = HashMap::from([((2, 0), "https://e.com/7".to_owned())]);
+        let wait = Duration::from_secs(5);
+        assert!(matches!(screen.read(wait), Ok(Input::Open(url)) if url == "https://e.com/7"));
+        assert!(matches!(screen.read(wait), Ok(Input::Idle)));
     }
 }

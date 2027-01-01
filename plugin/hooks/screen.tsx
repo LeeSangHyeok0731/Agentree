@@ -1,15 +1,15 @@
 import type { ClientModule } from 'claude-code'
 
-import type { Key, Post, Run } from '../types'
+import type { Click, Key, Post, Run } from '../types'
 
-type State = { id: string; cols: number; rows: number; count: number; keys: Key[] }
+type State = { id: string; cols: number; rows: number; count: number; keys: (Key | Click)[] }
 
 // 한 프레임에 post는 하나만 전달되므로, 빨리 친 키를 잃지 않게 최근 키를 겹쳐 보낸다.
 const KEPT_KEYS = 64
 
 /** `agentree --embed`가 보낸 화면을 그리고, 크기와 키를 돌려보낸다. */
 const Screen: ClientModule<{ lines: Run[][] }, State> = ({ lines }, surface) => {
-  const { Box, Link, Text } = surface.elements
+  const { Box, Text } = surface.elements
   let state = surface.state
   if (!state) {
     const fresh: State = { id: String(Math.random()), cols: 0, rows: 0, count: 0, keys: [] }
@@ -22,6 +22,12 @@ const Screen: ClientModule<{ lines: Run[][] }, State> = ({ lines }, surface) => 
       if (shift) pressed.shift = true
       if (meta) pressed.meta = true
       fresh.keys = [...fresh.keys, pressed].slice(-KEPT_KEYS)
+      send(fresh)
+    })
+    surface.onPointer(({ type, button, x, y }) => {
+      if (type !== 'down' || button !== 'left') return
+      fresh.count += 1
+      fresh.keys = [...fresh.keys, { n: fresh.count, x, y }].slice(-KEPT_KEYS)
       send(fresh)
     })
   }
@@ -51,7 +57,7 @@ const Screen: ClientModule<{ lines: Run[][] }, State> = ({ lines }, surface) => 
               underline={run.u}
               inverse={run.r}
             >
-              {run.l ? <Link href={run.l} label={run.t} /> : run.t}
+              {run.t}
             </Text>
           ))}
         </Text>

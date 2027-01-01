@@ -5,7 +5,7 @@ use std::time::{Duration, Instant};
 
 use agentree_core::conversation::{self, Reader};
 use agentree_core::i18n;
-use agentree_core::{Event, Snapshot, WatchError, Watcher, github};
+use agentree_core::{Event, Snapshot, WatchError, Watcher, browser, github};
 use chrono::Utc;
 use ratatui::DefaultTerminal;
 use ratatui::crossterm::event::{self, Event as TermEvent, KeyEvent};
@@ -32,6 +32,8 @@ pub trait Screen {
 
 pub enum Input {
     Key(KeyEvent),
+    /// 누른 링크의 주소
+    Open(String),
     /// 키 없이 다시 그릴 때가 됐다
     Idle,
     /// 상대가 끝나 더 받을 키가 없다
@@ -86,6 +88,10 @@ pub fn event_loop(
         screen.draw(app)?;
         let pressed = match screen.read(POLL)? {
             Input::Key(k) => Some(k),
+            Input::Open(url) => {
+                app.error = browser::open(&url).err().map(|e| e.to_string());
+                None
+            }
             Input::Idle => None,
             Input::Closed => return Ok(()),
         };

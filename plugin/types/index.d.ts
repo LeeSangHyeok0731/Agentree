@@ -8,8 +8,6 @@ export type Run = {
   i?: true
   u?: true
   r?: true
-  /** 누르면 열 주소 */
-  l?: string
 }
 
 /** `agentree --embed`가 보내는 한 줄. 화면, 알림음, 업데이트한 뒤 다시 띄워 달라는 요청 중 하나다. */
@@ -43,8 +41,11 @@ export type Key = {
 
 export type Size = { cols: number; rows: number }
 
-/** 화면(screen.tsx)이 보내는 크기와 최근 키 */
-export type Post = Size & { id: string; keys: Key[] }
+/** 마우스로 누른 칸. 그 자리에 링크가 있으면 agentree가 연다. */
+export type Click = { n: number; x: number; y: number }
+
+/** 화면(screen.tsx)이 보내는 크기와 최근 키, 누른 칸 */
+export type Post = Size & { id: string; keys: (Key | Click)[] }
 
 declare module 'claude-code' {
   interface PluginState {
