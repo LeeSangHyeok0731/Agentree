@@ -10,6 +10,7 @@ use std::time::{Duration, Instant};
 use agentree_core::conversation::{Change, Entry};
 use agentree_core::display::PR_ROWS;
 use agentree_core::i18n;
+use agentree_core::model::find;
 use agentree_core::{Event, Node, Snapshot, Status};
 
 use crate::search::{Search, TextLine};
@@ -535,14 +536,4 @@ fn ancestors(nodes: &[Node], id: &str) -> Option<Vec<String>> {
         }
     }
     None
-}
-
-fn find<'a>(nodes: &'a [Node], id: &str) -> Option<&'a Node> {
-    nodes.iter().find_map(|n| {
-        if n.id == id {
-            Some(n)
-        } else {
-            find(&n.children, id)
-        }
-    })
 }

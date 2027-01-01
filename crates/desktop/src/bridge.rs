@@ -1,7 +1,8 @@
 use std::sync::mpsc::{Receiver, RecvTimeoutError};
 use std::time::{Duration, Instant};
 
-use agentree_core::{Event, Node, Snapshot};
+use agentree_core::model::find;
+use agentree_core::{Event, Snapshot};
 use serde::Serialize;
 
 /// 화면으로 보내는 갱신. `seq`는 보낼 때마다 1씩 오른다.
@@ -55,20 +56,10 @@ pub fn apply_batch(snapshot: &mut Snapshot, events: &[Event]) -> Vec<String> {
     added
 }
 
-fn find<'a>(nodes: &'a [Node], id: &str) -> Option<&'a Node> {
-    nodes.iter().find_map(|n| {
-        if n.id == id {
-            Some(n)
-        } else {
-            find(&n.children, id)
-        }
-    })
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
-    use agentree_core::NodeKind;
+    use agentree_core::{Node, NodeKind};
     use std::sync::mpsc::channel;
 
     fn added(parent: Option<&str>, id: &str, kind: NodeKind) -> Event {
