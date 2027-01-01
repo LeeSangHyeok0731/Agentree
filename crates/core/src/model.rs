@@ -94,7 +94,7 @@ pub struct Node {
     pub context: Option<u64>,
     /// Claude Code가 세션을 끝낼 때 적은 비용. 적힌 적이 없으면 `None`.
     pub cost: Option<Cost>,
-    /// 세션에서 만들거나 다룬 PR의 주소. 최근 것이 마지막.
+    /// 세션에서 만든 PR의 주소. 최근 것이 마지막.
     pub prs: Vec<String>,
     pub activity: Activity,
     pub orphan: bool,

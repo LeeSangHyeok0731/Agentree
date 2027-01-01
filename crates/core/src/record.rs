@@ -35,8 +35,10 @@ pub struct LineFacts {
     pub compacted_to: Option<u64>,
     /// 세션이 끝날 때 적히는 누적 비용
     pub cost: Option<Cost>,
-    /// 세션에서 만들거나 다룬 PR의 주소
-    pub pr_url: Option<String>,
+    /// `gh pr create`를 실행한 도구 호출
+    pub pr_creates: Vec<String>,
+    /// (도구 호출, 그 결과에 한 줄로 나온 PR 주소)
+    pub result_prs: Vec<(String, String)>,
     /// 호출한 도구 이름 (Skill 제외)
     pub tool_uses: Vec<String>,
     /// Skill 도구로 부른 스킬 이름
@@ -57,6 +59,8 @@ enum Part {
     /// `message.content`: 문자열이거나 블록의 배열
     Content,
     Input,
+    /// 도구 결과. 길 수 있어서 PR 주소만 남긴다.
+    Output,
     Attachment,
     Compact,
     /// 더 들어갈 것이 없는 값
@@ -73,6 +77,7 @@ impl Part {
             (Part::Message, "usage") => Some(Part::Usage),
             (Part::Message, "content") => Some(Part::Content),
             (Part::Content, "input") => Some(Part::Input),
+            (Part::Content, "content") | (Part::Output, "text") => Some(Part::Output),
             (
                 Part::Line,
                 "type"
@@ -80,7 +85,6 @@ impl Part {
                 | "cwd"
                 | "aiTitle"
                 | "customTitle"
-                | "prUrl"
                 | "totalCostUSD"
                 | "hasUnknownModelCost",
             )
@@ -93,7 +97,7 @@ impl Part {
                 | "cache_creation_input_tokens",
             )
             | (Part::Content, "type" | "name" | "id" | "tool_use_id" | "text")
-            | (Part::Input, "skill")
+            | (Part::Input, "skill" | "command")
             | (Part::Compact, "postTokens")
             | (Part::Attachment, "type" | "hookEvent") => Some(Part::Leaf),
             _ => None,
@@ -133,11 +137,17 @@ impl<'de> Visitor<'de> for Part {
     }
 
     fn visit_str<E: Error>(self, v: &str) -> Result<Value, E> {
-        Ok(v.into())
+        Ok(match self {
+            Part::Output => pr_line(v).unwrap_or_default().into(),
+            _ => v.into(),
+        })
     }
 
     fn visit_string<E: Error>(self, v: String) -> Result<Value, E> {
-        Ok(v.into())
+        match self {
+            Part::Output => self.visit_str(&v),
+            _ => Ok(v.into()),
+        }
     }
 
     fn visit_unit<E: Error>(self) -> Result<Value, E> {
@@ -145,8 +155,8 @@ impl<'de> Visitor<'de> for Part {
     }
 
     fn visit_seq<A: SeqAccess<'de>>(self, mut seq: A) -> Result<Value, A::Error> {
-        // 배열을 쓰는 자리는 content뿐이다
-        if !matches!(self, Part::Content) {
+        // 배열을 쓰는 자리는 content와 도구 결과뿐이다
+        if !matches!(self, Part::Content | Part::Output) {
             while seq.next_element::<IgnoredAny>()?.is_some() {}
             return Ok(Value::Array(Vec::new()));
         }
@@ -210,7 +220,6 @@ fn facts(v: &Value) -> Option<LineFacts> {
                     partial: v.get("hasUnknownModelCost").and_then(Value::as_bool) == Some(true),
                 });
         }
-        Some("pr-link") => f.pr_url = str_field(v, "prUrl").filter(|u| is_web_url(u)),
         Some("continued-in") => f.continued = true,
         Some("system") => {
             f.compacted_to = v
@@ -230,6 +239,26 @@ fn is_web_url(url: &str) -> bool {
                 .chars()
                 .all(|c| c.is_ascii_alphanumeric() || "-._~/:?#=&%+".contains(c))
     })
+}
+
+/// 도구 결과에서 한 줄을 통째로 차지하는 첫 PR 주소. `gh pr create`는 만든 PR을 이렇게 알린다.
+/// 안내문에 섞인 주소는 다른 PR일 수 있고, 이미 있던 PR은 만든 것이 아니다.
+fn pr_line(text: &str) -> Option<&str> {
+    let mut before = "";
+    text.lines().map(str::trim).find(|line| {
+        let existed = std::mem::replace(&mut before, line).ends_with("already exists:");
+        !existed && is_pr_url(line)
+    })
+}
+
+/// `https://<호스트>/<소유자>/<저장소>/pull/<번호>`인지. 회사용 GitHub도 있어 호스트는 가리지 않는다.
+fn is_pr_url(url: &str) -> bool {
+    is_web_url(url)
+        && url.split_once("/pull/").is_some_and(|(repo, number)| {
+            repo.split('/').count() == 5
+                && !number.is_empty()
+                && number.bytes().all(|b| b.is_ascii_digit())
+        })
 }
 
 fn str_field(v: &Value, key: &str) -> Option<String> {
@@ -267,6 +296,14 @@ fn parse_assistant(v: &Value, f: &mut LineFacts) {
             {
                 f.agent_calls.push(id.to_owned());
             }
+            if is_tool_use
+                && b.pointer("/input/command")
+                    .and_then(Value::as_str)
+                    .is_some_and(|c| c.contains("gh pr create"))
+                && let Some(id) = b.get("id").and_then(Value::as_str)
+            {
+                f.pr_creates.push(id.to_owned());
+            }
             if is_tool_use && let Some(name) = b.get("name").and_then(Value::as_str) {
                 if name == "Skill" {
                     if let Some(skill) = b.pointer("/input/skill").and_then(Value::as_str) {
@@ -300,6 +337,18 @@ pub fn split_mcp(name: &str) -> Option<(&str, &str)> {
     rest.split_once("__")
 }
 
+/// 도구 결과 블록에 나온 PR 주소. 결과는 문자열이거나 글 블록의 배열이다.
+fn result_pr(block: &Value) -> Option<&str> {
+    match block.get("content")? {
+        Value::String(s) => pr_line(s),
+        Value::Array(parts) => parts
+            .iter()
+            .filter_map(|p| p.get("text").and_then(Value::as_str))
+            .find_map(pr_line),
+        _ => None,
+    }
+}
+
 fn parse_user(v: &Value, f: &mut LineFacts) {
     match v.pointer("/message/content") {
         Some(Value::String(s)) => f.user_text = Some(s.clone()),
@@ -309,6 +358,9 @@ fn parse_user(v: &Value, f: &mut LineFacts) {
                     Some("tool_result") => {
                         if let Some(id) = b.get("tool_use_id").and_then(Value::as_str) {
                             f.tool_results.push(id.to_owned());
+                            if let Some(url) = result_pr(b) {
+                                f.result_prs.push((id.to_owned(), url.to_owned()));
+                            }
                         }
                     }
                     Some("text") if f.user_text.is_none() => {
@@ -334,7 +386,8 @@ mod tests {
             r#"{"type":"attachment","attachment":{"type":"hook_success","hookEvent":"Stop","stdout":"x"}}"#,
             r#"{"type":"ai-title","aiTitle":"제목"}"#,
             r#"{"type":"cost-state","totalCostUSD":1.5,"hasUnknownModelCost":true,"modelUsage":{"m":{"costUSD":1.5}}}"#,
-            r#"{"type":"pr-link","prNumber":7,"prUrl":"https://github.com/o/r/pull/7"}"#,
+            r#"{"type":"assistant","message":{"content":[{"type":"tool_use","id":"p","name":"Bash","input":{"command":"gh pr create","description":"d"}}]}}"#,
+            r#"{"type":"user","message":{"content":[{"type":"tool_result","tool_use_id":"p","content":"안 씀\nhttps://github.com/o/r/pull/7"}]}}"#,
             r#"{"type":"system","subtype":"compact_boundary","compactMetadata":{"preTokens":9,"postTokens":5}}"#,
             // 자리마다 다른 형식이 와도 오류가 아니라 값이 없는 것으로 본다
             r#"{"type":1,"cwd":["x"],"timestamp":{},"message":[{"content":"x"}]}"#,
@@ -356,8 +409,10 @@ mod tests {
             (f.agent_calls, f.skills),
             (vec!["t".into()], vec!["k".into()])
         );
-        assert_eq!(parse_line(lines[7]).unwrap().compacted_to, Some(5));
-        assert!(!read_used(lines[2]).unwrap().to_string().contains("안 씀"));
+        assert_eq!(parse_line(lines[8]).unwrap().compacted_to, Some(5));
+        for i in [2, 7] {
+            assert!(!read_used(lines[i]).unwrap().to_string().contains("안 씀"));
+        }
     }
 
     #[test]
@@ -431,27 +486,51 @@ mod tests {
     }
 
     #[test]
-    fn cost_and_pr_links() {
+    fn cost_is_read() {
         let f = parse_line(r#"{"type":"cost-state","totalCostUSD":3}"#).unwrap();
         let cost = Cost {
             usd: 3.0,
             partial: false,
         };
         assert_eq!(f.cost, Some(cost));
-        let pr = |url: &str| {
-            let line = serde_json::json!({"type":"pr-link","prUrl":url}).to_string();
-            parse_line(&line).unwrap().pr_url
+    }
+
+    #[test]
+    fn pr_create_calls_are_collected() {
+        let calls = |name: &str, command: &str| {
+            let line = serde_json::json!({"type":"assistant","message":{"content":[
+                {"type":"tool_use","id":"t","name":name,"input":{"command":command}}]}});
+            parse_line(&line.to_string()).unwrap().pr_creates
         };
+        assert_eq!(calls("Bash", "git push && gh pr create --fill"), ["t"]);
+        assert_eq!(calls("PowerShell", "gh pr create --fill"), ["t"]);
+        assert!(calls("Bash", "gh pr merge 47; gh pr view 46").is_empty());
+    }
+
+    #[test]
+    fn result_pr_is_a_url_on_its_own_line() {
         let url = "https://github.com/o/r/pull/7";
-        assert_eq!(pr(url).as_deref(), Some(url));
-        for bad in [
-            "file:///c:/x.exe",
-            "http://a",
-            "https://",
-            "https://a b",
-            "https://a\"&x",
+        let pr = |content: Value| {
+            let line = serde_json::json!({"type":"user","message":{"content":[
+                {"type":"tool_result","tool_use_id":"t","content":content}]}});
+            parse_line(&line.to_string()).unwrap().result_prs
+        };
+        let found = vec![("t".to_owned(), url.to_owned())];
+        let hint = "gh event listen --resource https://github.com/o/r/pull/46 --event x";
+        assert_eq!(pr(format!("pushed\r\n{url}\r\n{hint}").into()), found);
+        assert_eq!(
+            pr(serde_json::json!([{"type":"text","text":format!("ok\n{url}")}])),
+            found
+        );
+        for other in [
+            hint.to_owned(),
+            format!("a pull request for branch \"x\" into branch \"main\" already exists:\n{url}"),
+            format!("{url}/files"),
+            "https://github.com/o/r/actions/runs/7".into(),
+            "http://github.com/o/r/pull/7".into(),
+            "https://a\"&x/o/r/pull/7".into(),
         ] {
-            assert_eq!(pr(bad), None, "{bad}");
+            assert_eq!(pr(other.clone().into()), [], "{other}");
         }
     }
 
