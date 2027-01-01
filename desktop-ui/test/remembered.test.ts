@@ -1,7 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { headerHtml } from "../src/render";
 import { ALL_KEY, NOTIFY_KEY, isOn, remember } from "../src/remembered";
-import { newView } from "../src/view";
 
 function storage(): Pick<Storage, "getItem" | "setItem"> {
   const saved = new Map<string, string>();
@@ -25,10 +23,5 @@ describe("앱에서 켜고 끈 것 기억하기", () => {
     const s = storage();
     s.setItem("notify", "1");
     expect(isOn(NOTIFY_KEY, s)).toBe(true);
-  });
-
-  it("전체 보기 버튼에도 키를 적는다", () => {
-    const h = headerHtml("C:/p", newView({ sessions: [], warnings: 0 }, false));
-    expect(h).toMatch(/id="btn-active"[^>]*title="[^"]*\(a\)"/);
   });
 });

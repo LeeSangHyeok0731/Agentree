@@ -9,8 +9,11 @@
     <!-- data-t가 붙은 문구는 main.ts의 fillText가 고른 언어로 채운다 -->
     <div id="app">
       <header id="header"></header>
-      <div id="lang-anchor"><div id="lang-menu" role="listbox" tabindex="-1" data-t-label="lang.title" hidden></div></div>
       <div id="updatebar"></div>
+      <div id="menu-anchor">
+        <div id="settings" role="dialog" tabindex="-1" data-t-label="tip.settings" hidden></div>
+        <div id="lang-menu" role="listbox" tabindex="-1" data-t-label="lang.title" hidden></div>
+      </div>
       <main id="tree"></main>
       <section id="detail"></section>
       <footer id="status"></footer>

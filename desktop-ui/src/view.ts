@@ -18,8 +18,8 @@ export function shortcut({ key, code }: { key: string; code: string }): string {
 export type Key = "up" | "down" | "left" | "right" | "toggleActive" | "cycleView" | "fold";
 
 /** 트리 창의 보기 방식. v 키로 차례로 바꾼다. */
-export type Mode = "tree" | "topdown" | "timeline" | "summary";
-const NEXT_MODE: Record<Mode, Mode> = { tree: "topdown", topdown: "timeline", timeline: "summary", summary: "tree" };
+export const MODES = ["tree", "topdown", "timeline", "summary"] as const;
+export type Mode = (typeof MODES)[number];
 
 export function modeLabel(mode: Mode): string {
   return t(`view.${mode}`);
@@ -166,7 +166,7 @@ export function parentOf(v: View, id: string): string | null {
 
 export function handleKey(v: View, key: Key): void {
   if (key === "cycleView") {
-    v.mode = NEXT_MODE[v.mode];
+    v.mode = MODES[(MODES.indexOf(v.mode) + 1) % MODES.length]!;
     return;
   }
   if (key === "toggleActive") {

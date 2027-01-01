@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { statusLabel, statusSymbol } from "../src/format";
-import { headerHtml, treeHtml } from "../src/render";
+import { settingsHtml, treeHtml } from "../src/render";
 import type { Node, Snapshot } from "../src/types";
 import { newView, startedWaiting } from "../src/view";
 
@@ -31,7 +31,7 @@ describe("입력 대기", () => {
 
   it("알림 버튼은 켜졌을 때 강조한다", () => {
     const v = newView(snap(false), true);
-    expect(headerHtml("p", v, true)).toContain('id="btn-notify" class="on"');
-    expect(headerHtml("p", v, false)).toContain('id="btn-notify" class=""');
+    expect(settingsHtml("p", v, true, "")).toContain('id="btn-notify" class="on"');
+    expect(settingsHtml("p", v, false, "")).toContain('id="btn-notify" class=""');
   });
 });
