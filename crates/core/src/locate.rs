@@ -72,16 +72,23 @@ pub fn session_cwd(jsonl: &Path) -> Option<String> {
 /// projects 루트 아래에서 cwd가 project_dir와 같은 기록 디렉터리를 찾는다.
 /// 디렉터리마다 cwd가 확인되는 첫 세션 파일 하나로 판단하되, 그 파일이 기록 폴더를
 /// 함께 쓰는 다른 폴더의 것이거나, 디렉터리 이름이 project_dir의 것이면(하위 폴더로 옮겨 간
-/// 세션이 먼저 읽힘) 다음 파일을 본다.
+/// 세션이 먼저 읽힘) 다음 파일을 본다. 옮겨 간 세션 때문에 상위 폴더의 기록을 고르지 않게,
+/// 이름이 project_dir의 것인 디렉터리부터 본다.
 pub fn find_log_dir(root: &Path, project_dir: &Path) -> Option<PathBuf> {
     let target = target_key(project_dir);
     let name = log_dir_name(&target);
     let entries = std::fs::read_dir(root).ok()?;
-    for dir in entries.flatten().map(|e| e.path()).filter(|p| p.is_dir()) {
-        // target은 Windows에서 소문자다
-        let named = dir
-            .file_name()
-            .is_some_and(|n| n.eq_ignore_ascii_case(&name));
+    // target은 Windows에서 소문자다
+    let is_named = |dir: &Path| {
+        dir.file_name()
+            .is_some_and(|n| n.eq_ignore_ascii_case(&name))
+    };
+    let (own, others): (Vec<_>, Vec<_>) = entries
+        .flatten()
+        .map(|e| e.path())
+        .partition(|dir| is_named(dir));
+    for dir in own.into_iter().chain(others).filter(|p| p.is_dir()) {
+        let named = is_named(&dir);
         let Ok(files) = std::fs::read_dir(&dir) else {
             continue;
         };
@@ -139,6 +146,20 @@ mod tests {
             Some(root.join("C--a-b"))
         );
         assert_eq!(find_log_dir(root, Path::new("C:\\zzz")), None);
+    }
+
+    #[test]
+    fn prefers_the_folder_s_own_log_dir_over_its_parent_s() {
+        let tmp = tempfile::tempdir().unwrap();
+        let root = tmp.path();
+        // 상위 폴더의 기록에 하위 폴더로 옮겨 간 세션이 먼저 있다
+        write_session(&root.join("C--a"), "s1.jsonl", "C:\\a\\b");
+        write_session(&root.join("C--a"), "s2.jsonl", "C:\\a");
+        write_session(&root.join("C--a-b"), "s3.jsonl", "C:\\a\\b");
+        assert_eq!(
+            find_log_dir(root, Path::new("C:\\a\\b")),
+            Some(root.join("C--a-b"))
+        );
     }
 
     #[test]
