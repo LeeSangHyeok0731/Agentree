@@ -214,13 +214,13 @@
     },
     "language": {
       "q": "如何更改界面语言？",
-      "a": "在桌面应用中点击顶部的 🌐 按钮或按 <kbd>g</kbd>，在终端中按 <kbd>g</kbd> 选择。支持 한국어、English、日本語、简体中文、Español、Français 和 Deutsch，更新后仍保留所选语言。",
+      "a": "在桌面应用中打开 ⚙ 设置或按 <kbd>g</kbd>，在终端中按 <kbd>g</kbd> 选择。支持 한국어、English、日本語、简体中文、Español、Français 和 Deutsch，更新后仍保留所选语言。",
       "first": "在 Windows 上，首次安装时会询问语言。在 macOS、Linux 上以及使用 CLI 压缩包时，最初以电脑的语言启动；如果不支持该语言，则以英语启动。",
       "once": "如果只想在终端中临时使用另一种语言，请运行类似 <code>agentree --lang en</code> 的命令。代码有 <code>ko</code>、<code>en</code>、<code>ja</code>、<code>zh-CN</code>、<code>es</code>、<code>fr</code>、<code>de</code>。"
     },
     "update": {
       "q": "如何更新？可以关闭吗？",
-      "a": "桌面应用和 TUI 会在启动时检查新版本，打开期间每 6 小时再检查一次。有新版本时，应用会在窗口顶部显示提示栏，TUI 会在底部一行显示提示。点击提示栏或在 TUI 中按 <kbd>u</kbd>，就会换成已验证签名的文件并重新启动。要立即检查，请点击应用的 ⟳ 按钮或在 TUI 中按 <kbd>c</kbd>。",
+      "a": "桌面应用和 TUI 会在启动时检查新版本，打开期间每 6 小时再检查一次。有新版本时，应用会在窗口顶部显示提示栏，TUI 会在底部一行显示提示。点击提示栏或在 TUI 中按 <kbd>u</kbd>，就会换成已验证签名的文件并重新启动。要立即检查，请打开应用的 ⚙ 设置或在 TUI 中按 <kbd>c</kbd>。",
       "macos": "在 macOS 上，如果通过链接运行应用内的 <code>agentree</code>，TUI 只显示提示。更新应用后它会一起更新。macOS 上的应用更新尚未实际验证，如果不成功，请下载新的 .dmg 替换应用。",
       "manual": "如果用 .deb 安装，从应用更新时会要求输入管理员密码。如果无法更新，或者只使用 TUI，请下载新的 .deb 重新安装。要关闭检查，请设置环境变量 <code>AGENTREE_NO_UPDATE=1</code>。如果使用 0.2.0 或更早版本，需要自行安装一次新版本。"
     },

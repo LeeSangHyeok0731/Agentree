@@ -214,13 +214,13 @@
     },
     "language": {
       "q": "How do I change the display language?",
-      "a": "In the desktop app, use the 🌐 button at the top or <kbd>g</kbd>; in the terminal, press <kbd>g</kbd>. 한국어, English, 日本語, 简体中文, Español, Français and Deutsch are available, and updates keep your choice.",
+      "a": "In the desktop app, use ⚙ Settings or <kbd>g</kbd>; in the terminal, press <kbd>g</kbd>. 한국어, English, 日本語, 简体中文, Español, Français and Deutsch are available, and updates keep your choice.",
       "first": "On Windows, the installer asks for the language the first time you install. On macOS, on Linux and with the CLI archives, Agentree starts in your computer’s language, or in English if that language is not supported.",
       "once": "To use another language just once in the terminal, run for example <code>agentree --lang en</code>. The codes are <code>ko</code>, <code>en</code>, <code>ja</code>, <code>zh-CN</code>, <code>es</code>, <code>fr</code> and <code>de</code>."
     },
     "update": {
       "q": "How do updates work? Can I turn them off?",
-      "a": "The desktop app and the TUI check for a new version when they start and every 6 hours while they are open. When there is one, the app shows a bar at the top of the window and the TUI shows a notice on the bottom line. Click the bar, or press <kbd>u</kbd> in the TUI, and it switches to a file whose signature has been verified and starts again. To check right away, use the ⟳ button in the app or <kbd>c</kbd> in the TUI.",
+      "a": "The desktop app and the TUI check for a new version when they start and every 6 hours while they are open. When there is one, the app shows a bar at the top of the window and the TUI shows a notice on the bottom line. Click the bar, or press <kbd>u</kbd> in the TUI, and it switches to a file whose signature has been verified and starts again. To check right away, use ⚙ Settings in the app or <kbd>c</kbd> in the TUI.",
       "macos": "On macOS, if you run the <code>agentree</code> inside the app through a link, the TUI only shows a notice. It changes together with the app when you update the app. Updating the app on macOS has not been tested for real yet, so if it does not work, download the new .dmg and replace the app.",
       "manual": "If you installed the .deb, updating from the app asks for an administrator password. If that does not work, or if you only use the TUI, download and install the new .deb. To turn off the checks, set the environment variable <code>AGENTREE_NO_UPDATE=1</code>. If you use 0.2.0 or earlier, you have to install a new version yourself once."
     },
